@@ -1,5 +1,8 @@
 # Welcome to rehub!
-<img src="./doc/rehub-logo.svg" style="width:300px;height:100px;" alt="rehub">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./doc/rehub-logo-dark.svg">
+  <img src="./doc/rehub-logo.svg" width="300" alt="reHub">
+</picture>
 
 ## About Project
 
