@@ -7,6 +7,7 @@
     "duplicate-arguments-array": false
   },
   "scripts": {
+    "test:vnc": "playwright test --config playwright.vnc.config.ts"
   },
   "dependencies": {
     "@playwright/test": "^1.55.1",

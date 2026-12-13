@@ -1,0 +1,50 @@
+name: VNC E2E Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/vnc_e2e_tests.yaml'
+      - 'docker-compose-vnc-e2e.yaml'
+      - 'lib/**'
+      - 'ui/**'
+      - 'test/e2e/vnc/**'
+      - 'test/e2e/playwright.vnc.config.ts'
+      - 'test/e2e/package*.json'
+      - 'test/e2e/Dockerfile'
+      - 'Dockerfile'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vnc-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vnc-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build VNC test stack
+        run: docker compose -f docker-compose-vnc-e2e.yaml build
+      - name: Run VNC browser tests
+        run: docker compose -f docker-compose-vnc-e2e.yaml up --exit-code-from tests --abort-on-container-exit tests
+      - name: Collect service logs
+        if: always()
+        run: |
+          mkdir -p test/e2e/test-results
+          docker compose -f docker-compose-vnc-e2e.yaml logs --no-color > test/e2e/test-results/vnc-services.log
+      - name: Upload traces and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vnc-e2e-results
+          path: test/e2e/test-results/
+          retention-days: 7
+      - name: Stop VNC test stack
+        if: always()
+        run: docker compose -f docker-compose-vnc-e2e.yaml down --volumes --remove-orphans

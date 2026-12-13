@@ -13,6 +13,7 @@ import {defineConfig, devices} from '@playwright/test'
  */
 export default defineConfig({
     testDir: '.'
+    , testIgnore: ['**/vnc/**']
 
     /* Run tests in files in parallel */
     // , fullyParallel: true
