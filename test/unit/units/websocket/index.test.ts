@@ -148,4 +148,23 @@ describe('websocket client isolation and authorization', () => {
         expect(a.sent.some(([e]) => e === 'device.application-s1')).toBe(false)
     })
 
+    it('allows remote connect immediately after acquisition without waiting for its broadcast', async () => {
+        const a = await connect('a')
+        await a.receive('group.invite', 's1', 'acquire', {requirements: {}})
+        expect(a.result('acquire')?.success).toBe(true)
+        await a.receive('connect.start', 's1', 'remote')
+        expect(a.result('remote')?.success).toBe(true)
+        expect(state.run).toHaveBeenCalledTimes(2)
+        expect(state.run.mock.calls[1][2].typeName).toBe('ConnectStartMessage')
+    })
+    it('does not grant ownership after a rejected acquisition', async () => {
+        const a = await connect('a')
+        state.run.mockRejectedValueOnce(new Error('busy'))
+        await a.receive('group.invite', 's1', 'acquire', {requirements: {}})
+        expect(a.result('acquire')?.success).toBe(false)
+        await a.receive('connect.start', 's1', 'remote')
+        expect(a.result('remote')?.data).toBe('not_owner')
+        expect(state.run).toHaveBeenCalledTimes(1)
+    })
+
 })

@@ -238,7 +238,9 @@ export default (async (options: Options) => {
             responseChannel: string,
             messageType: MessageType<T>,
             message: T,
-            {timeout, requireOwned = true}: {timeout?: number; requireOwned?: boolean} = {}
+            {timeout, requireOwned = true, onSuccess}: {
+                timeout?: number; requireOwned?: boolean; onSuccess?: (providerName: string) => void
+            } = {}
         ) => {
             if (requireOwned && !ownership.isOwned(serial)) {
                 socket.emit('tx.done', responseChannel, {source: serial, success: false, data: 'not_owner'})
@@ -263,6 +265,7 @@ export default (async (options: Options) => {
                     onProgress: (data, progress, seq) =>
                         socket.emit('tx.progress', responseChannel, {source: serial, seq, data, progress})
                 })
+                onSuccess?.(providerName)
                 socket.emit('tx.done', responseChannel, {
                     source: serial,
                     success: result.success,
@@ -755,7 +758,12 @@ export default (async (options: Options) => {
                             timeout: data.timeout || undefined,
                             requirements: wireutil.toDeviceRequirements(data.requirements),
                             ...ownerAdbKeys(keys)
-                        }, {requireOwned: false})
+                        }, {
+                            requireOwned: false,
+                            // Confirm local ownership before acknowledging acquisition. The
+                            // processor broadcast can arrive after the transaction reply.
+                            onSuccess: provider => ownership.claim(serial, provider)
+                        })
                     }
                     catch (err: any) {
                         socket.emit('tx.done', rc, {source: serial, success: false, data: err?.message || 'fail'})
