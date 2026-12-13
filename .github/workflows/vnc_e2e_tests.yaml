@@ -35,15 +35,19 @@ jobs:
         run: docker compose -f docker-compose-vnc-e2e.yaml up --exit-code-from tests --abort-on-container-exit tests
       - name: Collect service logs
         if: always()
+        # Docker can own the bind-mounted Playwright output directory.
+        # Write runner-generated logs outside that mount.
         run: |
-          mkdir -p test/e2e/test-results
-          docker compose -f docker-compose-vnc-e2e.yaml logs --no-color > test/e2e/test-results/vnc-services.log
+          mkdir -p "$RUNNER_TEMP/vnc-e2e"
+          docker compose -f docker-compose-vnc-e2e.yaml logs --no-color > "$RUNNER_TEMP/vnc-e2e/vnc-services.log"
       - name: Upload traces and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vnc-e2e-results
-          path: test/e2e/test-results/
+          path: |
+            test/e2e/test-results/
+            ${{ runner.temp }}/vnc-e2e/
           retention-days: 7
       - name: Stop VNC test stack
         if: always()
