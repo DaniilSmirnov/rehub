@@ -17,6 +17,7 @@ const user = {email: 'owner@example.com', name: 'Owner', privilege: 'user'}
 
 describe('accessTokenAuth', () => {
     beforeEach(() => {
+        vi.clearAllMocks()
         vi.mocked(dbapi.loadDeviceBySerial).mockResolvedValue({serial: 'S1', owner: user})
         vi.mocked(dbapi.loadUser).mockResolvedValue(user)
     })
@@ -42,4 +43,33 @@ describe('accessTokenAuth', () => {
         expect(req.user).toBe(user)
         expect(req.internalJwt).toBe(jwt)
     })
+    it.each(['authorization', 'internal'])('rejects a watch token supplied through %s', async (header) => {
+        const jwt = jwtutil.encode({payload: {email: user.email, watch: 'S1'}, secret})
+        const req: any = {headers: {[header]: `${header === 'internal' ? 'Internal' : 'Bearer'} ${jwt}`}, options: {secret}}
+        await expect(accessTokenAuth(req)).rejects.toMatchObject({status: 401})
+        expect(dbapi.loadUser).not.toHaveBeenCalled()
+    })
+
+    it('rejects revoked tokens through the internal header too', async () => {
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(null)
+        const jwt = jwtutil.encode({payload: {email: user.email, jti: 'revoked-internal'}, secret})
+        await expect(accessTokenAuth({headers: {internal: `Internal ${jwt}`}, options: {secret}}))
+            .rejects.toMatchObject({status: 401, message: 'Revoked token'})
+    })
+
+    it('accepts a legacy token id looked up in the database', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue({jwt})
+        const req: any = {headers: {authorization: 'Bearer legacy-id'}, options: {secret}}
+        await expect(accessTokenAuth(req)).resolves.toBe(true)
+        expect(req.user).toBe(user)
+        expect(req.internalJwt).toBe(jwt)
+    })
+
+    it('denies admin operations to ordinary users', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        await expect(accessTokenAuth({headers: {authorization: `Bearer ${jwt}`}, options: {secret}, operationDoc: {tags: ['admin']}}))
+            .rejects.toMatchObject({status: 403})
+    })
+
 })

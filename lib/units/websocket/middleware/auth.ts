@@ -20,7 +20,7 @@ export default (options: AuthOptions) => {
             const token = jwtutil.decode(tokenRaw, options.secret)
             req.internalJwt = tokenRaw
 
-            if (!token?.email) {
+            if (!token?.email || token.watch !== undefined) {
                 return next(new Error('Invalid user'))
             }
 
@@ -32,6 +32,21 @@ export default (options: AuthOptions) => {
                 const user = await dbapi.loadUser(token.email)
                 if (user) {
                     req.user = user
+                    // An established connection must not outlive expiry or token revocation.
+                    socket.use(async (_packet, proceed) => {
+                        try {
+                            const current = jwtutil.decode(tokenRaw, options.secret)
+                            if (!current?.email || (current.jti && !await accessTokenExists(current.jti))) {
+                                socket.disconnect(true)
+                                return proceed(new Error('Invalid user'))
+                            }
+                            proceed()
+                        }
+                        catch {
+                            socket.disconnect(true)
+                            proceed(new Error('Invalid user'))
+                        }
+                    })
                     return next()
                 }
                 else {

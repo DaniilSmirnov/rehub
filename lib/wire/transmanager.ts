@@ -47,7 +47,7 @@ export type ProgressCallback = (data: string | undefined, progress: number | und
 
 interface PendingTransaction {
     resolve: (result: TransactionResult) => void
-    reject: (result: TransactionResult) => void
+    reject: (result: TransactionResult | Error) => void
     timer: ReturnType<typeof setTimeout>
     onProgress?: ProgressCallback
 }
@@ -96,11 +96,15 @@ export class TransactionManager {
         // scalar — e.g. a connect url or install result string) and `body` (an
         // optional JSON blob). Surface both, plus `success`, so callers can pick
         // whichever their transaction produces.
-        const result = {
-            success: message.success,
-            data: message.data,
-            body: message.body ? JSON.parse(message.body) : {},
+        let body
+        try {
+            body = message.body ? JSON.parse(message.body) : {}
         }
+        catch {
+            entry.reject(new Error('Invalid transaction response body'))
+            return
+        }
+        const result = {success: message.success, data: message.data, body}
         if (message.success) {
             entry.resolve(result)
         }
@@ -131,13 +135,20 @@ export class TransactionManager {
 
                 // The Envelope carries the correlationId in its channel slot;
                 // AppTransport encodes it as a device-directed frame.
-                this.transport.sendCommand(
-                    providerName,
-                    serial,
-                    silentCommand
-                        ? Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId, silentCommand})
-                        : tr(correlationId, messageType, message)
-                )
+                try {
+                    this.transport.sendCommand(
+                        providerName,
+                        serial,
+                        silentCommand
+                            ? Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId, silentCommand})
+                            : tr(correlationId, messageType, message)
+                    )
+                }
+                catch (error) {
+                    clearTimeout(timer)
+                    this.pending.delete(correlationId)
+                    reject(error)
+                }
             })
         })
     }

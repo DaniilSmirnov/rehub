@@ -27,7 +27,6 @@ import {AppTransport} from '../../wire/app-transport.js'
 import {TransactionManager} from '../../wire/transmanager.js'
 import {ClientDispatcher} from './support/clientDispatcher.js'
 import {DeviceOwnership} from './support/deviceOwnership.js'
-import {OwnershipCache} from './support/ownershipCache.js'
 import {
     UpdateAccessTokenMessage,
     DeleteUserMessage,
@@ -114,11 +113,6 @@ export default (async (options: Options) => {
     const txmanager = new TransactionManager(transport)
     await db.connect()
 
-    // Short-lived cache: collapses burst of reconnects for the same user into
-    // one DB query.  TTL 10 s is enough to cover a page-refresh burst while
-    // staying fresh for normal group changes.
-    const ownedCache = new OwnershipCache(10_000)
-
     // Resolve provider.name from Mongo for a given serial.
     const resolveProvider = async (serial: string): Promise<string | undefined> => {
         try {
@@ -144,7 +138,12 @@ export default (async (options: Options) => {
         .on(DeviceGroupChangeMessage, (ch, m) => hub.dispatch('DeviceGroupChangeMessage', ch, m))
         .on(GroupUserChangeMessage, (ch, m) => hub.dispatch('GroupUserChangeMessage', ch, m))
         .on(DeviceLogMessage, (ch, m) => hub.dispatch('DeviceLogMessage', ch, m))
-        .on(DeviceIntroductionMessage, (ch, m) => hub.dispatch('DeviceIntroductionMessage', ch, m))
+        .on(DeviceIntroductionMessage, (ch, m) => {
+            // Introduction protobufs carry no group. Resolve it once before fan-out.
+            dbapi.loadDeviceBySerial(m.serial).then((device: any) => {
+                if (device) hub.dispatch('DeviceIntroductionMessage', ch, {...m, group: device.group})
+            }).catch((err: any) => log.warn('Could not resolve introduced device: %s', err?.message))
+        })
         .on(DeviceReadyMessage, (ch, m) => hub.dispatch('DeviceReadyMessage', ch, m))
         .on(DevicePresentMessage, (ch, m) => hub.dispatch('DevicePresentMessage', ch, m))
         .on(DeviceAbsentMessage, (ch, m) => hub.dispatch('DeviceAbsentMessage', ch, m))
@@ -181,11 +180,15 @@ export default (async (options: Options) => {
     io.use(auth({secret: options.secret}))
     registerSilentNamespace(io, transport, txmanager, silentEvents, options)
 
-    io.on('connection', (socket) => {
+    io.on('connection', async (socket) => {
         const req = socket.request as any
         const user = req.user
         const ownership = new DeviceOwnership()
         const pendingBookingUpdates = new Map<string, symbol>()
+        const visibleDevices = new Set<string>()
+        const visibleReady = dbapi.loadDevices(user.groups.subscribed).then((devices: any[]) => {
+            for (const device of devices) visibleDevices.add(device.serial)
+        })
 
         user.ip = socket.handshake.query.uip || req.ip
         socket.emit('socket.ip', user.ip)
@@ -194,12 +197,10 @@ export default (async (options: Options) => {
         // a page refresh (ownership is otherwise empty until the next
         // JoinGroupMessage broadcast, which the device won't re-send if it's
         // already in the group).
-        ownedCache.get(user.email, async () => {
-            const devices = await dbapi.loadUserDevices(user.email)
-            return devices
-                .filter((d: any) => d.provider?.name)
-                .map((d: any) => ({serial: d.serial, providerName: d.provider.name}))
-        }).then((owned) => {
+        const ownershipReady = dbapi.loadUserDevices(user.email).then((devices: any[]) => devices
+            .filter((d: any) => d.provider?.name)
+            .map((d: any) => ({serial: d.serial, providerName: d.provider.name}))
+        ).then((owned: Array<{serial: string; providerName: string}>) => {
             for (const {serial, providerName} of owned) {
                 ownership.claim(serial, providerName)
             }
@@ -220,7 +221,7 @@ export default (async (options: Options) => {
 
         // Fire-and-forget command to the owned device.
         const sendOwned: DeviceCommands['send'] = async (serial, type, message) => {
-            if (!ownership.isOwned(serial)) {
+            if (!ownership.isOwned(serial) || !visibleDevices.has(serial)) {
                 return
             }
             const providerName = await providerFor(serial)
@@ -240,6 +241,15 @@ export default (async (options: Options) => {
             {timeout, requireOwned = true}: {timeout?: number; requireOwned?: boolean} = {}
         ) => {
             if (requireOwned && !ownership.isOwned(serial)) {
+                socket.emit('tx.done', responseChannel, {source: serial, success: false, data: 'not_owner'})
+                return
+            }
+            if (!visibleDevices.has(serial)) {
+                socket.emit('tx.done', responseChannel, {source: serial, success: false, data: 'forbidden'})
+                return
+            }
+            if (!requireOwned && !await dbapi.loadDevice(user.groups.subscribed, serial)) {
+                socket.emit('tx.done', responseChannel, {source: serial, success: false, data: 'forbidden'})
                 return
             }
             const providerName = await providerFor(serial)
@@ -273,6 +283,9 @@ export default (async (options: Options) => {
 
         // Per-connection broadcast handler map registered into the hub.
         const handlers = {
+            DeviceNoteChanged: (_ch: string, message: any) => {
+                socket.emit('device.change', {important: true, data: message})
+            },
             UpdateAccessTokenMessage: () => {
                 socket.emit('user.keys.accessToken.updated')
             },
@@ -298,6 +311,8 @@ export default (async (options: Options) => {
                 }
             },
             UserChangeMessage: (_ch: string, message: any) => {
+                if (user.privilege !== apiutil.ADMIN && message.user?.email !== user.email
+                    && !message.groups.some((id: string) => user.groups.subscribed.includes(id))) return
                 message.targets.forEach((target: any) => {
                     socket.emit('user.' + target + '.users.' + message.action, message)
                 })
@@ -356,11 +371,11 @@ export default (async (options: Options) => {
                 }
             },
             DeviceLogMessage: (_ch: string, message: any) => {
-                io.emit('logcat.log', message)
+                socket.emit('logcat.log', message)
             },
             DeviceIntroductionMessage: (_ch: string, message: any) => {
                 if (message && message.group && user.groups.subscribed.indexOf(message.group.id) > -1) {
-                    io.emit('device.add', {
+                    socket.emit('device.add', {
                         important: true,
                         data: {
                             serial: message.serial,
@@ -376,7 +391,7 @@ export default (async (options: Options) => {
                 }
             },
             DeviceReadyMessage: (_ch: string, message: any) => {
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: {
                         serial: message.serial,
@@ -388,7 +403,7 @@ export default (async (options: Options) => {
                 })
             },
             DevicePresentMessage: (_ch: string, message: any) => {
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: {
                         serial: message.serial,
@@ -398,7 +413,7 @@ export default (async (options: Options) => {
             },
             DeviceAbsentMessage: (_ch: string, message: any) => {
                 ownership.release(message.serial)
-                io.emit('device.remove', {
+                socket.emit('device.remove', {
                     important: true,
                     data: {
                         serial: message.serial,
@@ -426,6 +441,9 @@ export default (async (options: Options) => {
                 if (message.owner && message.owner.email === user.email) {
                     ownership.claim(message.serial, ownership.providerOf(message.serial) ?? '')
                     providerFor(message.serial).catch(() => {})
+                }
+                else {
+                    ownership.release(message.serial)
                 }
 
                 Promise.all([
@@ -473,8 +491,7 @@ export default (async (options: Options) => {
             LeaveGroupMessage: (_ch: string, message: any) => {
                 pendingBookingUpdates.delete(message.serial)
                 ownership.release(message.serial)
-                ownedCache.invalidate(user.email)
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: datautil.applyOwner({
                         serial: message.serial,
@@ -487,14 +504,14 @@ export default (async (options: Options) => {
             },
             DeviceStatusMessage: (_ch: string, message: any) => {
                 message.likelyLeaveReason = 'status_change'
-                io.emit('device.change', {important: true, data: message})
+                socket.emit('device.change', {important: true, data: message})
             },
             DeviceIdentityMessage: (_ch: string, message: any) => {
                 datautil.applyData(message)
-                io.emit('device.change', {important: true, data: message})
+                socket.emit('device.change', {important: true, data: message})
             },
             SizeIosDevice: (_ch: string, message: any) => {
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: {
                         serial: message.id,
@@ -508,7 +525,7 @@ export default (async (options: Options) => {
                 })
             },
             AirplaneModeEvent: (_ch: string, message: any) => {
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: {serial: message.serial, airplaneMode: message.enabled}
                 })
@@ -516,17 +533,17 @@ export default (async (options: Options) => {
             BatteryEvent: (_ch: string, message: any) => {
                 const {serial} = message
                 delete message.serial
-                io.emit('device.change', {important: false, data: {serial, battery: message}})
+                socket.emit('device.change', {important: false, data: {serial, battery: message}})
             },
             GetServicesAvailabilityMessage: (_ch: string, message: any) => {
                 const serial = message.serial
                 delete message.serial
-                io.emit('device.change', {important: true, data: {serial, service: message}})
+                socket.emit('device.change', {important: true, data: {serial, service: message}})
             },
             DeviceBrowserMessage: (_ch: string, message: any) => {
                 const {serial} = message
                 delete message.serial
-                io.emit('device.change', {
+                socket.emit('device.change', {
                     important: true,
                     data: datautil.applyBrowsers({serial, browser: message})
                 })
@@ -534,12 +551,12 @@ export default (async (options: Options) => {
             ConnectivityEvent: (_ch: string, message: any) => {
                 const {serial} = message
                 delete message.serial
-                io.emit('device.change', {important: false, data: {serial, network: message}})
+                socket.emit('device.change', {important: false, data: {serial, network: message}})
             },
             PhoneStateEvent: (_ch: string, message: any) => {
                 const {serial} = message
                 delete message.serial
-                io.emit('device.change', {important: false, data: {serial, network: message}})
+                socket.emit('device.change', {important: false, data: {serial, network: message}})
             },
             RotationEvent: (_ch: string, message: any) => {
                 socket.emit('device.change', {
@@ -566,37 +583,84 @@ export default (async (options: Options) => {
             }
         }
 
-        hub.add(socket.id, handlers)
+        // Filter before invoking per-client handlers; never fan a private event out globally.
+        const scopedHandlers = Object.fromEntries(Object.entries(handlers).map(([type, handler]) => [type,
+            (channel: string, message: any) => {
+                const serial = message.serial ?? message.device?.serial ?? (type === 'SizeIosDevice' ? message.id : undefined)
+                if (type === 'DeviceIntroductionMessage' && user.groups.subscribed.includes(message.group?.id)) {
+                    visibleDevices.add(serial)
+                }
+                if (type === 'DeviceGroupChangeMessage') {
+                    if (user.groups.subscribed.includes(message.group?.id)) visibleDevices.add(serial)
+                    else {
+                        visibleDevices.delete(serial)
+                        ownership.release(serial)
+                        pendingBookingUpdates.delete(serial)
+                    }
+                }
+                if (type === 'GroupUserChangeMessage' && message.users.includes(user.email)) {
+                    for (const device of message.devices) {
+                        if (message.isAdded) visibleDevices.add(device)
+                        else {
+                            visibleDevices.delete(device)
+                            ownership.release(device)
+                            pendingBookingUpdates.delete(device)
+                        }
+                    }
+                }
+                if (serial && !visibleDevices.has(serial) && type !== 'DeviceGroupChangeMessage') return
+                if (['DeviceLogMessage', 'DeviceLogcatEntryMessage', 'InstalledApplications'].includes(type)
+                    && !ownership.isOwned(serial)) return
+                if (type === 'JoinGroupByAdbFingerprintMessage' && message.currentGroup !== user.group) return
+                handler(channel, message)
+                if (type === 'DeviceAbsentMessage') visibleDevices.delete(serial)
+            }
+        ]))
+        try {
+            await Promise.all([visibleReady, ownershipReady])
+        }
+        catch (err: any) {
+            log.error('Could not load visible devices: %s', err?.message)
+            socket.disconnect(true)
+            return
+        }
+        if (socket.disconnected) return
+        hub.add(socket.id, scopedHandlers)
+
+        const on = (event: string, handler: (...args: any[]) => any) => socket.on(event, (...args: any[]) => {
+            const fail = (err: any) => {
+                log.warn('Client operation %s failed: %s', event, err?.message)
+                socket.emit('operation.error', {event, code: 'operation_failed'})
+            }
+            try { return Promise.resolve(handler(...args)).catch(fail) }
+            catch (err) { fail(err) }
+        })
 
         new Promise<void>((resolve) => {
             disconnectSocket = resolve
-            socket.on('disconnect', () => resolve())
+            on('disconnect', () => resolve())
 
-            socket.on('device.note', async (data: any) => {
-                await AllModel.setDeviceNote(data.serial, data.note)
+            on('device.note', async (data: any) => {
                 const device = await AllModel.loadDevice(user.groups.subscribed, data.serial)
-                if (device) {
-                    io.emit('device.change', {
-                        important: true,
-                        data: {serial: device.serial, notes: device.notes}
-                    })
-                }
+                if (!device) return
+                await AllModel.setDeviceNote(data.serial, data.note)
+                hub.dispatch('DeviceNoteChanged', '', {serial: device.serial, notes: data.note})
             })
 
-            socket.on('user.settings.update', (data: any) => {
+            on('user.settings.update', (data: any) => {
                 if (data.alertMessage === undefined) {
-                    UserModel.updateUserSettings(user.email, data)
+                    return UserModel.updateUserSettings(user.email, data)
                 }
-                else {
-                    UserModel.updateUserSettings(apiutil.STF_ADMIN_EMAIL, data)
+                else if (user.privilege === apiutil.ADMIN) {
+                    return UserModel.updateUserSettings(apiutil.STF_ADMIN_EMAIL, data)
                 }
             })
 
-            socket.on('user.settings.reset', () => {
-                UserModel.resetUserSettings(user.email)
+            on('user.settings.reset', () => {
+                return UserModel.resetUserSettings(user.email)
             })
 
-            socket.on('user.keys.accessToken.generate', async (data: any) => {
+            on('user.keys.accessToken.generate', async (data: any) => {
                 try {
                     const {title, lifetime = 0} = data
                     const token = generateToken(user, options.secret, lifetime)
@@ -613,14 +677,14 @@ export default (async (options: Options) => {
                 }
             })
 
-            socket.on('user.keys.accessToken.remove', async (data: any) => {
+            on('user.keys.accessToken.remove', async (data: any) => {
                 const isAdmin = user.privilege === apiutil.ADMIN
                 const email = (isAdmin ? data.email : null) || user.email
                 await AllModel.removeUserAccessToken(email, data.title)
                 socket.emit('user.keys.accessToken.updated')
             })
 
-            socket.on('user.keys.adb.add', async (data: any) => {
+            on('user.keys.adb.add', async (data: any) => {
                 try {
                     const key = await Adb.util.parsePublicKey(data.key)
                     const added = await UserModel.insertUserAdbKey(user.email, {
@@ -639,7 +703,7 @@ export default (async (options: Options) => {
                 }
             })
 
-            socket.on('user.keys.adb.accept', async (data: any) => {
+            on('user.keys.adb.accept', async (data: any) => {
                 const added = await UserModel.insertUserAdbKey(user.email, {
                     title: data.title,
                     fingerprint: data.fingerprint
@@ -649,12 +713,12 @@ export default (async (options: Options) => {
                 }
             })
 
-            socket.on('user.keys.adb.remove', async (data: any) => {
+            on('user.keys.adb.remove', async (data: any) => {
                 await UserModel.deleteUserAdbKey(user.email, data.fingerprint)
                 socket.emit('user.keys.adb.removed', data)
             })
 
-            socket.on('shell.settings.execute', async (data: any) => {
+            on('shell.settings.execute', async (data: any) => {
                 if (user.privilege !== apiutil.ADMIN) {
                     return
                 }
@@ -675,7 +739,11 @@ export default (async (options: Options) => {
                     try {
                         // The device takes over on any GroupMessage: only an admin may
                         // take a device that another user is holding
-                        const device = await dbapi.loadDeviceBySerial(serial)
+                        const device = await dbapi.loadDevice(user.groups.subscribed, serial)
+                        if (!device) {
+                            socket.emit('tx.done', rc, {source: serial, success: false, data: 'forbidden'})
+                            return
+                        }
                         const ownerEmail = device?.owner?.email
                         if (ownerEmail && ownerEmail !== user.email && user.privilege !== apiutil.ADMIN) {
                             socket.emit('tx.done', rc, {source: serial, success: false, data: 'device_in_use'})
@@ -696,7 +764,7 @@ export default (async (options: Options) => {
                 release: async (serial, rc, data) => {
                     await runTx(serial, rc, UngroupMessage, {
                         requirements: wireutil.toDeviceRequirements(data.requirements)
-                    }, {requireOwned: false})
+                    })
                 }
             }, req.internalJwt)
 
