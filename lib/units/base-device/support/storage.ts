@@ -127,12 +127,10 @@ export default syrup.serial()
 
             get: async (href: string, channel: string, jwt: string): Promise<Readable> => {
                 const apkUrl = url.resolve(options.storageUrl, href)
+                // External APK URLs must never receive the user's DeviceHub credential.
+                const trusted = new URL(apkUrl).origin === new URL(options.storageUrl).origin
                 const res = await fetch(apkUrl, {
-                    headers: {
-                        channel,
-                        Authorization: `Bearer ${jwt}`,
-                        device: options.serial
-                    }
+                    headers: trusted ? {channel, Authorization: `Bearer ${jwt}`, device: options.serial} : {}
                 })
 
                 log.info('Reading %s returned: %s', apkUrl, res.status)

@@ -1,4 +1,5 @@
 import http from 'node:http'
+import {timingSafeEqual} from 'node:crypto'
 import express from 'express'
 import logger from '../../../util/logger.js'
 import {ConflictError, type RemoteDeviceManager} from './manager.js'
@@ -13,11 +14,27 @@ export interface ProviderApiOptions {
     port: number
     providerName: string
     devices: RemoteDeviceManager
+    token?: string
 }
 
 /* HTTP front of the remote device manager */
-export const createProviderApi = ({host, port, providerName, devices}: ProviderApiOptions) => {
+export const createProviderApi = ({host, port, providerName, devices, token}: ProviderApiOptions) => {
+    if (!token && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+        throw new Error('Provider API requires --api-token when listening outside loopback')
+    }
     const app = express()
+    app.use((req, res, next) => {
+        if (token) {
+            const supplied = Buffer.from(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
+            const expected = Buffer.from(token)
+            if (!req.headers.authorization?.startsWith('Bearer ') || supplied.length !== expected.length
+                || !timingSafeEqual(supplied, expected)) {
+                res.status(401).json({error: 'Unauthorized'})
+                return
+            }
+        }
+        next()
+    })
     app.use(express.json())
 
     app.get(basePath, (_req, res) => {

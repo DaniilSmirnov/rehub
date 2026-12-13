@@ -1,4 +1,4 @@
-import {describe, it, expect, afterEach} from 'vitest'
+import {describe, it, expect, afterEach, vi} from 'vitest'
 import {RouterSocket, DealerSocket} from '../../../lib/util/zmqsocket.ts'
 
 // Integration-style tests over real in-process TCP sockets. This is the thin
@@ -66,6 +66,7 @@ describe('RouterSocket / DealerSocket', () => {
         const addr = `tcp://127.0.0.1:${nextPort()}`
 
         const first = new RouterSocket()
+        open.push(first)
         await first.bind(addr)
 
         const dealer = new DealerSocket({routingId: 'processor-1', probeRouter: true})
@@ -79,8 +80,10 @@ describe('RouterSocket / DealerSocket', () => {
 
         // A fresh ROUTER takes over the same endpoint.
         const second = new RouterSocket()
-        await second.bind(addr)
         open.push(second)
+        // libzmq closes the listener on its I/O thread after close() returns.
+        // Wait for the endpoint to be released, rather than assuming immediate reuse.
+        await vi.waitFor(() => second.bind(addr), {timeout: 3000, interval: 25})
 
         await reconnected
 
@@ -110,13 +113,10 @@ describe('RouterSocket / DealerSocket', () => {
         open.splice(open.indexOf(router), 1)
         open.splice(open.indexOf(dealer), 1)
 
-        // Give the OS time to release the port from TIME_WAIT before rebinding.
-        await new Promise(r => setTimeout(r, 200))
-
         // Rebinding must not resurrect events on a closed socket.
         const revived = new RouterSocket()
-        await revived.bind(addr)
         open.push(revived)
+        await vi.waitFor(() => revived.bind(addr), {timeout: 3000, interval: 25})
         await new Promise(r => setTimeout(r, 300))
 
         expect(reconnects).toBe(0)
