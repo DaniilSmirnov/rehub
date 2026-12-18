@@ -39,7 +39,18 @@ const isLocalEndpoint = (address: string) =>
     /^(inproc|ipc):\/\//.test(address) || /^tcp:\/\/(127\.[\d.]+|localhost|\[?::1\]?):/.test(address)
 
 const baseSocketOptions = () => ({
-    linger: 2000,
+    linger: 0,
+    sendTimeout: 1000,
+    heartbeatInterval: 5000,
+    heartbeatTimeout: 15000,
+    heartbeatTimeToLive: 15000,
+    handshakeInterval: 10000,
+    connectTimeout: 5000,
+    reconnectInterval: 100,
+    reconnectMaxInterval: 5000,
+    sendHighWaterMark: 1000,
+    receiveHighWaterMark: 1000,
+    maxMessageSize: 8 * 1024 * 1024,
     tcpKeepalive: 1,
     tcpKeepaliveIdle: KEEPALIVE,
     tcpKeepaliveInterval: KEEPALIVE,
@@ -47,14 +58,40 @@ const baseSocketOptions = () => ({
     context: getSharedContext(),
 })
 
+export interface SendLimits {
+    maxPendingMessages?: number
+    maxPendingBytes?: number
+    maxQueueAgeMs?: number
+}
+
+const assertSecureEndpoint = (address: string, secured: boolean) => {
+    if (!secured && !isLocalEndpoint(address) && process.env.ZMQ_ALLOW_INSECURE !== '1') {
+        throw new Error('ZMQ_SECRET is required for non-loopback endpoints; ZMQ_ALLOW_INSECURE=1 is for trusted development only')
+    }
+}
+
 abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
     protected abstract socket: T
     protected active = true
     private looping = false
+    private pendingMessages = 0
+    private pendingBytes = 0
+    private limits: Required<SendLimits>
+
+    constructor(limits: SendLimits = {}) {
+        super()
+        this.limits = {
+            maxPendingMessages: limits.maxPendingMessages ?? 1000,
+            maxPendingBytes: limits.maxPendingBytes ?? 16 * 1024 * 1024,
+            maxQueueAgeMs: limits.maxQueueAgeMs ?? 1000,
+        }
+        if (Object.values(this.limits).some(n => !Number.isSafeInteger(n) || n <= 0)) {
+            throw new Error('Invalid ZMQ send limits')
+        }
+    }
     // Tail-chain serialises concurrent send() calls. zeromq v6 rejects any
     // send() while a previous one is in flight ("Socket is busy writing").
-    // Each call chains onto the tail; the chain GC's as each link resolves.
-    // Zero allocations beyond the promise itself — no array, no queue.
+    // The pending count, bytes and age are bounded before native queueing.
     private sendTail: Promise<void> = Promise.resolve()
 
     // Drives the async receive loop; emits 'frames' with the raw Buffer[].
@@ -81,24 +118,26 @@ abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
     }
 
     send(frames: Buffer[]): Promise<this> {
-        if (!this.active) {
-            return Promise.resolve(this)
+        if (!this.active) return Promise.reject(new Error('ZMQ socket is closed'))
+        const bytes = frames.reduce((total, frame) => total + frame.length, 0)
+        if (this.pendingMessages >= this.limits.maxPendingMessages ||
+            this.pendingBytes + bytes > this.limits.maxPendingBytes) {
+            return Promise.reject(new Error('ZMQ send queue capacity exceeded'))
         }
-        // Tail-chain: serialises concurrent sends so the native socket never
-        // has two in-flight calls at once (zeromq v6: "Socket is busy writing").
-        //
-        // The tail reference is updated synchronously, so every concurrent
-        // caller queues before any await runs.
-        //
-        // Critical: we keep the tail always-resolving via .catch(() => {}).
-        // Without it, a single rejection (e.g. EHOSTUNREACH during reconnect)
-        // would poison sendTail permanently and silently drop all future sends.
-        // The caller's returned promise still sees the rejection for this send.
-        const next = this.sendTail.then(() => {
-            if (!this.active) return
-            return (this.socket as any).send(frames)
+        this.pendingMessages++
+        this.pendingBytes += bytes
+        const queuedAt = performance.now()
+        const next = this.sendTail.then(async () => {
+            if (!this.active) throw new Error('ZMQ socket is closed')
+            if (performance.now() - queuedAt >= this.limits.maxQueueAgeMs) {
+                throw new Error('ZMQ send queue deadline exceeded')
+            }
+            await this.socket.send(frames)
+        }).finally(() => {
+            this.pendingMessages--
+            this.pendingBytes -= bytes
         })
-        this.sendTail = next.catch(() => {}) // swallow error, keep chain alive
+        this.sendTail = next.catch(() => {})
         return next.then(() => this)
     }
 
@@ -120,7 +159,7 @@ abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
     }
 }
 
-export interface RouterOptions {
+export interface RouterOptions extends SendLimits {
     // ZMQ_ROUTER_HANDOVER: accept a reconnecting peer that reuses an identity.
     handover?: boolean
     // ZMQ_ROUTER_MANDATORY: fail send() with EHOSTUNREACH for unknown peers
@@ -135,7 +174,7 @@ export class RouterSocket extends BaseSocket<Router> {
     private keys: ReturnType<typeof curveKeys>
 
     constructor(options: RouterOptions = {}) {
-        super()
+        super(options)
         this.keys = curveKeys(options.secret ?? process.env.ZMQ_SECRET)
         this.socket = new Router({
             ...baseSocketOptions(),
@@ -151,6 +190,7 @@ export class RouterSocket extends BaseSocket<Router> {
     }
 
     async bind(address: string) {
+        assertSecureEndpoint(address, !!this.keys)
         if (this.keys) {
             await allowCurveClient(this.socket.context, this.keys)
         }
@@ -164,7 +204,7 @@ export class RouterSocket extends BaseSocket<Router> {
     }
 }
 
-export interface DealerOptions {
+export interface DealerOptions extends SendLimits {
     // ZMQ_ROUTING_ID: stable identity so a ROUTER recognises this peer
     // deterministically across reconnects.
     routingId?: string
@@ -180,11 +220,15 @@ export interface DealerOptions {
 
 export class DealerSocket extends BaseSocket<Dealer> {
     protected socket: Dealer
+    private secured: boolean
+    private watching = false
 
     constructor(options: DealerOptions = {}) {
-        super()
+        super(options)
         const keys = curveKeys(options.secret ?? process.env.ZMQ_SECRET)
+        this.secured = !!keys
         this.socket = new Dealer({
+            immediate: true,
             ...baseSocketOptions(),
             ...(options.routingId != null && {routingId: options.routingId}),
             ...(keys && {
@@ -202,6 +246,7 @@ export class DealerSocket extends BaseSocket<Dealer> {
     }
 
     connect(address: string) {
+        assertSecureEndpoint(address, this.secured)
         this.socket.connect(address)
         log.verbose('DEALER connected to %s', address)
         return this
@@ -215,6 +260,8 @@ export class DealerSocket extends BaseSocket<Dealer> {
     // Include the first observed connection when attaching after connect(): the
     // real initial event may already be gone, making this first event a reconnect.
     watchReconnect({includeInitial = false}: {includeInitial?: boolean} = {}) {
+        if (this.watching) return this
+        this.watching = true
         let seenFirst = includeInitial
         ;(async () => {
             try {

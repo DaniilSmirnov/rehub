@@ -88,7 +88,14 @@ describe('RouterSocket / DealerSocket', () => {
         await reconnected
 
         // And the replay actually lands on the NEW router.
-        const replayed = nextFrames(second)
+        const replayed = new Promise<Buffer[]>(resolve => {
+            const onFrames = (frames: Buffer[]) => {
+                if (frames.length === 2 && frames[1].length === 0) return // connection probe
+                second.off('frames', onFrames)
+                resolve(frames)
+            }
+            second.on('frames', onFrames)
+        })
         await dealer.send([Buffer.from('A'), Buffer.from('provider-a')])
         expect((await replayed).map(f => f.toString()))
             .toEqual(['processor-1', 'A', 'provider-a'])
@@ -226,5 +233,49 @@ describe('RouterSocket / DealerSocket', () => {
         // msg-3 must reach the router — chain must recover after error.
         await new Promise(r => setTimeout(r, 50))
         expect(callCount).toBe(3) // RED without .catch(): callCount === 2
+    })
+})
+
+describe('socket safety limits', () => {
+    it('rejects public plaintext endpoints unless explicitly opted in', async () => {
+        const previous = process.env.ZMQ_ALLOW_INSECURE
+        delete process.env.ZMQ_ALLOW_INSECURE
+        const router = new RouterSocket({secret: ''})
+        const dealer = new DealerSocket({secret: ''})
+        try {
+            await expect(router.bind('tcp://*:17799')).rejects.toThrow('ZMQ_SECRET is required')
+            expect(() => dealer.connect('tcp://192.0.2.1:17799')).toThrow('ZMQ_SECRET is required')
+        } finally {
+            await router.close()
+            await dealer.close()
+            if (previous === undefined) delete process.env.ZMQ_ALLOW_INSECURE
+            else process.env.ZMQ_ALLOW_INSECURE = previous
+        }
+    })
+
+    it('bounds the JS queue and recovers after an offline send timeout', async () => {
+        const dealer = new DealerSocket({maxPendingMessages: 1, maxPendingBytes: 16})
+        try {
+            // No peer: immediate=true prevents native queueing before handshake.
+            const first = dealer.send([Buffer.from('one')])
+            const failed = expect(first).rejects.toThrow()
+            await expect(dealer.send([Buffer.from('two')])).rejects.toThrow('capacity')
+            await failed
+            await expect(dealer.send([Buffer.alloc(17)])).rejects.toThrow('capacity')
+            // Queue capacity was released, so this reaches the native timeout.
+            await expect(dealer.send([Buffer.from('three')])).rejects.not.toThrow('capacity')
+        } finally { await dealer.close() }
+        await expect(dealer.send([Buffer.from('closed')])).rejects.toThrow('closed')
+    })
+
+    it('expires queued sends instead of replaying them after a long stall', async () => {
+        const dealer = new DealerSocket({maxQueueAgeMs: 1})
+        try {
+            const first = dealer.send([Buffer.from('first')])
+            const second = dealer.send([Buffer.from('stale')])
+            const results = await Promise.allSettled([first, second])
+            expect(results[0].status).toBe('rejected')
+            expect(results[1]).toMatchObject({status: 'rejected', reason: {message: 'ZMQ send queue deadline exceeded'}})
+        } finally { await dealer.close() }
     })
 })

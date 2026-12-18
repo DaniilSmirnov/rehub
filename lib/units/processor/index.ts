@@ -193,17 +193,21 @@ export default db.ensureConnectivity(async(options: Options) => {
     // (Re)announce every known provider up to the proxy. Providers are otherwise
     // announced once each, when first learned — NOT on every heartbeat — so this
     // bulk re-announce is what a restarted proxy relies on to relearn them.
-    const announce = () => {
-        for (const send of routing.announceFrames()) {
-            proxyDealer.send(send.frames).catch((err: any) =>
-                log.warn('Announce failed: %s', err?.message))
+    let announcing = false
+    const announce = async () => {
+        if (announcing) return
+        announcing = true
+        try {
+            for (const send of routing.announceFrames()) {
+                await proxyDealer.send(send.frames).catch((err: any) =>
+                    log.warn('Announce failed: %s', err?.message))
+            }
         }
+        finally { announcing = false }
     }
 
-    // Identify ourselves to the proxy as a processor, exactly once. This is the
-    // only way the proxy can tell a processor apart from an app-side unit, so it
-    // can elect the first processor to connect and hand it the startup INIT. It
-    // carries no state and is never repeated.
+    // Idempotently identify ourselves so the proxy can elect one processor
+    // for startup reconciliation. Repeated HELLOs do not repeat the sweep.
     const hello = () => {
         proxyDealer.send(encodeHello()).catch((err: any) =>
             log.warn('Hello to proxy failed: %s', err?.message))
@@ -775,13 +779,19 @@ export default db.ensureConnectivity(async(options: Options) => {
     // A restarted proxy starts with an empty routing table. Since providers are
     // announced only once (when first learned), reconnect replays both the full
     // provider set and HELLO so the new proxy can elect an INIT recipient.
-    proxyDealer.watchReconnect().on('reconnect', () => {
+    proxyDealer.watchReconnect({includeInitial: true}).on('reconnect', () => {
         log.info('Reconnected to the proxy, replaying announcements')
         announce()
         hello()
     })
 
+    // Periodically repair idempotent control state after a failed send. User
+    // commands are never retried automatically.
+    const controlRefresh = setInterval(() => { void announce(); hello() }, 10000)
+    controlRefresh.unref?.()
+
     const shutdown = () => {
+        clearInterval(controlRefresh)
         silentDevices.close()
         presence.stop()
         ;[deviceRouter, proxyDealer].forEach((sock) => {

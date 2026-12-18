@@ -33,6 +33,7 @@ export default async (options: Options) => {
             const sends = routing.route(frames)
             for (const {target, frames: out} of sends) {
                 router.send([target, ...out]).catch((err: any) => {
+                    if (err?.code === 'EHOSTUNREACH') routing.unregisterBroadcastReceiver(target)
                     log.warn('Undeliverable to %s: %s', target.toString(), err?.message)
                 })
             }

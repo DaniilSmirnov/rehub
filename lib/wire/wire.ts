@@ -33,6 +33,12 @@ export interface Envelope {
      * @generated from protobuf field: optional SilentCommandContext silentCommand = 5
      */
     silentCommand?: SilentCommandContext;
+    /**
+     * Unix epoch milliseconds; devices must not start an expired command.
+     *
+     * @generated from protobuf field: optional double commandDeadline = 6
+     */
+    commandDeadline?: number;
 }
 /**
  * @generated from protobuf message SilentEventContext
@@ -2698,7 +2704,8 @@ class Envelope$Type extends MessageType<Envelope> {
             { no: 2, name: "message", kind: "message", T: () => Any },
             { no: 3, name: "channel", kind: "scalar", opt: true, T: 9 /*ScalarType.STRING*/ },
             { no: 4, name: "silentEvent", kind: "message", T: () => SilentEventContext },
-            { no: 5, name: "silentCommand", kind: "message", T: () => SilentCommandContext }
+            { no: 5, name: "silentCommand", kind: "message", T: () => SilentCommandContext },
+            { no: 6, name: "commandDeadline", kind: "scalar", opt: true, T: 1 /*ScalarType.DOUBLE*/ }
         ]);
     }
     create(value?: PartialMessage<Envelope>): Envelope {
@@ -2724,6 +2731,9 @@ class Envelope$Type extends MessageType<Envelope> {
                 case /* optional SilentCommandContext silentCommand */ 5:
                     message.silentCommand = SilentCommandContext.internalBinaryRead(reader, reader.uint32(), options, message.silentCommand);
                     break;
+                case /* optional double commandDeadline */ 6:
+                    message.commandDeadline = reader.double();
+                    break;
                 default:
                     let u = options.readUnknownField;
                     if (u === "throw")
@@ -2748,6 +2758,9 @@ class Envelope$Type extends MessageType<Envelope> {
         /* optional SilentCommandContext silentCommand = 5; */
         if (message.silentCommand)
             SilentCommandContext.internalBinaryWrite(message.silentCommand, writer.tag(5, WireType.LengthDelimited).fork(), options).join();
+        /* optional double commandDeadline = 6; */
+        if (message.commandDeadline !== undefined)
+            writer.tag(6, WireType.Bit64).double(message.commandDeadline);
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);

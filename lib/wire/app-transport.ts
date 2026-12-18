@@ -88,6 +88,7 @@ export class AppWire {
 export class AppTransport extends EventEmitter {
     private wire = new AppWire()
     private subscribed = false
+    private subscriptionRefresh?: NodeJS.Timeout
 
     constructor(private dealer: DealerSocket) {
         super()
@@ -127,6 +128,10 @@ export class AppTransport extends EventEmitter {
         }
         this.subscribed = true
         this.sendSubscribe()
+        // Control state is idempotent: repair a failed initial send even if no
+        // subsequent connect event occurs (e.g. transient queue saturation).
+        this.subscriptionRefresh = setInterval(() => this.sendSubscribe(), 10000)
+        this.subscriptionRefresh.unref?.()
     }
 
     private sendSubscribe() {
@@ -136,11 +141,12 @@ export class AppTransport extends EventEmitter {
 
     // Send a device-directed command. `envelope` is a packed Envelope buffer
     // (from wireutil.pack/tr); providerName+serial address the device.
-    sendCommand(providerName: string, serial: string, envelope: Uint8Array) {
+    sendCommand(providerName: string, serial: string, envelope: Uint8Array, reportFailure = false) {
         const body = Buffer.isBuffer(envelope) ? envelope : Buffer.from(envelope)
-        this.dealer.send(this.wire.encodeCommand(providerName, serial, body))
-            .catch((err: any) => log.warn('Command to %s/%s undeliverable: %s',
-                providerName, serial, err?.message))
+        const sent = this.dealer.send(this.wire.encodeCommand(providerName, serial, body))
+        if (reportFailure) return sent
+        return sent.catch((err: any) => log.warn('Command to %s/%s undeliverable: %s',
+            providerName, serial, err?.message))
     }
 
     // Publish a broadcast-to-app event. The proxy fans it out to every registered
@@ -153,6 +159,8 @@ export class AppTransport extends EventEmitter {
     }
 
     close() {
+        if (this.subscriptionRefresh) clearInterval(this.subscriptionRefresh)
+        this.emit('close')
         this.removeAllListeners()
         return this.dealer.close()
     }
