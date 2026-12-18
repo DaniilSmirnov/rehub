@@ -41,6 +41,12 @@ spec:
             - --screen-ws-url-pattern
             - wss://:/d/devicehub-provider/<%= publicPort %>/
             - --secret=
+          env:
+            - name: ZMQ_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: devicehub-zmq
+                  key: ZMQ_SECRET
           envFrom:
             - configMapRef:
                 name: scripts-variables-env

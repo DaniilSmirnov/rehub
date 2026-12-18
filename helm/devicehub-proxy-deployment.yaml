@@ -27,6 +27,12 @@ spec:
             - proxy001
             - --bind-router
             - tcp://*:7110
+          env:
+            - name: ZMQ_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: devicehub-zmq
+                  key: ZMQ_SECRET
           envFrom:
             - configMapRef:
                 name: scripts-variables-env

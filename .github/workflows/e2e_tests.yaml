@@ -37,6 +37,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
 
+      - name: Generate isolated test bus secret
+        run: echo "ZMQ_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 

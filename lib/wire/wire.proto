@@ -13,6 +13,8 @@ message Envelope {
   optional string channel = 3;
   optional SilentEventContext silentEvent = 4;
   optional SilentCommandContext silentCommand = 5;
+  // Unix epoch milliseconds; devices must not start an expired command.
+  optional double commandDeadline = 6;
 }
 
 message SilentEventContext {

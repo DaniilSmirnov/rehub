@@ -8,11 +8,6 @@ import {Any} from './google/protobuf/any.js'
 import {CORRELATION_PREFIX} from './frame.js'
 import type {AppTransport} from './app-transport.js'
 
-// The one Envelope encoder transmanager needs (channel-in-slot for reply
-// correlation); inlined to avoid importing the whole wireutil object.
-const tr = <T extends object>(channel: string, messageType: MessageType<T>, message: T): Uint8Array =>
-    Envelope.toBinary({message: Any.pack(message, messageType), channel})
-
 const sentryTransactionSpan = <T = Promise<any>>(target: string, message: any, timeout: number, cb: () => T): T =>
     Sentry.startSpan({
         op: 'wireTransaction',
@@ -82,6 +77,13 @@ export class TransactionManager {
         // is the Envelope.channel (the correlationId), which WireRouter also
         // reads, so this is the single reply dispatch point.
         this.transport.on('message', router)
+        this.transport.on('close', () => {
+            for (const entry of this.pending.values()) {
+                clearTimeout(entry.timer)
+                entry.reject(new Error('Command transport closed; execution outcome may be unknown'))
+            }
+            this.pending.clear()
+        })
     }
 
     private settle(correlationId: string, message: any) {
@@ -120,6 +122,12 @@ export class TransactionManager {
         message: T,
         {timeout = apiutil.GRPC_WAIT_TIMEOUT, onProgress, silentCommand}: {timeout?: number; onProgress?: ProgressCallback; silentCommand?: import('./wire.js').SilentCommandContext} = {}
     ): Promise<TransactionResult> {
+        if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) {
+            return Promise.reject(new Error('Invalid transaction timeout'))
+        }
+        if (this.pending.size >= 4096) {
+            return Promise.reject(new Error('Too many pending transactions'))
+        }
         const target = providerName + '/' + serial
         return sentryTransactionSpan(target, message, timeout, () => {
             const correlationId = CORRELATION_PREFIX + uuidv4()
@@ -136,13 +144,19 @@ export class TransactionManager {
                 // The Envelope carries the correlationId in its channel slot;
                 // AppTransport encodes it as a device-directed frame.
                 try {
-                    this.transport.sendCommand(
+                    const sent = this.transport.sendCommand(
                         providerName,
                         serial,
-                        silentCommand
-                            ? Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId, silentCommand})
-                            : tr(correlationId, messageType, message)
+                        Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId,
+                            silentCommand, commandDeadline: Date.now() + timeout}),
+                        true
                     )
+                    Promise.resolve(sent).catch(error => {
+                        if (!this.pending.has(correlationId)) return
+                        clearTimeout(timer)
+                        this.pending.delete(correlationId)
+                        reject(error)
+                    })
                 }
                 catch (error) {
                     clearTimeout(timer)

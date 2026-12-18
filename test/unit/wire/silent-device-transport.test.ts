@@ -21,9 +21,10 @@ const create = (silent = true) => {
     closing.push(transport)
     return {dealer, transport}
 }
+let commandSequence = 0
 const command = (dealer: Dealer, type: any, message: any, context?: wire.SilentCommandContext) => {
     const frames = encodeDeviceFrame('p', 's', Buffer.from(wire.Envelope.toBinary({
-        message: Any.pack(type.create(message), type), channel: 'txn_test', silentCommand: context
+        message: Any.pack(type.create(message), type), channel: `txn_test_${++commandSequence}`, silentCommand: context
     })))
     frames.splice(3, 0, Buffer.from('app'))
     dealer.emit('frames', frames)

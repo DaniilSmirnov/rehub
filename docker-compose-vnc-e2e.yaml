@@ -21,6 +21,7 @@ services:
       MONGODB_PORT_27017_TCP: mongodb://mongo1:27017
       MONGODB_DB_NAME: vnc_e2e
       SECRET: vnc-e2e-secret
+      ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
     command: stf local --without-provider --public-ip 127.0.0.1
     ports:
       - '7100:7100'
@@ -57,6 +58,7 @@ services:
       MONGODB_PORT_27017_TCP: mongodb://mongo1:27017
       MONGODB_DB_NAME: vnc_e2e
       SECRET: vnc-e2e-secret
+      ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
     command: >-
       stf vnc-device --serial vnc-e2e --device-name 'VNC E2E Desktop'
       --device-os Linux --vnc-host vnc-fixture --vnc-port 5905
