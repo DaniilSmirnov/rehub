@@ -75,7 +75,9 @@ it('keeps the quality menu inside the PiP viewport on opening and resizing', () 
   Object.defineProperty(pipWindow, 'innerWidth', { value: 360, configurable: true })
   let anchorLeft = -180
 
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function viewportBounds(this: HTMLElement) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function viewportBounds(
+    this: HTMLElement
+  ) {
     const shift = Number.parseFloat(this.style.getPropertyValue('--popover-offset-x')) || 0
 
     return {
@@ -93,7 +95,9 @@ it('keeps the quality menu inside the PiP viewport on opening and resizing', () 
   // iframe elements have a separate realm/prototype.
   const pipElement = pipDocument.createElement('div')
 
-  vi.spyOn(Object.getPrototypeOf(pipElement), 'getBoundingClientRect').mockImplementation(function pipBounds(this: HTMLElement) {
+  vi.spyOn(Object.getPrototypeOf(pipElement), 'getBoundingClientRect').mockImplementation(function pipBounds(
+    this: HTMLElement
+  ) {
     const shift = Number.parseFloat(this.style.getPropertyValue('--popover-offset-x')) || 0
 
     return {
