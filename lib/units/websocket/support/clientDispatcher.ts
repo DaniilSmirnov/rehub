@@ -44,7 +44,7 @@ export class ClientDispatcher {
                 continue
             }
             try {
-                handler(channel, message)
+                handler(channel, structuredClone(message))
             }
             catch (err: any) {
                 log.error('Broadcast handler for %s failed: %s', typeName, err?.message || err)

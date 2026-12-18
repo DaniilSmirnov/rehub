@@ -1,5 +1,4 @@
 import asyncio
-import itertools
 import json
 import random
 
@@ -27,32 +26,31 @@ class TestAutotestsMethods:
     @pytest.mark.xfail
     async def test_get_groups(self, api_client):
         async def load_work(worker_number: int):
-            async def shielded_load_work(test_num: int):
+            for test_num in range(7):
                 test_name = f"test_worker_{worker_number}.{test_num}"
                 print(f"Starting {test_name}")
-                devices = await capture_devices.asyncio_detailed(client=api_client, amount=2, run=test_name, timeout=1200)
-                assert devices.status_code in range(200, 300), devices.content
-                assert devices.parsed
-                assert devices.parsed.group
-                group_id = devices.parsed.group.to_dict()["id"]
-                await asyncio.sleep(random.uniform(0.2, 0.5))
-                freed = await free_devices.asyncio_detailed(client=api_client, group=group_id)
-                assert freed.status_code in range(200, 300), devices.content
+                group_id = None
+                try:
+                    devices = await capture_devices.asyncio_detailed(
+                        client=api_client, amount=2, run=test_name, timeout=1200
+                    )
+                    # Register the group for cleanup before asserting the response.
+                    if devices.parsed and devices.parsed.group:
+                        group_id = devices.parsed.group.id
+                    assert devices.status_code in range(200, 300), devices.content
+                    assert devices.parsed
+                    assert devices.parsed.group
+                    await asyncio.sleep(random.uniform(0.2, 0.5))
+                finally:
+                    if group_id is not None:
+                        freed = await free_devices.asyncio_detailed(client=api_client, group=group_id)
+                        assert freed.status_code in range(200, 300), freed.content
 
-            for test_num in itertools.count():
-                await asyncio.shield(shielded_load_work(test_num))
-                if test_num > 5:
-                    break
-
-        tasks = [asyncio.create_task(load_work(i)) for i in range(2)]
-        done, pending = await asyncio.wait(tasks, timeout=None, return_when=asyncio.FIRST_EXCEPTION)
-        exceptions = []
-        for coro in done:
-            if exception := coro.exception():
-                exceptions.append(exception)
-        for coro in pending:
-            coro.cancel()
-        raise_multiple(exceptions)
+        # Wait for both workers and their finally blocks even when one fails.
+        # Cancelling shielded workers used to leave bookings behind after xfail,
+        # changing the devices seen by every later API test.
+        results = await asyncio.gather(load_work(0), load_work(1), return_exceptions=True)
+        raise_multiple([result for result in results if isinstance(result, BaseException)])
 
 
     def test_create_connect_delete_autotest_group(self, api_client, random_str):

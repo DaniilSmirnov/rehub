@@ -74,4 +74,32 @@ describe('provider API', () => {
 
         expect((await fetch(`${base}/unknown/5555`, {method: 'DELETE'})).status).toBe(404)
     })
+    it('refuses an unauthenticated listener outside loopback', () => {
+        expect(() => createProviderApi({host: '0.0.0.0', port: 0, providerName: 'p1', devices}))
+            .toThrow(/api-token/)
+    })
+
+    it('checks the provider Bearer token for every method before invoking the manager', async () => {
+        const {app} = createProviderApi({host: '0.0.0.0', port: 0, providerName: 'p1', devices, token: 'provider-token'})
+        const server = app.listen(0, '127.0.0.1')
+        await new Promise(resolve => server.once('listening', resolve))
+        const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/remote-devices`
+        try {
+            for (const method of ['GET', 'POST', 'DELETE']) {
+                for (const authorization of ['', 'Bearer wrong', 'Basic provider-token']) {
+                    expect((await fetch(url, {method, headers: {authorization}})).status).toBe(401)
+                }
+            }
+            expect(devices.list).not.toHaveBeenCalled()
+            expect(devices.connect).not.toHaveBeenCalled()
+            expect(devices.disconnect).not.toHaveBeenCalled()
+            const res = await fetch(url, {headers: {authorization: 'Bearer provider-token'}})
+            expect(res.status).toBe(200)
+            expect(devices.list).toHaveBeenCalledTimes(1)
+        }
+        finally {
+            await new Promise<void>(resolve => server.close(() => resolve()))
+        }
+    })
+
 })

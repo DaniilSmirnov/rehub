@@ -223,4 +223,23 @@ describe('TransactionManager', () => {
         await expect(p1).resolves.toEqual({success: true, data: 'success', body: {devices: ['first']}})
         await expect(p2).resolves.toEqual({success: true, data: 'success', body: {devices: ['second']}})
     })
+    it('rejects malformed reply JSON promptly and ignores a later reply', async () => {
+        const promise = tm.runTransaction('p', 's', GetPresentDevices, {})
+        const id = correlationIdOfLastSend()
+        const reply = Buffer.from(Envelope.toBinary({channel: id, message: Any.pack({
+            source: 's', seq: 0, success: true, body: '{'
+        }, TransactionDoneMessage)}))
+        const assertion = expect(promise).rejects.toThrow('Invalid transaction response body')
+        expect(() => transport.deliver(id, reply)).not.toThrow()
+        await assertion
+        expect(() => transport.deliver(id, buildReply(id, true))).not.toThrow()
+        expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('cleans up the timeout and pending entry if sending throws', async () => {
+        vi.spyOn(transport, 'sendCommand').mockImplementation(() => {throw new Error('offline')})
+        await expect(tm.runTransaction('p', 's', GetPresentDevices, {})).rejects.toThrow('offline')
+        expect(vi.getTimerCount()).toBe(0)
+    })
+
 })

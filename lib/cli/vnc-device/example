@@ -1,11 +1,14 @@
+# Set SECRET to the same JWT secret as the API/WebSocket units.
+# Set VNC_PASSWORD when the server requires VNC Authentication.
 stf vnc-device \
-    --serial "346AEE38-F1C5-4FE2-BBCC-7B75786A44EE" \
+    --serial workstation-01 \
     --device-name "Generic VNC" \
-    --host localhost \
+    --device-os Linux \
+    --vnc-host 127.0.0.1 \
     --screen-port 7409 \
     --vnc-port 5900 \
-    --provider di-smirnov \
+    --provider lab \
     --public-ip localhost \
-    --screen-ws-url-pattern "ws://localhost:7409" \
+    --screen-ws-url-pattern 'ws://${publicIp}:${publicPort}' \
     --storage-url http://localhost:7100/ \
-    --connect-processor tcp://127.0.0.1:7160 \
+    --connect-processor tcp://127.0.0.1:7160

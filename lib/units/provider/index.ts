@@ -32,6 +32,7 @@ export interface Options {
     fork: (serial: string, ports: number[], processorEndpoint: string, overrides?: DeviceForkOverrides) => ChildProcess
     /* HTTP API for connecting remote devices. Disabled when null */
     api?: {
+        token?: string
         host: string
         port: number
         /* How long a freshly connected remote device may take to become usable */
@@ -407,6 +408,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
     const api = options.api && createProviderApi({
         host: options.api.host,
         port: options.api.port,
+        token: options.api.token,
         providerName: options.name,
         devices: remoteDevices
     })
