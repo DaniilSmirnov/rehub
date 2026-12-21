@@ -116,3 +116,21 @@ docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up -
 ---
 
 > *Scale wisely: do not scale stateful services!*
+
+## Images from GitHub Container Registry
+
+The `Build and publish Docker image` workflow builds and pushes a Linux AMD64
+image on every push to `develop`, `release`, or `master`, and on `v1.*` / `v2.*`
+tags. It can also be run manually with `workflow_dispatch`.
+
+Images use the repository namespace in lowercase: `ghcr.io/<owner>/<repository>`.
+For this repository, the current development image is:
+
+```sh
+docker pull ghcr.io/daniilsmirnov/rehub:develop
+```
+
+Each build also publishes `sha-<full-commit-sha>` for a fixed revision. Branch
+builds use the branch name as a tag; version tag builds use the Git tag.
+Publishing uses the built-in `GITHUB_TOKEN` with `packages: write`; no additional
+registry secret is required. Package visibility is configured in GitHub Packages.
