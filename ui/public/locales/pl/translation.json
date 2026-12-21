@@ -403,5 +403,8 @@
   "This is sensitive information. Do not share this token.": "To poufna informacja. Nie udostępniaj tego tokenu.",
   "Moderator": "Moderator",
   "Make Moderator": "Uczyń moderatorem",
-  "Remove Moderator": "Usuń moderatora"
+  "Remove Moderator": "Usuń moderatora",
+  "Quarantine": "Kwarantanna",
+  "Release from quarantine": "Zdejmij kwarantannę",
+  "Not picked for autotests (quarantine)": "Nie przydzielane do testów automatycznych (kwarantanna)"
 }

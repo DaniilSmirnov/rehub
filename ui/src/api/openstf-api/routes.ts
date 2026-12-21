@@ -15,6 +15,7 @@ export const OPENSTF_API_ROUTES = {
   deviceGroup: (id: string, serial?: string) => (serial ? `/devices/${serial}/groups/${id}` : `/devices/groups/${id}`),
   updateStorageInfo: (serial: string) => `/devices/${serial}/updateStorageInfo`,
   adbPort: (serial: string) => `/devices/${serial}/adbPort`,
+  quarantine: (serial: string) => `/devices/${serial}/quarantine`,
   userGroupQuota: (email: string) => `/users/${email}/groupsQuotas`,
   grantAdmin: (email: string) => `/users/grantAdmin/${email}`,
   revokeAdmin: (email: string) => `/users/revokeAdmin/${email}`,

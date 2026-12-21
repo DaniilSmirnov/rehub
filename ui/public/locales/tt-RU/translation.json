@@ -471,5 +471,8 @@
   "This is sensitive information. Do not share this token.": "Бу яшерен мәгълүмат. Бу токенны бүтән кешегә бирмәгез.",
   "Moderator": "Модератор",
   "Make Moderator": "Модератор яса",
-  "Remove Moderator": "Модераторны бетерегез"
+  "Remove Moderator": "Модераторны бетерегез",
+  "Quarantine": "Карантин",
+  "Release from quarantine": "Карантинны алу",
+  "Not picked for autotests (quarantine)": "Автотестларга бирелми (карантин)"
 }

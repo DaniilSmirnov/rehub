@@ -37,6 +37,9 @@ import {ProcessorRouting} from './routing.js'
 import {PresenceTracker, type PresenceEvent} from './presence.js'
 import {SilentDevices} from './silent-devices.js'
 import {restoreDeviceOwner} from './owner-restore.js'
+import {DeviceHealth} from './health.js'
+import {DEFAULT_HEALTH_POLICY, type HealthPolicy} from '../../util/device-health.js'
+import _ from 'lodash'
 import {storeAdbPublicKey} from './adb-public-key.js'
 import {ownerAdbKeys} from '../../util/adbkeyutil.js'
 import {
@@ -104,6 +107,8 @@ interface Options {
     publicIp: string
     // Hand a device that disappeared while in use back to its owner when it returns
     autoRestoreOwner?: boolean
+    // Automatic quarantine limits; a limit of 0 turns its rule off
+    health?: Partial<HealthPolicy>
 }
 
 // wireutil.pack/envelope return a Uint8Array; the ZMQ layer wants Buffer.
@@ -141,6 +146,11 @@ export default db.ensureConnectivity(async(options: Options) => {
     // Fleet-wide policy set per process: a fleet whose processors disagree restores an arbitrary
     // subset of departures, so it is logged where it can be checked
     log.info('Automatic owner restore is %s', options.autoRestoreOwner ? 'on' : 'off')
+
+    const healthPolicy: HealthPolicy = {...DEFAULT_HEALTH_POLICY, ..._.pickBy(options.health, (v) => typeof v === 'number')}
+    const health = new DeviceHealth(healthPolicy, dbapi)
+    log.info('Automatic quarantine: battery below %s%, temperature above %s°C (0 = off)',
+        String(healthPolicy.minBattery), String(healthPolicy.maxTemp))
 
     // Off by default: a device that disappears releases its owner. Turned on, every departure of a
     // device in use is treated as a reboot it will come back from.
@@ -568,6 +578,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     })
     on(BatteryEvent, (ctx, message) => {
         dbapi.setDeviceBattery(message.serial, message)
+        void health.onBattery(message.serial, message)
         sendToApp(ctx.data)
     })
     on(DeviceBrowserMessage, (ctx, message) => {

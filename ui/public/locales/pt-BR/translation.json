@@ -523,5 +523,8 @@
   "This is sensitive information. Do not share this token.": "Esta é uma informação sensível. Não compartilhe este token.",
   "Moderator": "Moderador",
   "Make Moderator": "Tornar moderador",
-  "Remove Moderator": "Remover moderador"
+  "Remove Moderator": "Remover moderador",
+  "Quarantine": "Quarentena",
+  "Release from quarantine": "Remover da quarentena",
+  "Not picked for autotests (quarantine)": "Não é atribuído a testes automatizados (quarentena)"
 }

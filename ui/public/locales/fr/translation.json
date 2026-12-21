@@ -523,5 +523,8 @@
   "This is sensitive information. Do not share this token.": "Ces informations sont sensibles. Ne partagez pas ce jeton.",
   "Moderator": "Modérateur",
   "Make Moderator": "En faire un modérateur",
-  "Remove Moderator": "Supprimer le modérateur"
+  "Remove Moderator": "Supprimer le modérateur",
+  "Quarantine": "Quarantaine",
+  "Release from quarantine": "Sortir de quarantaine",
+  "Not picked for autotests (quarantine)": "Non attribué aux tests automatisés (quarantaine)"
 }

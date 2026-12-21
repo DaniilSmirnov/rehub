@@ -2948,6 +2948,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: devices
+  /devices/{serial}/quarantine:
+    put:
+      tags:
+        - admin
+      summary: Puts a device in quarantine
+      description: "A device in quarantine is not picked by automatic selection\
+        \ (/autotests, booking by amount); it can still be taken by hand. A quarantine\
+        \ set here is never lifted automatically."
+      operationId: quarantineDevice
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: The device is in quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    delete:
+      tags:
+        - admin
+      summary: Takes a device out of quarantine
+      description: Lifts both a quarantine set by hand and an automatic one.
+      operationId: releaseDeviceQuarantine
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The device is out of quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: quarantine
   /devices/{serial}/watch:
     get:
       tags:
@@ -4028,6 +4103,25 @@ components:
       properties:
         _id:
           type: string
+        quarantine:
+          type: object
+          nullable: true
+          description: "Set while the device is kept out of automatic selection: on a\
+            \ low or hot battery, or by an administrator"
+          required:
+            - reason
+            - since
+            - manual
+          properties:
+            reason:
+              type: string
+            since:
+              type: string
+              format: date-time
+            manual:
+              type: boolean
+            by:
+              type: string
         present:
           type: boolean
         presenceChangedAt:

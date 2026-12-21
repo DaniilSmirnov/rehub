@@ -489,5 +489,8 @@
   "Interactive picture-in-picture is not supported in this browser": "Interactive picture-in-picture is not supported in this browser",
   "Could not open picture-in-picture. Try again from the device tab.": "Could not open picture-in-picture. Try again from the device tab.",
   "Device is open in picture-in-picture": "Device is open in picture-in-picture",
-  "Return to tab": "Return to tab"
+  "Return to tab": "Return to tab",
+  "Quarantine": "Quarantine",
+  "Release from quarantine": "Release from quarantine",
+  "Not picked for autotests (quarantine)": "Not picked for autotests (quarantine)"
 }

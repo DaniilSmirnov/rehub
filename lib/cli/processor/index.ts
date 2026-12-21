@@ -1,8 +1,10 @@
 import os from 'os'
+import type {Argv} from 'yargs'
 import processor from '../../units/processor/index.js'
+import {DEFAULT_HEALTH_POLICY} from '../../util/device-health.js'
 export const command = 'processor [name]'
 export const describe = 'Start a processor unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .strict()
@@ -42,12 +44,24 @@ export const builder = function(yargs) {
             type: 'boolean',
             default: false
         })
+        .option('quarantine-min-battery', {
+            describe: 'Take a device out of automatic selection (/autotests, booking by amount) while its ' +
+            'battery is below this percent; it returns at 10 points above. 0 turns the rule off.',
+            type: 'number',
+            default: DEFAULT_HEALTH_POLICY.minBattery
+        })
+        .option('quarantine-max-temp', {
+            describe: 'Take a device out of automatic selection while its battery is hotter than this ' +
+            '(degrees Celsius); it returns at 5 degrees below. 0 turns the rule off.',
+            type: 'number',
+            default: DEFAULT_HEALTH_POLICY.maxTemp
+        })
         .epilog('Each option can be be overwritten with an environment variable ' +
         'by converting the option to uppercase, replacing dashes with ' +
         'underscores and prefixing it with `DH_PROCESSOR_` (e.g. ' +
         '`DH_PROCESSOR_CONNECT_PROXY`).')
 }
-export const handler = function(argv) {
+export const handler = function(argv: any) {
     return processor({
         name: argv.name,
         endpoints: {
@@ -56,6 +70,10 @@ export const handler = function(argv) {
         },
         heartbeatTimeout: argv.heartbeatTimeout,
         publicIp: argv.publicIp,
-        autoRestoreOwner: argv.autoRestoreOwner
+        autoRestoreOwner: argv.autoRestoreOwner,
+        health: {
+            minBattery: argv.quarantineMinBattery,
+            maxTemp: argv.quarantineMaxTemp
+        }
     })
 }

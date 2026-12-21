@@ -489,5 +489,8 @@
   "This is sensitive information. Do not share this token.": "이것은 민감한 정보입니다. 이 토큰을 공유하지 마십시오.",
   "Moderator": "중재자",
   "Make Moderator": "관리자로 만들기",
-  "Remove Moderator": "관리자 제거"
+  "Remove Moderator": "관리자 제거",
+  "Quarantine": "격리",
+  "Release from quarantine": "격리 해제",
+  "Not picked for autotests (quarantine)": "자동 테스트에 할당되지 않음(격리)"
 }
