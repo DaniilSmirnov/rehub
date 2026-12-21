@@ -517,5 +517,9 @@
   "This is sensitive information. Do not share this token.": "这是敏感信息。请勿共享此令牌。",
   "Moderator": "主持人",
   "Make Moderator": "成为主持人",
-  "Remove Moderator": "移除版主"
+  "Remove Moderator": "移除版主",
+  "Access scope": "访问范围",
+  "Full access": "完全访问",
+  "Devices only": "仅设备",
+  "Read only": "只读"
 }

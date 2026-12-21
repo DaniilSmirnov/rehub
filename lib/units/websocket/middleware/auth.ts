@@ -2,6 +2,7 @@ import dbapi from '../../../db/api.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import logger from '../../../util/logger.js'
 import {createAccessTokenCheck} from '../../../util/access-token-check.js'
+import {allowsWebSocket, scopeOf, userForScope} from '../../../util/token-scope.js'
 import type {Socket} from 'socket.io'
 
 /* Shared by every namespace of the unit */
@@ -23,6 +24,10 @@ export default (options: AuthOptions) => {
             if (!token?.email || token.watch !== undefined) {
                 return next(new Error('Invalid user'))
             }
+            // A read-only token must not control devices
+            if (!allowsWebSocket(scopeOf(token))) {
+                return next(new Error('Token scope does not allow WebSocket access'))
+            }
 
             try {
                 if (token.jti && !await accessTokenExists(token.jti)) {
@@ -31,7 +36,8 @@ export default (options: AuthOptions) => {
 
                 const user = await dbapi.loadUser(token.email)
                 if (user) {
-                    req.user = user
+                    req.user = userForScope(user, scopeOf(token))
+                    req.tokenScope = scopeOf(token)
                     // An established connection must not outlive expiry or token revocation.
                     socket.use(async (_packet, proceed) => {
                         try {

@@ -480,5 +480,9 @@
   "This is sensitive information. Do not share this token.": "これは機密情報です。このトークンを共有しないでください。",
   "Moderator": "モデレータ",
   "Make Moderator": "モデレーターにする",
-  "Remove Moderator": "モデレーターを削除"
+  "Remove Moderator": "モデレーターを削除",
+  "Access scope": "アクセス範囲",
+  "Full access": "フルアクセス",
+  "Devices only": "デバイスのみ",
+  "Read only": "読み取り専用"
 }

@@ -403,5 +403,9 @@
   "This is sensitive information. Do not share this token.": "To poufna informacja. Nie udostępniaj tego tokenu.",
   "Moderator": "Moderator",
   "Make Moderator": "Uczyń moderatorem",
-  "Remove Moderator": "Usuń moderatora"
+  "Remove Moderator": "Usuń moderatora",
+  "Access scope": "Zakres dostępu",
+  "Full access": "Pełny dostęp",
+  "Devices only": "Tylko urządzenia",
+  "Read only": "Tylko odczyt"
 }

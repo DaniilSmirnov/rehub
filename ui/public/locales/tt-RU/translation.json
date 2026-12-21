@@ -471,5 +471,9 @@
   "This is sensitive information. Do not share this token.": "Бу яшерен мәгълүмат. Бу токенны бүтән кешегә бирмәгез.",
   "Moderator": "Модератор",
   "Make Moderator": "Модератор яса",
-  "Remove Moderator": "Модераторны бетерегез"
+  "Remove Moderator": "Модераторны бетерегез",
+  "Access scope": "Керү хокуклары",
+  "Full access": "Тулы керү",
+  "Devices only": "Җайланмалар гына",
+  "Read only": "Уку гына"
 }

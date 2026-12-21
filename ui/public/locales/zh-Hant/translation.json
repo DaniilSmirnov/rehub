@@ -450,5 +450,9 @@
   "This is sensitive information. Do not share this token.": "這是敏感資訊。請勿共享此令牌。",
   "Moderator": "主持人",
   "Make Moderator": "成為主持人",
-  "Remove Moderator": "移除版主"
+  "Remove Moderator": "移除版主",
+  "Access scope": "存取範圍",
+  "Full access": "完整存取",
+  "Devices only": "僅裝置",
+  "Read only": "唯讀"
 }

@@ -473,5 +473,9 @@
   "Moderator": "Мадэратар", 
   "Make Moderator": "Зрабіць мадэратарам", 
   "Remove Moderator": "Прыбраць мадэратара", 
-  "Group privilege": "Правы ў групе"
+  "Group privilege": "Правы ў групе",
+  "Access scope": "Правы доступу",
+  "Full access": "Поўны доступ",
+  "Devices only": "Толькі прылады",
+  "Read only": "Толькі чытанне"
 }
