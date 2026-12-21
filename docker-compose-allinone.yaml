@@ -1,0 +1,78 @@
+# rehub in one container, for a small installation: every server unit runs in one `rehub`
+# container (stf local), next to MongoDB and an ADB server for the USB devices of this host.
+# See doc/deployment/ALL_IN_ONE.md. For HTTPS, several hosts or more devices, use
+# docker-compose-prod.yaml instead.
+networks:
+    rehub:
+        driver: bridge
+services:
+    adbd:
+        image: "devicefarmer/adb:latest"
+        restart: unless-stopped
+        volumes:
+            - /dev/bus/usb:/dev/bus/usb
+        privileged: true
+        healthcheck:
+            test: nc -vz 127.0.0.1 5037
+            interval: 1m30s
+            timeout: 30s
+            retries: 5
+            start_period: 30s
+        networks:
+            rehub:
+    devicehub-mongo:
+        image: mongo:7.0
+        hostname: devicehub-mongo
+        entrypoint: ["mongod", "--replSet", "devicehub-rs", "--bind_ip_all"]
+        healthcheck:
+            test: echo "rs.status()" | mongosh --port 27017 --quiet
+            interval: 5s
+            timeout: 30s
+            start_period: 0s
+            start_interval: 1s
+            retries: 30
+        restart: unless-stopped
+        networks:
+            rehub:
+        volumes:
+            - rehub-db:/data/db
+    devicehub-mongosetup:
+        image: mongo:7.0
+        depends_on:
+            devicehub-mongo:
+                condition: service_healthy
+        volumes:
+            - ./scripts/mongo_setup.sh:/scripts/mongo_setup.sh
+        restart: "no"
+        entrypoint: ["bash", "/scripts/mongo_setup.sh"]
+        networks:
+            rehub:
+    rehub:
+        build: .
+        image: ghcr.io/daniilsmirnov/rehub:${REHUB_TAG:-develop}
+        env_file:
+            - scripts/variables.env
+        # The UI and the API on 7100; each device's screen on its own port from 7400 on
+        command: >-
+            stf local
+            --port 7100
+            --public-ip ${STF_DOMAIN:-localhost}
+            --adb-host adbd
+            --auth-type ${REHUB_AUTH_TYPE:-mock}
+            --auth-options ${REHUB_AUTH_OPTIONS:-[]}
+            --auth-secret ${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
+            --provider-min-port 7400
+            --provider-max-port ${REHUB_MAX_PORT:-7499}
+        ports:
+            - "7100:7100"
+            - "7400-${REHUB_MAX_PORT:-7499}:7400-${REHUB_MAX_PORT:-7499}"
+        depends_on:
+            devicehub-mongosetup:
+                condition: service_completed_successfully
+            adbd:
+                condition: service_started
+        restart: unless-stopped
+        networks:
+            rehub:
+volumes:
+    rehub-db:

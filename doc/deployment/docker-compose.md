@@ -24,6 +24,8 @@ Make sure you have the following installed:
 
 ## Environment Configuration
 
+For one host with a few devices, the [all-in-one installation](ALL_IN_ONE.md) runs everything in three containers.
+
 All deployments read a shared environment file, `scripts/variables.env`, which is passed to Compose with `--env-file`.
 Adjust the values for your installation (the file in the repository has development defaults):
 
