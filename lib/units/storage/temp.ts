@@ -114,8 +114,7 @@ export default async function (options: TempOptions) {
             })
 
             const file = await download(req.body.url, {
-                dir: options.cacheDir,
-                jwt: req.internalJwt
+                dir: options.cacheDir
             })
 
             const storedFile = {
