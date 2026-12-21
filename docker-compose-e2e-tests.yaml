@@ -70,6 +70,8 @@ services:
       - ZMQ_SECRET=${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
       # Stream screens with scrcpy (H.264): test/e2e/tests/device-stream.spec.ts checks it
       - DH_NEED_SCRCPY=true
+      # main.spec.ts creates fake devices through GET /api/v1/devices/fake
+      - DH_ALLOW_FAKE_DEVICES=true
     command: stf local --adb-host emulator --public-ip localhost --provider-min-port 7400 --provider-max-port 7500
     healthcheck:
       test: ["CMD", "curl", "-f", "http://devicehub:7100/auth/contact"]
