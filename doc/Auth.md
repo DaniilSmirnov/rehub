@@ -12,3 +12,30 @@ Note over auth,browser: Authorization flow happens here
 browser ->> browser: Stores the jwt in localStorage while on /auth
 browser ->> app: GET /
 ```
+
+## Login methods
+
+One auth unit can offer several login methods at once:
+
+```bash
+stf auth --strategy ldap,oauth2 --app-url https://rehub.example.com/ --secret "$SECRET" \
+  --ldap-url ldap://ldap.example.com --ldap-search-dn dc=example,dc=com \
+  --ldap-search-field uid --ldap-username-field cn \
+  --oauth-authorization-url ... --oauth-token-url ... --oauth-userinfo-url ... \
+  --oauth-client-id ... --oauth-client-secret ... --oauth-callback-url ... --oauth-scope "openid email"
+```
+
+| `--strategy` | Login page | Options |
+|---|---|---|
+| `ldap` | `/auth/ldap/` | those of `stf auth-ldap` |
+| `mock` | `/auth/mock/` | those of `stf auth-mock`; for development only |
+| `oauth2` | `/auth/oauth/` | those of `stf auth-oauth2` |
+| `openid` | `/auth/openid/` | those of `stf auth-openid` |
+| `saml2` | `/auth/saml/` | those of `stf auth-saml2` |
+
+Each method needs only its own required options, and only when it is chosen. With one method,
+`/auth/` goes straight to its login page; with several, `/auth/` shows a page to pick one, so set
+the app unit's `--auth-url` to `https://<host>/auth/`.
+
+The `stf auth-ldap`, `auth-mock`, `auth-oauth2`, `auth-openid` and `auth-saml2` commands still
+work and are the same as `stf auth --strategy <method>`.

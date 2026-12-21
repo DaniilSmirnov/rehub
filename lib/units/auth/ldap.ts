@@ -1,4 +1,3 @@
-import http from 'http'
 import express from 'express'
 import bodyParser from 'body-parser'
 import logger from '../../util/logger.js'
@@ -6,12 +5,12 @@ import * as requtil from '../../util/requtil.js'
 import * as ldaputil from '../../util/ldaputil.js'
 import * as jwtutil from '../../util/jwtutil.js'
 import {reactFrontend} from '../../util/pathutil.js'
-import lifecycle from '../../util/lifecycle.js'
-import rateLimitConfig from '../ratelimit/index.js'
 import apiutil, {ONE_DAY} from '../../util/apiutil.js'
+import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
 
 const ALLOWED_LDAP_PRIVILEGES = [apiutil.ADMIN, apiutil.USER]
-export default (function(options: any) {
+
+export function ldapStrategy(options: any): AuthStrategy {
     const log = logger.createLogger('auth-ldap')
 
     if (options.ldap.privilegeMapping) {
@@ -25,46 +24,11 @@ export default (function(options: any) {
         }
     }
 
-
-    const app = express()
-    const server = http.createServer(app)
-    lifecycle.observe(function() {
-        log.info('Waiting for client connections to end')
-        return new Promise<void>(resolve => server.close(() => resolve()))
-    })
-    app.use(function(req, res, next) {
-        res.setHeader('X-devicehub-unit', 'auth-ldap')
-        next()
-    })
-    app.set('strict routing', true)
-    app.set('case sensitive routing', true)
-    app.use(rateLimitConfig)
-    app.use(bodyParser.json())
-    // A proxy may send the bare /auth path here instead of to the app unit
-    app.get(['/', '/auth'], function(req, res) {
-        res.redirect('/auth/ldap/')
-    })
-    app.get('/auth/contact', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                contactUrl: options.supportUrl
-            })
-    })
-    app.get('/auth/docs', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                docsUrl: options.docsUrl
-            })
-    })
-    app.get('/', function(req, res) {
-        res.redirect('/#/auth/ldap/')
-    })
-    app.get('/auth/ldap/*', (req, res) => {
+    const router = strategyRouter()
+    router.get('/auth/ldap/*', (_req, res) => {
         res.sendFile(reactFrontend('dist/auth/auth-ldap.html'))
     })
-    app.post('/auth/api/v1/ldap', async function(req, res) {
+    router.post('/auth/api/v1/ldap', bodyParser.json(), async function(req, res) {
         const log = logger.createLogger('auth-ldap')
         log.setLocalIdentifier(req.ip ?? '')
         if (req.accepts(['json']) !== 'json') {
@@ -129,6 +93,11 @@ export default (function(options: any) {
             }
         }
     })
-    server.listen(options.port)
-    log.info('Listening on port %s', String(options.port))
-})
+    return {name: 'ldap', label: 'LDAP', loginPath: '/auth/ldap/', router}
+}
+
+export const createApp = (options: any) =>
+    createAuthApp({...options, unitName: 'auth-ldap', strategies: [ldapStrategy(options)]})
+
+export default (options: any) =>
+    startAuthServer({...options, unitName: 'auth-ldap', strategies: [ldapStrategy(options)]})
