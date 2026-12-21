@@ -85,11 +85,19 @@ This starts MongoDB (`devicehub-mongo`) in replica set mode. Run the STF units t
 
 ## macOS Deployment
 
-The `docker-compose-macos.yaml` file is tailored for macOS and includes:
+Docker Desktop cannot pass USB devices into containers. `docker-compose-macos.yaml` is an override for `docker-compose-prod.yaml` that:
 
-- Use of `host.docker.internal` for ADB connectivity
-- All services in a single Compose file
-- Optimized port mappings for Docker Desktop on macOS
+- does not start the `adbd` container (it moves to the `linux-usb` profile);
+- points the provider at the adb server on the host (`--adb-host host.docker.internal`).
+
+Start the adb server on the Mac first, then run both files together:
+
+```bash
+adb start-server
+docker compose -f docker-compose-prod.yaml -f docker-compose-macos.yaml --env-file scripts/variables.env up
+```
+
+The override needs Docker Compose 2.24 or newer (for the `!override` tag).
 
 ---
 
