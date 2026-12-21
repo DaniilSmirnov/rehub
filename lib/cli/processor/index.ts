@@ -2,6 +2,7 @@ import os from 'os'
 import type {Argv} from 'yargs'
 import processor from '../../units/processor/index.js'
 import {DEFAULT_HEALTH_POLICY} from '../../util/device-health.js'
+import {NOTIFY_EVENTS} from '../../util/notify.js'
 export const command = 'processor [name]'
 export const describe = 'Start a processor unit.'
 export const builder = function(yargs: Argv) {
@@ -56,6 +57,35 @@ export const builder = function(yargs: Argv) {
             type: 'number',
             default: DEFAULT_HEALTH_POLICY.maxTemp
         })
+        .option('notify-webhook-url', {
+            describe: 'POST a JSON event to this URL on device events (quarantine, disconnect).',
+            type: 'string'
+        })
+        .option('notify-webhook-secret', {
+            describe: 'Sign webhook bodies with HMAC-SHA256 using this secret (X-Rehub-Signature header).',
+            type: 'string'
+        })
+        .option('notify-slack-webhook-url', {
+            describe: 'Slack incoming webhook URL for device events.',
+            type: 'string'
+        })
+        .option('notify-telegram-bot-token', {
+            describe: 'Telegram bot token for device events; needs --notify-telegram-chat-id.',
+            type: 'string'
+        })
+        .option('notify-telegram-chat-id', {
+            describe: 'Telegram chat to send device events to.',
+            type: 'string'
+        })
+        .option('notify-events', {
+            describe: `Only send these events (default: all): ${NOTIFY_EVENTS.join(', ')}.`,
+            type: 'string',
+            array: true
+        })
+        .option('notify-public-url', {
+            describe: 'Public address of the UI, for links in notifications (e.g. https://rehub.example.org).',
+            type: 'string'
+        })
         .epilog('Each option can be be overwritten with an environment variable ' +
         'by converting the option to uppercase, replacing dashes with ' +
         'underscores and prefixing it with `DH_PROCESSOR_` (e.g. ' +
@@ -74,6 +104,16 @@ export const handler = function(argv: any) {
         health: {
             minBattery: argv.quarantineMinBattery,
             maxTemp: argv.quarantineMaxTemp
+        },
+        notify: {
+            webhookUrl: argv.notifyWebhookUrl,
+            webhookSecret: argv.notifyWebhookSecret,
+            slackWebhookUrl: argv.notifySlackWebhookUrl,
+            telegramBotToken: argv.notifyTelegramBotToken,
+            telegramChatId: argv.notifyTelegramChatId,
+            // DH_NOTIFY_EVENTS comes in as one comma-separated string
+            events: (argv.notifyEvents ?? []).flatMap((value: string) => String(value).split(',')).map((value: string) => value.trim()).filter(Boolean),
+            publicUrl: argv.notifyPublicUrl
         }
     })
 }
