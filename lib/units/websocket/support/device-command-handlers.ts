@@ -59,6 +59,7 @@ import {
     BrowserClearMessage,
     StoreOpenMessage,
     FileSystemGetMessage,
+    ScreenCaptureMessage,
     FileSystemListMessage
 } from '../../../wire/wire.js'
 import {parseLogcatFilters} from './logcatFilters.js'
@@ -304,6 +305,12 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
     on('settings.open', (serial: string) => {
         sendOwned(serial, DashboardOpenMessage, {}).catch(() => {})
     })
+
+    // The worker uploads the screenshot to storage with the user's JWT
+    on('screen.capture', (serial: string, rc: string) =>
+        runTx(serial, rc, ScreenCaptureMessage, {jwt}))
+    on('screen.captureIos', (serial: string, rc: string) =>
+        runTx(serial, rc, ScreenCaptureMessage, {jwt}))
 
     on('fs.retrieve', (serial: string, rc: string, data: any) =>
         runTx(serial, rc, FileSystemGetMessage, {file: data.file, jwt}))
