@@ -494,5 +494,10 @@
   "Interactive picture-in-picture is not supported in this browser": "Интерактивный режим «Картинка в картинке» не поддерживается этим браузером",
   "Could not open picture-in-picture. Try again from the device tab.": "Не удалось открыть мини-окно. Повторите попытку из вкладки устройства.",
   "Device is open in picture-in-picture": "Устройство открыто в мини-окне",
-  "Return to tab": "Вернуть во вкладку"
+  "Return to tab": "Вернуть во вкладку",
+  "Screen recording": "Запись экрана",
+  "Record the screen": "Записать экран",
+  "Stop recording": "Остановить запись",
+  "Uploading the recording": "Загрузка записи",
+  "Recording": "Идёт запись"
 }

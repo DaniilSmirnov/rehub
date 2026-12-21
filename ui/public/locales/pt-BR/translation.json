@@ -523,5 +523,10 @@
   "This is sensitive information. Do not share this token.": "Esta é uma informação sensível. Não compartilhe este token.",
   "Moderator": "Moderador",
   "Make Moderator": "Tornar moderador",
-  "Remove Moderator": "Remover moderador"
+  "Remove Moderator": "Remover moderador",
+  "Screen recording": "Gravação de tela",
+  "Record the screen": "Gravar a tela",
+  "Stop recording": "Parar a gravação",
+  "Uploading the recording": "Enviando a gravação",
+  "Recording": "Gravando"
 }

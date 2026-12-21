@@ -31,6 +31,7 @@ import { ContentCard } from '@/components/lib/content-card'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { ButtonControl } from './button-control'
+import { ScreenRecordingControl } from './screen-recording-control'
 
 import styles from './device-buttons-control.module.css'
 
@@ -163,6 +164,9 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
                   <SelectionControl.Label>{t('Airplane Mode')}</SelectionControl.Label>
                 </SelectionControl>
               </div>
+            </FormItem>
+            <FormItem top={t('Screen recording')}>
+              <ScreenRecordingControl />
             </FormItem>
             <FormItem top={t('Font size')}>
               <div className={styles.buttonsContainer}>

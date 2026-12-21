@@ -403,5 +403,10 @@
   "This is sensitive information. Do not share this token.": "To poufna informacja. Nie udostępniaj tego tokenu.",
   "Moderator": "Moderator",
   "Make Moderator": "Uczyń moderatorem",
-  "Remove Moderator": "Usuń moderatora"
+  "Remove Moderator": "Usuń moderatora",
+  "Screen recording": "Nagrywanie ekranu",
+  "Record the screen": "Nagraj ekran",
+  "Stop recording": "Zatrzymaj nagrywanie",
+  "Uploading the recording": "Przesyłanie nagrania",
+  "Recording": "Nagrywanie"
 }

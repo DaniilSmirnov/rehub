@@ -14,3 +14,13 @@
 .lineThrough {
   text-decoration: line-through;
 }
+
+.recordingHint {
+  margin-left: 8px;
+  color: var(--vkui--color_text_negative);
+}
+
+.recordingError {
+  margin-top: 8px;
+  color: var(--vkui--color_text_negative);
+}

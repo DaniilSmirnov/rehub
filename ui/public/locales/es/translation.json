@@ -463,8 +463,13 @@
   "Contact Support": "Soporte de contacto",
   "Logout": "Cierre de sesión",
   "You are authenticated via an automatic login method": "Te autentican a través de un método de inicio de sesión automático",
-  "This is sensitive information. Do not share this token.": "Esta es información sensible. No comparta este token."
+  "This is sensitive information. Do not share this token.": "Esta es información sensible. No comparta este token.",
   "Moderator": "Moderador",
   "Make Moderator": "Convertirlo en moderador",
-  "Remove Moderator": "Eliminar moderador"
+  "Remove Moderator": "Eliminar moderador",
+  "Screen recording": "Grabación de pantalla",
+  "Record the screen": "Grabar la pantalla",
+  "Stop recording": "Detener la grabación",
+  "Uploading the recording": "Subiendo la grabación",
+  "Recording": "Grabando"
 }

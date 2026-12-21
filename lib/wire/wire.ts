@@ -2066,6 +2066,32 @@ export interface AccountRemoveMessage {
 export interface SdStatusMessage {
 }
 /**
+ * Records the screen with the device's own screenrecord, in segments of up to 3 minutes
+ *
+ * @generated from protobuf message ScreenRecordStartMessage
+ */
+export interface ScreenRecordStartMessage {
+    /**
+     * @generated from protobuf field: optional uint32 bitRate = 1
+     */
+    bitRate?: number; // bits per second
+    /**
+     * @generated from protobuf field: optional uint32 maxDuration = 2
+     */
+    maxDuration?: number; // seconds
+}
+/**
+ * Stops the recording and uploads its segments; the reply body is {files: [{href, name}]}
+ *
+ * @generated from protobuf message ScreenRecordStopMessage
+ */
+export interface ScreenRecordStopMessage {
+    /**
+     * @generated from protobuf field: required string jwt = 1
+     */
+    jwt: string;
+}
+/**
  * @generated from protobuf message AirplaneSetMessage
  */
 export interface AirplaneSetMessage {
@@ -10316,6 +10342,106 @@ class SdStatusMessage$Type extends MessageType<SdStatusMessage> {
  * @generated MessageType for protobuf message SdStatusMessage
  */
 export const SdStatusMessage = new SdStatusMessage$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ScreenRecordStartMessage$Type extends MessageType<ScreenRecordStartMessage> {
+    constructor() {
+        super("ScreenRecordStartMessage", [
+            { no: 1, name: "bitRate", kind: "scalar", opt: true, T: 13 /*ScalarType.UINT32*/ },
+            { no: 2, name: "maxDuration", kind: "scalar", opt: true, T: 13 /*ScalarType.UINT32*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ScreenRecordStartMessage>): ScreenRecordStartMessage {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<ScreenRecordStartMessage>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ScreenRecordStartMessage): ScreenRecordStartMessage {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* optional uint32 bitRate */ 1:
+                    message.bitRate = reader.uint32();
+                    break;
+                case /* optional uint32 maxDuration */ 2:
+                    message.maxDuration = reader.uint32();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ScreenRecordStartMessage, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* optional uint32 bitRate = 1; */
+        if (message.bitRate !== undefined)
+            writer.tag(1, WireType.Varint).uint32(message.bitRate);
+        /* optional uint32 maxDuration = 2; */
+        if (message.maxDuration !== undefined)
+            writer.tag(2, WireType.Varint).uint32(message.maxDuration);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message ScreenRecordStartMessage
+ */
+export const ScreenRecordStartMessage = new ScreenRecordStartMessage$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class ScreenRecordStopMessage$Type extends MessageType<ScreenRecordStopMessage> {
+    constructor() {
+        super("ScreenRecordStopMessage", [
+            { no: 1, name: "jwt", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<ScreenRecordStopMessage>): ScreenRecordStopMessage {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.jwt = "";
+        if (value !== undefined)
+            reflectionMergePartial<ScreenRecordStopMessage>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: ScreenRecordStopMessage): ScreenRecordStopMessage {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* required string jwt */ 1:
+                    message.jwt = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: ScreenRecordStopMessage, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* required string jwt = 1; */
+        if (message.jwt !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.jwt);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message ScreenRecordStopMessage
+ */
+export const ScreenRecordStopMessage = new ScreenRecordStopMessage$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class AirplaneSetMessage$Type extends MessageType<AirplaneSetMessage> {
     constructor() {

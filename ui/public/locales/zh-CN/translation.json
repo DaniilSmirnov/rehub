@@ -517,5 +517,10 @@
   "This is sensitive information. Do not share this token.": "这是敏感信息。请勿共享此令牌。",
   "Moderator": "主持人",
   "Make Moderator": "成为主持人",
-  "Remove Moderator": "移除版主"
+  "Remove Moderator": "移除版主",
+  "Screen recording": "屏幕录制",
+  "Record the screen": "录制屏幕",
+  "Stop recording": "停止录制",
+  "Uploading the recording": "正在上传录像",
+  "Recording": "录制中"
 }

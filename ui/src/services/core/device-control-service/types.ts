@@ -23,3 +23,7 @@ export type TouchMoveArgs = {
   y: number
   pressure: number
 }
+
+export type ScreenRecordingResult = {
+  files: { href: string; name: string }[]
+}

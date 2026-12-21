@@ -46,7 +46,7 @@ export class TransactionService<T = unknown> {
     this.channel = generateTransactionSocketChannel()
   }
 
-  initializeTransaction(): InitializeTransactionReturn<T> {
+  initializeTransaction(timeoutDelay = this.timeoutDelay): InitializeTransactionReturn<T> {
     this.addTransactionAbortListener()
     this.createChannel()
 
@@ -59,7 +59,7 @@ export class TransactionService<T = unknown> {
      */
     this.timeoutId = setTimeout(() => {
       this.abortController.abort('Transaction timed out')
-    }, this.timeoutDelay)
+    }, timeoutDelay)
 
     return {
       channel: this.channel,

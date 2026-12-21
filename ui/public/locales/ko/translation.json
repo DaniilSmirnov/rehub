@@ -489,5 +489,10 @@
   "This is sensitive information. Do not share this token.": "이것은 민감한 정보입니다. 이 토큰을 공유하지 마십시오.",
   "Moderator": "중재자",
   "Make Moderator": "관리자로 만들기",
-  "Remove Moderator": "관리자 제거"
+  "Remove Moderator": "관리자 제거",
+  "Screen recording": "화면 녹화",
+  "Record the screen": "화면 녹화 시작",
+  "Stop recording": "녹화 중지",
+  "Uploading the recording": "녹화 업로드 중",
+  "Recording": "녹화 중"
 }

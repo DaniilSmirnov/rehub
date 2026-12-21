@@ -489,5 +489,10 @@
   "Interactive picture-in-picture is not supported in this browser": "Interactive picture-in-picture is not supported in this browser",
   "Could not open picture-in-picture. Try again from the device tab.": "Could not open picture-in-picture. Try again from the device tab.",
   "Device is open in picture-in-picture": "Device is open in picture-in-picture",
-  "Return to tab": "Return to tab"
+  "Return to tab": "Return to tab",
+  "Screen recording": "Screen recording",
+  "Record the screen": "Record the screen",
+  "Stop recording": "Stop recording",
+  "Uploading the recording": "Uploading the recording",
+  "Recording": "Recording"
 }

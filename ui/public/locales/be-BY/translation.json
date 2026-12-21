@@ -473,5 +473,10 @@
   "Moderator": "Мадэратар", 
   "Make Moderator": "Зрабіць мадэратарам", 
   "Remove Moderator": "Прыбраць мадэратара", 
-  "Group privilege": "Правы ў групе"
+  "Group privilege": "Правы ў групе",
+  "Screen recording": "Запіс экрана",
+  "Record the screen": "Запісаць экран",
+  "Stop recording": "Спыніць запіс",
+  "Uploading the recording": "Запампоўка запісу",
+  "Recording": "Ідзе запіс"
 }
