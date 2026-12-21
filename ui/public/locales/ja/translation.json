@@ -480,5 +480,6 @@
   "This is sensitive information. Do not share this token.": "これは機密情報です。このトークンを共有しないでください。",
   "Moderator": "モデレータ",
   "Make Moderator": "モデレーターにする",
-  "Remove Moderator": "モデレーターを削除"
+  "Remove Moderator": "モデレーターを削除",
+  "Failed to change setting": "設定を変更できませんでした"
 }

@@ -473,5 +473,7 @@
   "Moderator": "Мадэратар", 
   "Make Moderator": "Зрабіць мадэратарам", 
   "Remove Moderator": "Прыбраць мадэратара", 
-  "Group privilege": "Правы ў групе"
+  "Group privilege": "Правы ў групе",
+  "Failed to change setting": "Не атрымалася змяніць наладу",
+  "Bluetooth": "Bluetooth"
 }

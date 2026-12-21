@@ -15,7 +15,6 @@ import {
     PhysicalIdentifyMessage,
     RotateMessage, RotationEvent,
     ScreenCaptureMessage,
-    StoreOpenMessage,
     TapDeviceTreeElement,
     TouchDownMessage,
     TouchMoveMessage,
@@ -77,9 +76,6 @@ export default syrup.serial()
                 }
 
                 wdaClient.pressButton(message.key)
-            })
-            .on(StoreOpenMessage, (channel, message) => {
-                wdaClient.pressButton('store')
             })
             .on(DashboardOpenMessage, (channel, message) => {
                 wdaClient.pressButton('settings')
