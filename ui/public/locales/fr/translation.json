@@ -523,5 +523,15 @@
   "This is sensitive information. Do not share this token.": "Ces informations sont sensibles. Ne partagez pas ce jeton.",
   "Moderator": "Modérateur",
   "Make Moderator": "En faire un modérateur",
-  "Remove Moderator": "Supprimer le modérateur"
+  "Remove Moderator": "Supprimer le modérateur",
+  "Environment": "Environnement",
+  "Every change is undone when you release the device": "Toutes les modifications sont annulées lorsque vous libérez l’appareil",
+  "Time zone": "Fuseau horaire",
+  "Automatic": "Automatique",
+  "Latitude": "Latitude",
+  "Longitude": "Longitude",
+  "App language": "Langue de l’application",
+  "Location needs Android 12+, app language Android 13+, theme Android 10+": "La position nécessite Android 12+, la langue de l’application Android 13+, le thème Android 10+",
+  "Applied": "Appliqué",
+  "Failed": "Échec"
 }

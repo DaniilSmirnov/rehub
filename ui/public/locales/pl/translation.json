@@ -403,5 +403,16 @@
   "This is sensitive information. Do not share this token.": "To poufna informacja. Nie udostępniaj tego tokenu.",
   "Moderator": "Moderator",
   "Make Moderator": "Uczyń moderatorem",
-  "Remove Moderator": "Usuń moderatora"
+  "Remove Moderator": "Usuń moderatora",
+  "Environment": "Środowisko",
+  "Every change is undone when you release the device": "Wszystkie zmiany są cofane po zwolnieniu urządzenia",
+  "Time zone": "Strefa czasowa",
+  "Set": "Ustaw",
+  "Automatic": "Automatycznie",
+  "Latitude": "Szerokość",
+  "Longitude": "Długość",
+  "App language": "Język aplikacji",
+  "Location needs Android 12+, app language Android 13+, theme Android 10+": "Lokalizacja wymaga Androida 12+, język aplikacji Androida 13+, motyw Androida 10+",
+  "Applied": "Zastosowano",
+  "Failed": "Niepowodzenie"
 }

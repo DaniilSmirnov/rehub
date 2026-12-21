@@ -489,5 +489,15 @@
   "This is sensitive information. Do not share this token.": "이것은 민감한 정보입니다. 이 토큰을 공유하지 마십시오.",
   "Moderator": "중재자",
   "Make Moderator": "관리자로 만들기",
-  "Remove Moderator": "관리자 제거"
+  "Remove Moderator": "관리자 제거",
+  "Environment": "환경",
+  "Every change is undone when you release the device": "기기를 해제하면 모든 변경 사항이 되돌려집니다",
+  "Time zone": "시간대",
+  "Automatic": "자동",
+  "Latitude": "위도",
+  "Longitude": "경도",
+  "App language": "앱 언어",
+  "Location needs Android 12+, app language Android 13+, theme Android 10+": "위치는 Android 12+, 앱 언어는 Android 13+, 테마는 Android 10+에서 작동합니다",
+  "Applied": "적용됨",
+  "Failed": "실패"
 }

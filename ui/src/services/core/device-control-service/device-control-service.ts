@@ -10,7 +10,7 @@ import type {
 import type { FSListMessage } from '@/types/fs-list-message.type'
 import type { TransactionFactory } from '@/types/transaction-factory.type'
 import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
-import type { TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
+import type { DeviceEnvironmentRequest, TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
 import type { InitializeTransactionReturn, InstallOptions } from '@/services/core/transaction-service/types'
 
 export class DeviceControlService {
@@ -207,6 +207,10 @@ export class DeviceControlService {
 
   getAppInspectServerUrl(): Promise<InitializeTransactionReturn<string>> {
     return this.sendTwoWay('app.getInspectServerUrl')
+  }
+
+  setEnvironment(request: DeviceEnvironmentRequest): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay('device.environment', request)
   }
 
   reboot(): Promise<InitializeTransactionReturn> {

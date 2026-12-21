@@ -10,6 +10,7 @@ import service from './plugins/service.js'
 import browser from './plugins/browser.js'
 import store from './plugins/store.js'
 import airplane from './plugins/airplane.js'
+import environment from './plugins/environment.js'
 import clipboard from './plugins/clipboard.js'
 import logcat from './plugins/logcat.js'
 import mute from './plugins/mute.js'
@@ -105,6 +106,7 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('browser', browser))
                 .dependency(trackModuleReadyness('store', store))
                 .dependency(trackModuleReadyness('airplane', airplane))
+                .dependency(trackModuleReadyness('environment', environment))
                 .dependency(trackModuleReadyness('clipboard', clipboard))
                 .dependency(trackModuleReadyness('logcat', logcat))
                 .dependency(trackModuleReadyness('mute', mute))

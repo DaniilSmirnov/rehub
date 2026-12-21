@@ -780,6 +780,17 @@ enum RingerMode {
     NORMAL = 2;
 }
 
+// Emulated environment of an Android device; only the fields that are set change
+message DeviceEnvironmentMessage {
+  optional string timezone = 1;       // IANA id, or "auto" for the network time zone
+  optional string nightMode = 2;      // yes | no | auto
+  optional double latitude = 3;
+  optional double longitude = 4;
+  optional bool clearLocation = 5;
+  optional string appLocalePackage = 6;
+  optional string appLocales = 7;     // comma-separated BCP 47 tags; empty resets
+}
+
 message AirplaneSetMessage {
   required bool enabled = 1;
 }

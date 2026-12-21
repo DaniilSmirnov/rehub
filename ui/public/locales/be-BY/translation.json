@@ -473,5 +473,15 @@
   "Moderator": "Мадэратар", 
   "Make Moderator": "Зрабіць мадэратарам", 
   "Remove Moderator": "Прыбраць мадэратара", 
-  "Group privilege": "Правы ў групе"
+  "Group privilege": "Правы ў групе",
+  "Environment": "Асяроддзе",
+  "Every change is undone when you release the device": "Усе змены адмяняюцца, калі вы вызваляеце прыладу",
+  "Time zone": "Часавы пояс",
+  "Automatic": "Аўтаматычна",
+  "Latitude": "Шырата",
+  "Longitude": "Даўгата",
+  "App language": "Мова праграмы",
+  "Location needs Android 12+, app language Android 13+, theme Android 10+": "Геалакацыя працуе на Android 12+, мова праграмы на Android 13+, тэма на Android 10+",
+  "Applied": "Ужыта",
+  "Failed": "Не атрымалася"
 }

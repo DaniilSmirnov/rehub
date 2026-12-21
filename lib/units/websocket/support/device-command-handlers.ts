@@ -23,6 +23,7 @@ import {
     UnlockDeviceMessage,
     DashboardOpenMessage,
     AirplaneSetMessage,
+    DeviceEnvironmentMessage,
     PasteMessage,
     CopyMessage,
     PhysicalIdentifyMessage,
@@ -80,6 +81,20 @@ export interface DeviceCommands {
     acquire(serial: string, responseChannel: string, request: DeviceGroupRequest): Promise<void>
     release(serial: string, responseChannel: string, request: DeviceGroupRequest): Promise<void>
 }
+
+const optionalString = (value: unknown) => typeof value === 'string' ? value : undefined
+const optionalNumber = (value: unknown) => value === undefined || value === null || value === '' ? undefined : Number(value)
+
+/** The fields of a device.environment request, with their wire types. */
+export const environmentRequest = (data: any) => _.omitBy({
+    timezone: optionalString(data.timezone),
+    nightMode: optionalString(data.nightMode),
+    latitude: optionalNumber(data.latitude),
+    longitude: optionalNumber(data.longitude),
+    clearLocation: data.clearLocation === true ? true : undefined,
+    appLocalePackage: optionalString(data.appLocalePackage),
+    appLocales: optionalString(data.appLocales),
+}, _.isUndefined)
 
 export function registerDeviceCommands(socket: Socket, commands: DeviceCommands, jwt: string) {
     const fireAndForget = new Set([
@@ -164,6 +179,8 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
     })
 
     // Transactions. Each takes (serial, responseChannel, [data]).
+    on('device.environment', (serial: string, rc: string, data: any) =>
+        runTx(serial, rc, DeviceEnvironmentMessage, environmentRequest(data)))
     on('airplane.set', (serial: string, rc: string, data: any) =>
         runTx(serial, rc, AirplaneSetMessage, {enabled: data.enabled}))
     on('clipboard.paste', (serial: string, rc: string, data: any) =>

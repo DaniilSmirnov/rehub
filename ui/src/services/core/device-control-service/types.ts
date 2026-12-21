@@ -23,3 +23,14 @@ export type TouchMoveArgs = {
   y: number
   pressure: number
 }
+
+/** Only the fields that are set change; every change is undone when the device is released. */
+export type DeviceEnvironmentRequest = {
+  timezone?: string
+  nightMode?: 'yes' | 'no' | 'auto'
+  latitude?: number
+  longitude?: number
+  clearLocation?: boolean
+  appLocalePackage?: string
+  appLocales?: string
+}
