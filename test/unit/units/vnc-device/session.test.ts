@@ -4,7 +4,7 @@ import net from 'node:net'
 import {once} from 'node:events'
 import jpeg from 'jpeg-js'
 import Framebuffer from '../../../../lib/units/vnc-device/support/framebuffer.js'
-import VncSession from '../../../../lib/units/vnc-device/support/session.js'
+import VncSession, {encodeFrame} from '../../../../lib/units/vnc-device/support/session.js'
 import keyCode, {characterKeysym} from '../../../../lib/units/vnc-device/plugins/util.js'
 
 const cleanup = []
@@ -102,19 +102,35 @@ function handshake(socket, received) {
 }
 
 describe('VNC framebuffer', () => {
-    it('composes partial BGRX rectangles into a full RGBA screen', () => {
+    it('composes partial BGRX rectangles into the full screen, row by row', () => {
         const fb = new Framebuffer(3, 2)
-        fb.apply({x: 1, y: 1, width: 1, height: 1, encoding: 0,
-            data: Buffer.from([10, 20, 30, 0])})
-        expect([...fb.data.subarray(16, 20)]).toEqual([30, 20, 10, 255])
-        expect([...fb.data.subarray(0, 4)]).toEqual([0, 0, 0, 255])
+        fb.apply({x: 1, y: 0, width: 2, height: 2, encoding: 0,
+            data: Buffer.from([10, 20, 30, 0, 11, 21, 31, 0, 12, 22, 32, 0, 13, 23, 33, 0])})
+        expect([...fb.data.subarray(4, 12)]).toEqual([10, 20, 30, 0, 11, 21, 31, 0])
+        expect([...fb.data.subarray(16, 24)]).toEqual([12, 22, 32, 0, 13, 23, 33, 0])
+        expect([...fb.data.subarray(0, 4)]).toEqual([0, 0, 0, 0])
     })
     it('copies overlapping rectangles using the original pixels', () => {
         const fb = new Framebuffer(1, 3)
         fb.apply({x: 0, y: 0, width: 1, height: 3, encoding: 0,
-            data: Buffer.from([0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0])})
+            data: Buffer.from([1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0])})
         fb.apply({x: 0, y: 1, width: 1, height: 2, encoding: 1, src: {x: 0, y: 0}})
         expect([fb.data[0], fb.data[4], fb.data[8]]).toEqual([1, 1, 2])
+    })
+    it('encodes BGRX as a JPEG with the right colours', () => {
+        const fb = new Framebuffer(16, 16)
+        // Blue on the left half, red on the right
+        for (let row = 0; row < 16; row++) {
+            fb.apply({x: 0, y: row, width: 8, height: 1, encoding: 0, data: Buffer.alloc(32).fill(Buffer.from([255, 0, 0, 0]))})
+            fb.apply({x: 8, y: row, width: 8, height: 1, encoding: 0, data: Buffer.alloc(32).fill(Buffer.from([0, 0, 255, 0]))})
+        }
+        const image = jpeg.decode(encodeFrame(fb, 90))
+        expect([image.width, image.height]).toEqual([16, 16])
+        const pixel = (x: number) => [...image.data.subarray(x * 4, x * 4 + 3)]
+        expect(pixel(1)[2]).toBeGreaterThan(200)
+        expect(pixel(1)[0]).toBeLessThan(60)
+        expect(pixel(14)[0]).toBeGreaterThan(200)
+        expect(pixel(14)[2]).toBeLessThan(60)
     })
     it('rejects invalid sizes, bounds and truncated pixel data', () => {
         expect(() => new Framebuffer(65535, 65535)).toThrow()
