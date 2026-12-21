@@ -51,6 +51,7 @@
     "@devicefarmer/stf-syrup": "1.0.2",
     "@devicefarmer/stf-wiki": "1.0.0",
     "@irdk/usbmux": "^0.2.2",
+    "@julusian/jpeg-turbo": "2.1.0",
     "@node-saml/passport-saml": "5.1.0",
     "@protobuf-ts/plugin": "^2.11.1",
     "@sentry/node": "^10.62.0",
