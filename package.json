@@ -93,7 +93,7 @@
     "jpeg-js": "^0.4.4",
     "js-yaml": "4.1.0",
     "jws": "3.2.2",
-    "ldapjs": "1.0.2",
+    "ldapts": "8.2.0",
     "lodash": "4.17.21",
     "markdown-serve": "0.8.0",
     "mime": "1.6.0",
