@@ -3,7 +3,9 @@ import os from 'os'
 import ip from 'my-local-ip'
 import path from 'path'
 import provider from '../../units/provider/index.js'
-import {fork} from 'child_process'
+import {fork, spawn} from 'child_process'
+import logger from '../../util/logger.js'
+import {EmulatorPool, emulatorSerial, FIRST_CONSOLE_PORT} from '../../units/provider/emulator-pool.js'
 export const command = 'provider [serial..]'
 export const describe = 'Start a provider unit.'
 export const builder = function(yargs: Argv) {
@@ -82,6 +84,28 @@ export const builder = function(yargs: Argv) {
             describe: 'Reboot the device after every this many sessions as part of cleanup. 0 never.',
             type: 'number',
             default: 0
+        })
+        .option('emulator-avd', {
+            describe: 'Android emulator (AVD name) to start and keep running; give it several ' +
+            'times for several emulators. Each runs headless and read-only on its own console port ' +
+            'from 5554 on, so it shows up as emulator-5554, emulator-5556 and so on.',
+            type: 'array',
+            default: []
+        })
+        .option('emulator-binary', {
+            describe: 'The emulator binary.',
+            type: 'string',
+            default: process.env.ANDROID_HOME ? path.join(process.env.ANDROID_HOME, 'emulator', 'emulator') : 'emulator'
+        })
+        .option('emulator-args', {
+            describe: 'More arguments for every emulator, e.g. "-gpu swiftshader_indirect -memory 2048".',
+            type: 'string',
+            default: ''
+        })
+        .option('emulator-reset-on-release', {
+            describe: 'Restart an emulator from its clean state each time a user releases it.',
+            type: 'boolean',
+            default: true
         })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
@@ -346,6 +370,7 @@ export const deviceArgs = function(argv: any, serial: string, ports: number[], p
         '--cleanup-bluetooth-bonds', argv.cleanupBluetoothBonds,
         '--cleanup-reset-settings', argv.cleanupResetSettings,
         '--cleanup-reboot-every', argv.cleanupRebootEvery,
+        '--emulator-reset-on-release', !!argv.emulatorResetOnRelease && emulatorSerials(argv).includes(serial),
         '--screen-reset', argv.screenReset,
         '--lock-rotation', argv.lockRotation,
         '--connect-processor', processorEndpoint
@@ -356,6 +381,10 @@ export const deviceArgs = function(argv: any, serial: string, ports: number[], p
         .concat(argv.cleanupFolder?.length ? ['--cleanup-folder', ...argv.cleanupFolder] : [])
         .concat(argv.cleanupClearPackages?.length ? ['--cleanup-clear-packages', ...argv.cleanupClearPackages] : [])
 }
+// The serials of the emulators the provider runs, in the order of --emulator-avd
+export const emulatorSerials = (argv: any): string[] =>
+    (argv.emulatorAvd ?? []).map((_avd: string, index: number) => emulatorSerial(FIRST_CONSOLE_PORT + index * 2))
+
 export const handler = function(argv: any) {
     let cli = path.resolve(import.meta.dirname, '..')
     function range(from, to) {
@@ -369,6 +398,17 @@ export const handler = function(argv: any) {
         name: argv.name,
         killTimeout: 30000,
         ports: range(argv.minPort, argv.maxPort),
+        emulators: argv.emulatorAvd?.length ? new EmulatorPool({
+            binary: argv.emulatorBinary,
+            avds: argv.emulatorAvd.map(String),
+            extraArgs: String(argv.emulatorArgs ?? '').split(/\s+/).filter(Boolean),
+        }, {
+            spawn: (binary, args) => spawn(binary, args, {stdio: 'ignore'}),
+            now: () => Date.now(),
+            setTimeout: (fn, ms) => setTimeout(fn, ms),
+            clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+            log: logger.createLogger('provider:emulators'),
+        }) : null,
         filter: function(serial) {
             return argv.serial === undefined || argv.serial.length === 0 || argv.serial.indexOf(serial) !== -1
         },

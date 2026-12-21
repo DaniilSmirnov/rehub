@@ -53,6 +53,12 @@ export const builder = function(yargs: Argv) {
             type: 'number',
             default: 0
         })
+        .option('emulator-reset-on-release', {
+            describe: 'Stop the emulator when a user releases it, so that the provider\'s ' +
+            'emulator pool starts it again from a clean state. Set by the provider.',
+            type: 'boolean',
+            default: false
+        })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
             'e.g. "--cleanup-folder /sdcard/Download /data/local/tmp". Can be given several times. ' +
@@ -291,6 +297,7 @@ export const handler = function(argv: any) {
         cleanupClearPackages: argv.cleanupClearPackages,
         cleanupResetSettings: argv.cleanupResetSettings,
         cleanupRebootEvery: argv.cleanupRebootEvery,
+        emulatorResetOnRelease: argv.emulatorResetOnRelease,
         screenReset: argv.screenReset,
         needScrcpy: argv.needScrcpy,
         scrcpyBitRate: argv.scrcpyBitRate,
