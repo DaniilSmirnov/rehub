@@ -3602,6 +3602,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: stats
+  /stats/usage:
+    get:
+      tags:
+        - stats
+        - admin
+      summary: Device usage over a period
+      description: "Sessions, busy time and utilization per device and per user,\
+        \ from device take and release events. Devices that nobody used in the period\
+        \ are listed with zero sessions. The period defaults to the last 30 days."
+      operationId: getUsageStats
+      parameters:
+        - name: from
+          in: query
+          description: Start of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: End of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Usage report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageStatsResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => invalid parameters
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: stats
+  /audit:
+    get:
+      tags:
+        - admin
+      summary: Audit log
+      description: "Who did what and when: device take and release, device commands\
+        \ (shell, install, reboot, file access, remote debug), REST calls that change\
+        \ data, access token and ADB key changes. Newest first. Entries are kept for\
+        \ 365 days."
+      operationId: getAuditLog
+      parameters:
+        - name: email
+          in: query
+          description: Only entries of this user
+          schema:
+            type: string
+        - name: serial
+          in: query
+          description: Only entries of this device
+          schema:
+            type: string
+        - name: action
+          in: query
+          description: Only actions that start with this text, e.g. "device." or "api."
+          schema:
+            type: string
+        - name: from
+          in: query
+          description: Start of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: End of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => invalid parameters
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: audit
   /swagger.json:
     x-swagger-pipe: swagger_raw
   /teams:
@@ -3895,6 +4007,138 @@ paths:
     x-swagger-router-controller: teams
 components:
   schemas:
+    AuditEntry:
+      required:
+        - id
+        - action
+        - source
+        - timestamp
+      type: object
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+          description: "e.g. device.take, device.release, shell.command, api.deleteUser"
+        source:
+          type: string
+          enum:
+            - api
+            - websocket
+            - processor
+        timestamp:
+          type: string
+          format: date-time
+        actor:
+          type: object
+          required:
+            - email
+          properties:
+            email:
+              type: string
+            name:
+              type: string
+            privilege:
+              type: string
+        deviceSerial:
+          type: string
+        groupId:
+          type: string
+        target:
+          type: string
+          description: The user, group or token the action was about
+        success:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    AuditLogResponse:
+      required:
+        - success
+        - total
+        - entries
+      type: object
+      properties:
+        success:
+          type: boolean
+        total:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    DeviceUsage:
+      required:
+        - serial
+        - sessions
+        - busyMs
+        - utilization
+        - users
+      type: object
+      properties:
+        serial:
+          type: string
+        model:
+          type: string
+        marketName:
+          type: string
+        present:
+          type: boolean
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        utilization:
+          type: number
+          description: Share of the period the device was in use, from 0 to 1
+        users:
+          type: integer
+          description: Number of different users
+        lastUsedAt:
+          type: integer
+          description: Unix time in milliseconds
+    UserUsage:
+      required:
+        - email
+        - sessions
+        - busyMs
+        - devices
+      type: object
+      properties:
+        email:
+          type: string
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        devices:
+          type: integer
+          description: Number of different devices
+    UsageStatsResponse:
+      required:
+        - success
+        - from
+        - to
+        - devices
+        - users
+      type: object
+      properties:
+        success:
+          type: boolean
+        from:
+          type: integer
+          description: Unix time in milliseconds
+        to:
+          type: integer
+          description: Unix time in milliseconds
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceUsage'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserUsage'
     SilentDevice:
       allOf:
         - $ref: '#/components/schemas/Device'

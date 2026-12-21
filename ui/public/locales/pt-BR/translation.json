@@ -523,5 +523,20 @@
   "This is sensitive information. Do not share this token.": "Esta é uma informação sensível. Não compartilhe este token.",
   "Moderator": "Moderador",
   "Make Moderator": "Tornar moderador",
-  "Remove Moderator": "Remover moderador"
+  "Remove Moderator": "Remover moderador",
+  "Device usage": "Uso de dispositivos",
+  "How long each device was in use and by how many people": "Quanto tempo cada dispositivo ficou em uso e por quantas pessoas",
+  "Last 7 days": "Últimos 7 dias",
+  "Last 30 days": "Últimos 30 dias",
+  "Last 90 days": "Últimos 90 dias",
+  "Sessions": "Sessões",
+  "Time in use": "Tempo de uso",
+  "Utilization": "Utilização",
+  "Last used": "Último uso",
+  "Not used": "Não usado",
+  "Audit log": "Log de auditoria",
+  "Device sessions, device commands and account changes, newest first": "Sessões de dispositivos, comandos aos dispositivos e alterações de contas, mais recentes primeiro",
+  "User email": "E-mail do usuário",
+  "Device serial": "Número de série do dispositivo",
+  "Action, e.g. shell.": "Ação, ex.: shell."
 }

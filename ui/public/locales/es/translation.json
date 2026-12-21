@@ -463,8 +463,23 @@
   "Contact Support": "Soporte de contacto",
   "Logout": "Cierre de sesión",
   "You are authenticated via an automatic login method": "Te autentican a través de un método de inicio de sesión automático",
-  "This is sensitive information. Do not share this token.": "Esta es información sensible. No comparta este token."
+  "This is sensitive information. Do not share this token.": "Esta es información sensible. No comparta este token.",
   "Moderator": "Moderador",
   "Make Moderator": "Convertirlo en moderador",
-  "Remove Moderator": "Eliminar moderador"
+  "Remove Moderator": "Eliminar moderador",
+  "Device usage": "Uso de dispositivos",
+  "How long each device was in use and by how many people": "Cuánto tiempo estuvo en uso cada dispositivo y por cuántas personas",
+  "Last 7 days": "Últimos 7 días",
+  "Last 30 days": "Últimos 30 días",
+  "Last 90 days": "Últimos 90 días",
+  "Sessions": "Sesiones",
+  "Time in use": "Tiempo de uso",
+  "Utilization": "Utilización",
+  "Last used": "Último uso",
+  "Not used": "Sin uso",
+  "Audit log": "Registro de auditoría",
+  "Device sessions, device commands and account changes, newest first": "Sesiones de dispositivos, comandos a dispositivos y cambios de cuentas, primero los más recientes",
+  "User email": "Correo del usuario",
+  "Device serial": "Número de serie del dispositivo",
+  "Action, e.g. shell.": "Acción, p. ej. shell."
 }

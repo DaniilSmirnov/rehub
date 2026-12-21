@@ -489,5 +489,20 @@
   "Interactive picture-in-picture is not supported in this browser": "Interactive picture-in-picture is not supported in this browser",
   "Could not open picture-in-picture. Try again from the device tab.": "Could not open picture-in-picture. Try again from the device tab.",
   "Device is open in picture-in-picture": "Device is open in picture-in-picture",
-  "Return to tab": "Return to tab"
+  "Return to tab": "Return to tab",
+  "Device usage": "Device usage",
+  "How long each device was in use and by how many people": "How long each device was in use and by how many people",
+  "Last 7 days": "Last 7 days",
+  "Last 30 days": "Last 30 days",
+  "Last 90 days": "Last 90 days",
+  "Sessions": "Sessions",
+  "Time in use": "Time in use",
+  "Utilization": "Utilization",
+  "Last used": "Last used",
+  "Not used": "Not used",
+  "Audit log": "Audit log",
+  "Device sessions, device commands and account changes, newest first": "Device sessions, device commands and account changes, newest first",
+  "User email": "User email",
+  "Device serial": "Device serial",
+  "Action, e.g. shell.": "Action, e.g. shell."
 }
