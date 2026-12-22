@@ -511,5 +511,11 @@
   "User email": "Email пользователя",
   "Device serial": "Серийный номер устройства",
   "Action, e.g. shell.": "Действие, например shell.",
+  "Access scope": "Права доступа",
+  "Full access": "Полный доступ",
+  "Devices only": "Только устройства",
+  "Read only": "Только чтение",
+  "Failed to change setting": "Не удалось изменить настройку",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Не удалось сделать скриншот"
 }

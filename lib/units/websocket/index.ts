@@ -184,6 +184,7 @@ export default (async (options: Options) => {
     io.on('connection', async (socket) => {
         const req = socket.request as any
         const user = req.user
+        const tokenScope = req.tokenScope ?? 'full'
         const ownership = new DeviceOwnership()
         const pendingBookingUpdates = new Map<string, symbol>()
         const visibleDevices = new Set<string>()
@@ -636,6 +637,12 @@ export default (async (options: Options) => {
                 log.warn('Client operation %s failed: %s', event, err?.message)
                 socket.emit('operation.error', {event, code: 'operation_failed'})
             }
+            // Only a full token may manage tokens or settings, so a narrow
+            // token cannot be traded for a wider one
+            if (tokenScope !== 'full' && (event.startsWith('user.keys.accessToken.') || event.startsWith('user.settings.'))) {
+                socket.emit('operation.error', {event, code: 'forbidden_scope'})
+                return
+            }
             try { return Promise.resolve(handler(...args)).catch(fail) }
             catch (err) { fail(err) }
         })
@@ -666,8 +673,8 @@ export default (async (options: Options) => {
 
             on('user.keys.accessToken.generate', async (data: any) => {
                 try {
-                    const {title, lifetime = 0} = data
-                    const token = generateToken(user, options.secret, lifetime)
+                    const {title, lifetime = 0, scope = 'full'} = data
+                    const token = generateToken(user, options.secret, lifetime, scope)
                     await AllModel.saveUserAccessToken(user.email, {
                         title,
                         id: token.id,

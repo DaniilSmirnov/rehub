@@ -539,5 +539,10 @@
   "User email": "E-mail do usuário",
   "Device serial": "Número de série do dispositivo",
   "Action, e.g. shell.": "Ação, ex.: shell.",
+  "Access scope": "Escopo de acesso",
+  "Full access": "Acesso total",
+  "Devices only": "Apenas dispositivos",
+  "Read only": "Somente leitura",
+  "Failed to change setting": "Falha ao alterar a configuração",
   "Screenshot failed": "Falha ao capturar a tela"
 }

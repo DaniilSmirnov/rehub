@@ -1710,6 +1710,19 @@ paths:
             type: integer
             enum: [0, 1, 2, 3]
             default: 0
+        - name: scope
+          in: query
+          description: |
+            What the token may do:
+              * full: everything its owner may do
+              * devices: use devices (device lists, booking, autotests, the device WebSocket); no admin operations
+              * read: GET requests only; no WebSocket
+            Only full tokens can read or manage access tokens.
+          required: false
+          schema:
+            type: string
+            enum: [full, devices, read]
+            default: full
       responses:
         "200":
           description: Access token information
@@ -2169,6 +2182,19 @@ paths:
             type: integer
             enum: [0, 1, 2, 3]
             default: 0
+        - name: scope
+          in: query
+          description: |
+            What the token may do:
+              * full: everything its owner may do
+              * devices: use devices (device lists, booking, autotests, the device WebSocket); no admin operations
+              * read: GET requests only; no WebSocket
+            Only full tokens can read or manage access tokens.
+          required: false
+          schema:
+            type: string
+            enum: [full, devices, read]
+            default: full
       responses:
         "201":
           description: Access token information
@@ -4989,6 +5015,10 @@ components:
           type: number
           nullable: true
           description: Expiration time (ms since epoch), null if the token never expires
+        scope:
+          type: string
+          enum: [full, devices, read]
+          description: What the token may do; tokens made before scopes existed are full
     UserAccessTokenResponse:
       required:
       - description

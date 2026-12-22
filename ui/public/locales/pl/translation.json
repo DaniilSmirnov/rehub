@@ -419,6 +419,12 @@
   "User email": "E-mail użytkownika",
   "Device serial": "Numer seryjny urządzenia",
   "Action, e.g. shell.": "Akcja, np. shell.",
+  "Access scope": "Zakres dostępu",
+  "Full access": "Pełny dostęp",
+  "Devices only": "Tylko urządzenia",
+  "Read only": "Tylko odczyt",
+  "Failed to change setting": "Nie udało się zmienić ustawienia",
+  "WiFi": "WiFi",
   "Screenshot": "Zrzut ekranu",
   "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

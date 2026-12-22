@@ -505,5 +505,10 @@
   "User email": "User email",
   "Device serial": "Device serial",
   "Action, e.g. shell.": "Action, e.g. shell.",
+  "Access scope": "Access scope",
+  "Full access": "Full access",
+  "Devices only": "Devices only",
+  "Read only": "Read only",
+  "Failed to change setting": "Failed to change setting",
   "Screenshot failed": "Screenshot failed"
 }

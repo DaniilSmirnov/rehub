@@ -489,5 +489,11 @@
   "User email": "Пайдаланушы email",
   "Device serial": "Құрылғының сериялық нөмірі",
   "Action, e.g. shell.": "Әрекет, мысалы shell.",
+  "Access scope": "Қол жеткізу құқықтары",
+  "Full access": "Толық қол жеткізу",
+  "Devices only": "Тек құрылғылар",
+  "Read only": "Тек оқу",
+  "Failed to change setting": "Баптауды өзгерту мүмкін болмады",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот жасалмады"
 }

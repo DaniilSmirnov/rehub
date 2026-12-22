@@ -505,5 +505,10 @@
   "User email": "사용자 이메일",
   "Device serial": "기기 시리얼",
   "Action, e.g. shell.": "작업(예: shell.)",
+  "Access scope": "액세스 범위",
+  "Full access": "전체 액세스",
+  "Devices only": "기기 전용",
+  "Read only": "읽기 전용",
+  "Failed to change setting": "설정을 변경하지 못했습니다",
   "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }

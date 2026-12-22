@@ -488,5 +488,11 @@
   "User email": "Кулланучы email",
   "Device serial": "Җайланманың серия номеры",
   "Action, e.g. shell.": "Гамәл, мәсәлән shell.",
+  "Access scope": "Керү хокуклары",
+  "Full access": "Тулы керү",
+  "Devices only": "Җайланмалар гына",
+  "Read only": "Уку гына",
+  "Failed to change setting": "Көйләүне үзгәртеп булмады",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот ясап булмады"
 }
