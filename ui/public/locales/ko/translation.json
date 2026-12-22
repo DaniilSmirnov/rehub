@@ -494,5 +494,6 @@
   "Full access": "전체 액세스",
   "Devices only": "기기 전용",
   "Read only": "읽기 전용",
+  "Failed to change setting": "설정을 변경하지 못했습니다",
   "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }

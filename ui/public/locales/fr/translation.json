@@ -528,5 +528,6 @@
   "Full access": "Accès complet",
   "Devices only": "Appareils uniquement",
   "Read only": "Lecture seule",
+  "Failed to change setting": "Impossible de modifier le paramètre",
   "Screenshot failed": "Échec de la capture d'écran"
 }

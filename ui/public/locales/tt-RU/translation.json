@@ -476,5 +476,7 @@
   "Full access": "Тулы керү",
   "Devices only": "Җайланмалар гына",
   "Read only": "Уку гына",
+  "Failed to change setting": "Көйләүне үзгәртеп булмады",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот ясап булмады"
 }

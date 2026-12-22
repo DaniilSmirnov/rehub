@@ -485,5 +485,6 @@
   "Full access": "フルアクセス",
   "Devices only": "デバイスのみ",
   "Read only": "読み取り専用",
+  "Failed to change setting": "設定を変更できませんでした",
   "Screenshot failed": "スクリーンショットに失敗しました"
 }

@@ -477,5 +477,7 @@
   "Full access": "Толық қол жеткізу",
   "Devices only": "Тек құрылғылар",
   "Read only": "Тек оқу",
+  "Failed to change setting": "Баптауды өзгерту мүмкін болмады",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот жасалмады"
 }

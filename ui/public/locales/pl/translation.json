@@ -408,6 +408,8 @@
   "Full access": "Pełny dostęp",
   "Devices only": "Tylko urządzenia",
   "Read only": "Tylko odczyt",
+  "Failed to change setting": "Nie udało się zmienić ustawienia",
+  "WiFi": "WiFi",
   "Screenshot": "Zrzut ekranu",
   "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }
