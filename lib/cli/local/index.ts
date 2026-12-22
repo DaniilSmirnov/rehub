@@ -266,6 +266,11 @@ export const builder = function(yargs) {
             type: 'number',
             default: 7110
         })
+        .option('allow-fake-devices', {
+            describe: 'Enable GET /api/v1/devices/fake in the api unit. For test environments only.',
+            type: 'boolean',
+            default: false
+        })
         .option('need-scrcpy', {
             describe: 'Stream Android screens as H.264 with scrcpy instead of JPEG frames with minicap.',
             type: 'boolean',
@@ -312,11 +317,11 @@ export const builder = function(yargs) {
         })
         .epilog('Each option can be be overwritten with an environment variable ' +
         'by converting the option to uppercase, replacing dashes with ' +
-        'underscores and prefixing it with `STF_LOCAL_` (e.g. ' +
-        '`STF_LOCAL_ALLOW_REMOTE`).')
+        'underscores and prefixing it with `DH_` (e.g. ' +
+        '`DH_ALLOW_REMOTE`).')
 }
 export const handler = function(argv) {
-    var log = logger.createLogger('cli:local')
+    const log = logger.createLogger('cli:local')
     // Each forked process waits for signals to stop, and so we run over the
     // default limit of 10. So, it's not a leak, but a refactor wouldn't hurt.
     process.setMaxListeners(20)
@@ -356,7 +361,7 @@ export const handler = function(argv) {
                 }[argv.authType] || argv.authType),
                 '--websocket-url', argv.websocketUrl || util.format('http://%s:%d/', argv.publicIp, argv.websocketPort)
             ].concat((function() {
-                var extra = []
+                const extra: string[] = []
                 if (argv.userProfileUrl) {
                     extra.push('--user-profile-url', argv.userProfileUrl)
                 }
@@ -368,7 +373,8 @@ export const handler = function(argv) {
                 '--secret', argv.authSecret,
                 '--connect-proxy', argv.bindProxyRouter,
                 '--storage-url',
-                util.format('http://localhost:%d', argv.port)
+                util.format('http://localhost:%d', argv.port),
+                '--allow-fake-devices', argv.allowFakeDevices
             ],
             [ // groups engine: single DEALER -> proxy
                 'groups-engine',
@@ -467,7 +473,7 @@ export const handler = function(argv) {
     }
 
     async function run() {
-        let procs = []
+        const procs: any[] = []
         function shutdown() {
             log.info('Shutting down all child processes')
             return Promise.all(
@@ -479,8 +485,8 @@ export const handler = function(argv) {
             procs.push(...forks)
             await Promise.all(forks).timeout(5000).catch(Promise.TimeoutError, () => {
                 log.info('Timeout exceded, moving on to next stage')
-            }).catch((err) => {
-                log.fatal('Child process had an error', err.stack)
+            }).catch((err: any) => {
+                log.fatal('Child process had an error: %s', err?.stack)
                 return shutdown()
                     .then(function() {
                         process.exit(1)
@@ -497,8 +503,8 @@ export const handler = function(argv) {
             .then(function() {
                 process.exit(0)
             })
-            .catch(function(err) {
-                log.fatal('Child process had an error', err.stack)
+            .catch(function(err: any) {
+                log.fatal('Child process had an error: %s', err?.stack)
                 return shutdown()
                     .then(function() {
                         process.exit(1)
