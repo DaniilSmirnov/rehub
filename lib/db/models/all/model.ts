@@ -617,7 +617,7 @@ export const setDevicePresent = function(serial, presenceChangedAt) {
 }
 
 // dbapi.setDeviceAbsent = function(serial) {
-export const setDeviceAbsent = function(serial, presenceChangedAt) {
+export const setDeviceAbsent = function(serial, presenceChangedAt?) {
     const timestamp = presenceChangedAt ? new Date(presenceChangedAt) : getNow()
     const filter = presenceChangedAt ?
         {serial, $or: [{presenceChangedAt: {$lte: timestamp}}, {presenceChangedAt: {$exists: false}}]} :
@@ -930,7 +930,7 @@ export const loadDevices = function(groups?, fields?) {
 }
 
 // dbapi.loadDevicesByOrigin = function(groups) {
-export const loadDevicesByOrigin = function(groups, fields) {
+export const loadDevicesByOrigin = function(groups, fields?) {
     return findDevice({'group.origin': {$in: groups}}, fields)
 }
 
