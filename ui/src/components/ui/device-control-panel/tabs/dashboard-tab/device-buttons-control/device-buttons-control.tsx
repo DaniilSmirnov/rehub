@@ -37,6 +37,7 @@ import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { ButtonControl } from './button-control'
 import { ScreenRecordingControl } from './screen-recording-control'
+import { RadioSwitch } from './radio-switch'
 
 import styles from './device-buttons-control.module.css'
 
@@ -192,6 +193,8 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
                   />
                   <SelectionControl.Label>{t('Airplane Mode')}</SelectionControl.Label>
                 </SelectionControl>
+                <RadioSwitch label={t('WiFi')} radio='wifi' />
+                <RadioSwitch label={t('Bluetooth')} radio='bluetooth' />
               </div>
             </FormItem>
             <FormItem top={t('Screen recording')}>
