@@ -1,8 +1,7 @@
 import gm from 'gm'
-import Promise from 'bluebird'
 export default (function(stream, options) {
     return new Promise(function(resolve, reject) {
-        var transform = gm(stream)
+        let transform = gm(stream)
         if (options.gravity) {
             transform.gravity(options.gravity)
         }

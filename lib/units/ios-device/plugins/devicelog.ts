@@ -1,8 +1,7 @@
 import syrup from '@devicefarmer/stf-syrup'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
-import {spawn} from 'child_process'
-import Promise from 'bluebird'
+import {spawn, type ChildProcessWithoutNullStreams} from 'child_process'
 import logger from '../../../util/logger.js'
 import transport from '../../base-device/support/transport.js'
 import router from '../../base-device/support/router.js'
@@ -24,7 +23,7 @@ export default syrup.serial()
             channel = ''
 
             /** @type {import('child_process').ChildProcessWithoutNullStreams | null} */
-            stream = null
+            stream: ChildProcessWithoutNullStreams | null = null
 
             setChannel(channel) {
                 this.channel = channel
@@ -42,7 +41,7 @@ export default syrup.serial()
                     this.stream = stream
 
 
-                    this.stream.stdout.pipe(split(/\r*\n\x00*/)).on('data', line => {
+                    stream.stdout.pipe(split(/\r*\n\x00*/)).on('data', line => {
                         if (!line || this.stream !== stream) {
                             return
                         }
@@ -50,7 +49,7 @@ export default syrup.serial()
                             const parsed = nsyslogParser(line)
                             const messagestr = parsed.message ?? ''
                             transport.send([
-                                realGroup.group,
+                                realGroup!.group,
                                 wireutil.envelope(new wire.DeviceLogcatEntryMessage(
                                     options.serial
                                     , Date.parse(parsed.ts) / 1000
@@ -74,18 +73,18 @@ export default syrup.serial()
                         }
                     })
 
-                    this.stream.stderr.on('data', data => {
-                        log.error('stderr from the log stream', data.toString())
+                    stream.stderr.on('data', data => {
+                        log.error('stderr from the log stream: %s', data.toString())
                     })
 
-                    this.stream.on('close', err => {
+                    stream.on('close', err => {
                         log.warn('Stream is closed %s', err)
                         if (this.stream === stream) {
                             this.killLoggingProcess()
                         }
                     })
                 }
-                catch (error) {
+                catch (error: any) {
                     log.error('Error starting logging %s', error?.message || error)
                     throw error
                 }
@@ -93,7 +92,7 @@ export default syrup.serial()
 
             killLoggingProcess() {
                 if (this.stream) {
-                    this.stream.kill()
+                    this.stream?.kill()
                     this.stream = null
                     this.channel = ''
                 }
@@ -111,7 +110,7 @@ export default syrup.serial()
                     await deviceLogger.startLogging(channel)
                     transport.send([channel, reply.okay('success')])
                 }
-                catch (error) {
+                catch (error: any) {
                     log.error('Error starting device logs %s', error?.message || error)
                     deviceLogger.killLoggingProcess()
                     transport.send([channel, reply.fail(error?.message || String(error))])

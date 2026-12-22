@@ -1,6 +1,5 @@
 // @ts-nocheck
 import syrup from '@devicefarmer/stf-syrup'
-import Promise from 'bluebird'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
 import {execFileSync} from 'child_process'
@@ -18,14 +17,14 @@ export default syrup.serial()
             let udid = options.serial
             execFileSync('pymobiledevice3', ['diagnostics', 'restart', `--udid=${udid}`])
             // TODO: Check real state of reboot
-            Promise.delay(1000)
+            new Promise(resolve => setTimeout(resolve, 1000))
                 .then(() => {
                     transport.send([
                         channel,
                         reply.okay()
                     ])
                 })
-                .error((err) => {
+                .catch((err) => {
                     log.error('Reboot failed', err.stack)
                     transport.send([
                         channel,

@@ -1,21 +1,20 @@
 import cp from 'child_process'
 import fs from 'fs'
 import path from 'path'
-import Promise from 'bluebird'
 import * as yauzl from 'yauzl'
 import logger from './logger.js'
-export default (function(options) {
+export default (function(options): Promise<any> {
     return new Promise(function(resolve, reject) {
-        var log = logger.createLogger('util:bundletool')
-        var bundletoolFilePath = options.bundletoolPath
-        var bundle = options.file
-        var bundlePath = bundle.path
-        var outputPath = bundlePath + '.apks'
-        var keystore = options.keystore
+        let log = logger.createLogger('util:bundletool')
+        let bundletoolFilePath = options.bundletoolPath
+        let bundle = options.file
+        let bundlePath = bundle.path
+        let outputPath = bundlePath + '.apks'
+        let keystore = options.keystore
         function checkIfJava() {
             return new Promise(function(resolve, reject) {
-                var check = cp.spawn('java', ['-version'])
-                var stderrChunks = []
+                let check = cp.spawn('java', ['-version'])
+                let stderrChunks = []
                 check.on('error', function(err) {
                     reject(err)
                 })
@@ -23,20 +22,20 @@ export default (function(options) {
                     stderrChunks = stderrChunks.concat(data)
                 })
                 check.stderr.on('end', function() {
-                    var data = Buffer.concat(stderrChunks).toString().split('\n')[0]
-                    var regex = new RegExp('(openjdk|java) version')
-                    var javaVersion = regex.test(data) ? data.split(' ')[2].replace(/"/g, '') : false
+                    let data = Buffer.concat(stderrChunks).toString().split('\n')[0]
+                    let regex = new RegExp('(openjdk|java) version')
+                    let javaVersion = regex.test(data) ? data.split(' ')[2].replace(/"/g, '') : false
                     if (javaVersion !== false) {
                         resolve(javaVersion)
                     }
                     else {
-                        reject(new Error('Java not found'), null)
+                        reject(new Error('Java not found'))
                     }
                 })
             })
         }
         function convert() {
-            var proc = cp.spawn('java', [
+            let proc = cp.spawn('java', [
                 '-jar',
                 bundletoolFilePath,
                 'build-apks',
@@ -74,7 +73,7 @@ export default (function(options) {
                                     readStream.on('end', function() {
                                         zipfile.readEntry()
                                     })
-                                    var writeStream = fs.createWriteStream(path.join('/tmp/', entry.fileName))
+                                    let writeStream = fs.createWriteStream(path.join('/tmp/', entry.fileName))
                                     writeStream.on('error', function(err) {
                                         reject(err)
                                     })

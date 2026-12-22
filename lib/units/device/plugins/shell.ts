@@ -1,7 +1,5 @@
-import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
-import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
 import adb from '../support/adb.js'
 import router from '../../base-device/support/router.js'
@@ -12,19 +10,24 @@ export default syrup.serial()
     .dependency(router)
     .dependency(transport)
     .define(function(options, adb, router, transport) {
-        var log = logger.createLogger('device:plugins:shell')
+        const log = logger.createLogger('device:plugins:shell')
         router.on(ShellCommandMessage, async function(channel, message) {
-            var reply = wireutil.reply(options.serial)
+            const reply = wireutil.reply(options.serial)
             log.info('Running shell command "%s"', message.command)
-            const stream = await adb.getDevice(options.serial).shell(message.command)
-            var resolver = Promise.defer()
-            var timer
+            let stream: any
+            let timer: NodeJS.Timeout | undefined
+            let resolveStream: () => void = () => {}
+            let rejectStream: (err: Error) => void = () => {}
+            const streamDone = new Promise<void>((resolve, reject) => {
+                resolveStream = resolve
+                rejectStream = reject
+            })
             function forceStop() {
                 stream.end()
             }
-            function keepAliveListener(channel, message) {
+            function keepAliveListener(_channel, keepAlive) {
                 clearTimeout(timer)
-                timer = setTimeout(forceStop, message.timeout)
+                timer = setTimeout(forceStop, keepAlive.timeout)
             }
             function readableListener() {
                 let chunk
@@ -38,14 +41,15 @@ export default syrup.serial()
             function endListener() {
                 transport.send([
                     channel,
-                    reply.okay(null)
+                    reply.okay()
                 ])
-                resolver.resolve()
+                resolveStream()
             }
             function errorListener(err) {
-                resolver.reject(err)
+                rejectStream(err)
             }
             try {
+                stream = await adb.getDevice(options.serial).shell(message.command)
                 stream.setEncoding('utf8')
                 stream.on('readable', readableListener)
                 stream.on('end', endListener)
@@ -55,20 +59,22 @@ export default syrup.serial()
                 // channel subscription is needed — routing is by deviceKey now.
                 router.on(ShellKeepAliveMessage, keepAliveListener)
                 timer = setTimeout(forceStop, message.timeout)
-                return resolver.promise.finally(function() {
-                    stream.removeListener('readable', readableListener)
-                    stream.removeListener('end', endListener)
-                    stream.removeListener('error', errorListener)
-                    router.removeListener(wire.ShellKeepAliveMessage, keepAliveListener)
-                    clearTimeout(timer)
-                })
+                await streamDone
             }
-            catch(err) {
-                log.error('Shell command "%s" failed', message.command, err.stack)
+            catch (err: any) {
+                // Nobody awaits this handler: a rejection escaping it would end the process
+                log.error('Shell command "%s" failed: %s', message.command, err?.stack || err)
                 transport.send([
                     channel,
-                    reply.fail(err.message)
+                    reply.fail(err?.message || String(err))
                 ])
+            }
+            finally {
+                stream?.removeListener('readable', readableListener)
+                stream?.removeListener('end', endListener)
+                stream?.removeListener('error', errorListener)
+                router.removeListener(ShellKeepAliveMessage, keepAliveListener)
+                clearTimeout(timer)
             }
         })
     })

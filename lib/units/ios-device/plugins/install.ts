@@ -2,7 +2,6 @@ import {v4 as uuidv4} from 'uuid'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
-import Promise from 'bluebird'
 import {execFile} from 'child_process'
 import * as promiseutil from '../../../util/promiseutil.js'
 import router from '../../base-device/support/router.js'
@@ -43,13 +42,16 @@ export const installApp = (udid, filepath, goIosPath) => goIosPath ?
     runGoIos(goIosPath, goIos.installArgs(udid, filepath)) :
     runIdb(['install', filepath, `--udid=${udid}`])
 
+/* Runs fn now; a throw becomes a rejection */
+const attempt = <T>(fn: () => T | PromiseLike<T>) => new Promise<T>(resolve => resolve(fn()))
+
 export const launchApp = (udid, bundleId, goIosPath) =>
-    Promise.try(() => goIosPath ?
+    attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.launchArgs(udid, checkBundleId(bundleId))) :
         runIdb(['launch', checkBundleId(bundleId), `--udid=${udid}`]))
 
 export const uninstallApp = (udid, bundleId, goIosPath) =>
-    Promise.try(() => goIosPath ?
+    attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.uninstallArgs(udid, checkBundleId(bundleId))) :
         runIdb(['uninstall', checkBundleId(bundleId), `--udid=${udid}`]))
 
@@ -75,14 +77,15 @@ export default syrup.serial()
 
             const stopProgressUp = deviceutil.progressUp(sendProgress)
 
-            const {path, cleanup} = await storage.download(message.href, channel, jwt, null, uuidv4() + '.ipa')
+            const {path, cleanup} = await storage.download(message.href, channel, jwt as string, undefined, uuidv4() + '.ipa')
             stopProgressUp()
 
             let guesstimate = 60
             sendProgress('installing_app', guesstimate)
             // '/var/folders/0t/sq4p1g716_n_nvj602_j2dnw0000gp/T/tmp-62584-3cTw404sw38m'
             // '/var/folders/0t/sq4p1g716_n_nvj602_j2dnw0000gp/T/tmp-62584-3cTw404sw38m/4f0787e8-8e45-4d27-b145-e2101c474656.ipa'
-            promiseutil.periodicNotify(installApp(options.serial, path, goIosPath), 250)
+            // periodicNotify still hands out a bluebird 2 promise: its progress API is not in the typings
+            ;(promiseutil.periodicNotify(installApp(options.serial, path, goIosPath), 250) as any)
                 .progressed(() => {
                     guesstimate = Math.min(95, guesstimate + 1.5 * (95 - guesstimate) / 35)
                     sendProgress('installing_app', Math.round(guesstimate))
@@ -106,7 +109,7 @@ export default syrup.serial()
                 })
                 .catch((err) => {
                     let errorReply = 'INSTALL_ERROR_UNKNOWN'
-                    log.error('Installation of package failed', err.stack)
+                    log.error('Installation of package failed: %s', err.stack)
                     if (err.stack.includes('ApplicationVerificationFailed')) {
                         errorReply = 'INSTALL_ERROR_APP_SIGNING'
                     }
@@ -129,7 +132,7 @@ export default syrup.serial()
                 await uninstallApp(options.serial, message.packageName, goIosPath)
                 transport.send([channel, reply.okay()])
             }
-            catch (err) {
+            catch (err: any) {
                 transport.send([channel, reply.fail(err?.message || String(err))])
             }
         })
