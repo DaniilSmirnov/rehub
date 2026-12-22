@@ -2,7 +2,7 @@ import util from 'util'
 import {v4 as uuidv4} from 'uuid'
 import db from '../db/index.js'
 import dbapi from '../db/api.js'
-import * as apiutil from './apiutil.js'
+import * as apiutil from '../util/apiutil.js'
 export const generate = function() {
     return db.connect().then(() =>
         dbapi.getRootGroup().then(function(rootGroup) {

@@ -12,6 +12,5 @@ DeviceHub can be deployed in several ways
 
 * [Deployment by docker-compose for linux and macOS](docker-compose.md)
 * [Deployment by systemd units legacy way](systemd.md)
-* Deployment by helm in k8s
 
 Units described [here](../units-describe.md)
