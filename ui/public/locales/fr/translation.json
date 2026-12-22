@@ -527,5 +527,6 @@
   "Access scope": "Portée d'accès",
   "Full access": "Accès complet",
   "Devices only": "Appareils uniquement",
-  "Read only": "Lecture seule"
+  "Read only": "Lecture seule",
+  "Screenshot failed": "Échec de la capture d'écran"
 }

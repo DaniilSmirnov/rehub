@@ -498,5 +498,6 @@
   "Access scope": "Права доступа",
   "Full access": "Полный доступ",
   "Devices only": "Только устройства",
-  "Read only": "Только чтение"
+  "Read only": "Только чтение",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }

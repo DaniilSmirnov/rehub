@@ -407,5 +407,7 @@
   "Access scope": "Zakres dostępu",
   "Full access": "Pełny dostęp",
   "Devices only": "Tylko urządzenia",
-  "Read only": "Tylko odczyt"
+  "Read only": "Tylko odczyt",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

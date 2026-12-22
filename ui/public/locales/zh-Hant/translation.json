@@ -454,5 +454,6 @@
   "Access scope": "存取範圍",
   "Full access": "完整存取",
   "Devices only": "僅裝置",
-  "Read only": "唯讀"
+  "Read only": "唯讀",
+  "Screenshot failed": "截圖失敗"
 }

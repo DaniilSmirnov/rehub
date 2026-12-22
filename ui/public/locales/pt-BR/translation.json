@@ -527,5 +527,6 @@
   "Access scope": "Escopo de acesso",
   "Full access": "Acesso total",
   "Devices only": "Apenas dispositivos",
-  "Read only": "Somente leitura"
+  "Read only": "Somente leitura",
+  "Screenshot failed": "Falha ao capturar a tela"
 }

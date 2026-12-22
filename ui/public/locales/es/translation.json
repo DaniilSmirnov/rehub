@@ -470,5 +470,6 @@
   "Access scope": "Alcance de acceso",
   "Full access": "Acceso completo",
   "Devices only": "Solo dispositivos",
-  "Read only": "Solo lectura"
+  "Read only": "Solo lectura",
+  "Screenshot failed": "No se pudo hacer la captura de pantalla"
 }
