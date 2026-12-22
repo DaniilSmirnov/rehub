@@ -3223,7 +3223,7 @@ paths:
         - devices
         - admin
       summary: Device List
-      description: Method generates fake devices ame as stf generate-fake-device
+      description: Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
       operationId: generateFakeDevice
       parameters:
         - name: number
