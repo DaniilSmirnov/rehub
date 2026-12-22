@@ -24,6 +24,7 @@ import wire from '../../wire/index.js'
 import wireutil from '../../wire/util.js'
 import db from '../../db/index.js'
 import dbapi from '../../db/models/all/index.js'
+import {recordAudit} from '../../db/audit.js'
 import lifecycle from '../../util/lifecycle.js'
 import srv from '../../util/srv.js'
 import UserModel from '../../db/models/user/index.js'
@@ -556,7 +557,15 @@ export default db.ensureConnectivity(async(options: Options) => {
                 , {}
                 , {deviceSerial: message.serial, userEmail: message.owner!.email, groupId: message.owner!.group}
                 , Date.now()
-            )
+            ),
+            recordAudit({
+                action: 'device.take',
+                source: 'processor',
+                actor: {email: message.owner!.email, name: message.owner!.name},
+                deviceSerial: message.serial,
+                groupId: message.owner!.group,
+                details: {usage: message.usage || 'use'},
+            })
         ])
         sendToApp(ctx.data)
     })
@@ -573,7 +582,15 @@ export default db.ensureConnectivity(async(options: Options) => {
                 , {}
                 , {deviceSerial: message.serial, userEmail: message.owner!.email, groupId: message.owner!.group}
                 , Date.now()
-            )
+            ),
+            recordAudit({
+                action: 'device.release',
+                source: 'processor',
+                actor: {email: message.owner!.email, name: message.owner!.name},
+                deviceSerial: message.serial,
+                groupId: message.owner!.group,
+                details: {reason: message.reason || undefined},
+            })
         ])
         sendToApp(ctx.data)
     })

@@ -8,6 +8,8 @@ import {Any} from '../../../wire/google/protobuf/any.js'
 import auth from '../middleware/auth.js'
 import UserModel from '../../../db/models/user/index.js'
 import {registerDeviceCommands, type DeviceCommands} from './device-command-handlers.js'
+import {describeSocketEvent} from './audit.js'
+import {recordAudit} from '../../../db/audit.js'
 import {ownerAdbKeys} from '../../../util/adbkeyutil.js'
 import {
     Envelope,
@@ -64,6 +66,12 @@ export function registerSilentNamespace(
         const {provider, serial} = socket.handshake.auth
         const device: SilentDeviceState = socket.data.device
         const instanceId = device.instanceId
+        socket.onAny((event: string, ...args: unknown[]) => {
+            const entry = describeSocketEvent(event, args)
+            if (entry) {
+                void recordAudit({...entry, source: 'websocket', actor: {email: user.email, name: user.name}})
+            }
+        })
         let lease: SilentCommandContext | undefined
         let sequence = -1
         let latestLeaseId: string | undefined
