@@ -488,39 +488,6 @@ export default syrup.serial()
                         }
                     })
 
-            getAccounts = (data: any) =>
-                runServiceCommand(STFMessage.GET_ACCOUNTS, encode(GetAccountsRequest, {type: data.type}))
-                    .then((data) => {
-                        const response = GetAccountsResponse.fromBinary(data)
-                        if (!response.success) {
-                            throw new Error('No accounts returned')
-                        }
-                        return response.accounts
-                    })
-
-            removeAccount = async(data: any) => {
-                const cmdData = await runServiceCommand(STFMessage.DO_REMOVE_ACCOUNT, encode(DoRemoveAccountRequest, {
-                    type: data.type,
-                    account: data.account
-                }))
-
-                const response = DoRemoveAccountResponse.fromBinary(cmdData)
-                if (!response.success) {
-                    throw new Error('Unable to remove account')
-                }
-                return true
-            }
-
-            addAccountMenu = () =>
-                runServiceCommand(STFMessage.DO_ADD_ACCOUNT_MENU, encode(DoAddAccountMenuRequest, {}))
-                    .then((data) => {
-                        const response = DoAddAccountMenuResponse.fromBinary(data)
-                        if (!response.success) {
-                            throw new Error('Unable to show add account menu')
-                        }
-                        return true
-                    })
-
             cleanupBondedBluetoothDevices = () =>
                 runServiceCommand(STFMessage.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, encode(DoCleanBluetoothBondedDevicesRequest, {}))
                     .then((data) => {

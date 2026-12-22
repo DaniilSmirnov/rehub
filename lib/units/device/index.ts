@@ -8,7 +8,6 @@ import stream from './plugins/screen/stream.js'
 import capture from './plugins/screen/capture.js'
 import service from './plugins/service.js'
 import browser from './plugins/browser.js'
-import store from './plugins/store.js'
 import airplane from './plugins/airplane.js'
 import clipboard from './plugins/clipboard.js'
 import logcat from './plugins/logcat.js'
@@ -21,7 +20,6 @@ import group from './plugins/group.js'
 import cleanup from './plugins/cleanup.js'
 import reboot from './plugins/reboot.js'
 import connect from './plugins/connect.js'
-import account from './plugins/account.js'
 import ringer from './plugins/ringer.js'
 import wifi from './plugins/wifi.js'
 import bluetooth from './plugins/bluetooth.js'
@@ -103,7 +101,6 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('capture', capture))
                 .dependency(trackModuleReadyness('service', service))
                 .dependency(trackModuleReadyness('browser', browser))
-                .dependency(trackModuleReadyness('store', store))
                 .dependency(trackModuleReadyness('airplane', airplane))
                 .dependency(trackModuleReadyness('clipboard', clipboard))
                 .dependency(trackModuleReadyness('logcat', logcat))
@@ -114,7 +111,6 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('cleanup', cleanup))
                 .dependency(trackModuleReadyness('reboot', reboot))
                 .dependency(trackModuleReadyness('connect', connect))
-                .dependency(trackModuleReadyness('account', account))
                 .dependency(trackModuleReadyness('ringer', ringer))
                 .dependency(trackModuleReadyness('wifi', wifi))
                 .dependency(trackModuleReadyness('bluetooth', bluetooth))

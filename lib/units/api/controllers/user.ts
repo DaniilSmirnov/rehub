@@ -9,6 +9,8 @@ import * as apiutil from '../../../util/apiutil.js'
 import * as lockutil from '../../../util/lockutil.js'
 import * as Sentry from '@sentry/node'
 import generateToken from '../helpers/generateToken.js'
+import * as jwtutil from '../../../util/jwtutil.js'
+import {isTokenScope, scopeOf} from '../../../util/token-scope.js'
 import {ConnectStartMessage, ConnectStopMessage, GroupMessage, OwnerMessage, UpdateAccessTokenMessage, UngroupMessage} from '../../../wire/wire.js'
 import {encodePublicKey, ownerAdbKeys} from '../../../util/adbkeyutil.js'
 let log = logger.createLogger('api:controllers:user')
@@ -28,12 +30,11 @@ function getUserDevices(req, res) {
     dbapi.loadUserDevices(req.user.email)
         .then(list => {
             log.info('Devices list from db - ' + list)
-            let deviceList = []
+            const deviceList: any[] = []
             list.forEach(function(device) {
                 datautil.normalize(device, req.user)
 
-                /** @type {any} */
-                let responseDevice = device
+                let responseDevice: any = device
                 if (fields) {
                     responseDevice = _.pick(device, fields.split(','))
                 }
@@ -47,7 +48,7 @@ function getUserDevices(req, res) {
             })
         })
         .catch(err => {
-            log.error('Failed to load device list: ', err.stack)
+            log.error('Failed to load device list: %s', err?.stack)
             apiutil.respond(res, 500, 'Failed to load device list')
         })
 }
@@ -81,7 +82,7 @@ function getUserDeviceBySerial(req, res) {
             })
         })
         .catch(function(err) {
-            log.error('Failed to load device "%s": ', req.params.serial, err.stack)
+            log.error('Failed to load device \"%s\": %s', req.params.serial, err?.stack)
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: req.params.serial})
         })
 }
@@ -90,7 +91,7 @@ function addUserDevice(req, res) {
     let serial = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.serial : req.params.serial
     let timeout = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.timeout ||
         null : req.query.timeout || null
-    const lock = {}
+    const lock: {device?: any} = {}
     return lockutil.lockGenericDevice(req, res, lock, dbapi.lockDeviceByCurrent)
         .then(async function(lockingSuccessed) {
             if (lockingSuccessed) {
@@ -129,7 +130,7 @@ function addUserDevice(req, res) {
                         description: 'Device successfully added'
                     })
                 }
-                catch (err) {
+                catch (err: any) {
                     log.error('Failed to add device "%s" to user group %s: %s', device.serial, req.user.email, err?.message ?? err)
                     return apiutil.respond(res, 504, 'Device is not responding')
                 }
@@ -198,7 +199,7 @@ function deleteUserDeviceBySerial(req, res) {
                     }
                 )
             }
-            catch (err) {
+            catch (err: any) {
                 log.error('Failed to release device "%s": %s', serial, err?.message ?? err)
                 return isInternal ? false : apiutil.respond(res, 504, 'Device is not responding')
             }
@@ -220,7 +221,7 @@ function deleteUserDeviceBySerial(req, res) {
             else {
                 errSerial = req.params.serial
             }
-            log.error('Failed to load device "%s": ', errSerial, err.stack)
+            log.error('Failed to load device \"%s\": %s', errSerial, err?.stack)
             if (isInternal) {
                 return false
             }
@@ -265,7 +266,7 @@ function remoteConnectUserDeviceBySerial(req, res) {
             }
         })
         .catch(function(err) {
-            log.error('Failed to load device "%s": ', req.params.serial, err.stack)
+            log.error('Failed to load device \"%s\": %s', req.params.serial, err?.stack)
             apiutil.respond(res, 500, 'Internal Server Error')
         })
 }
@@ -334,7 +335,7 @@ function remoteDisconnectUserDeviceBySerial(req, res) {
             else {
                 errSerial = req.params.serial
             }
-            log.error('Failed to load device "%s": ', errSerial, err.stack)
+            log.error('Failed to load device \"%s\": %s', errSerial, err?.stack)
             Sentry.captureMessage(`Failed to load device ${errSerial}`)
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: errSerial})
         })
@@ -349,7 +350,7 @@ function getUserAccessTokens(req, res) {
             })
         })
         .catch(function(err) {
-            log.error('Failed to load tokens: ', err.stack)
+            log.error('Failed to load tokens: %s', err?.stack)
             apiutil.respond(res, 500, 'Internal Server Error')
         })
 }
@@ -377,8 +378,8 @@ async function addAdbPublicKey(req, res) {
             fingerprint: key.fingerprint
         })
     }
-    catch (err) {
-        log.error('Failed to insert a new ADB key fingerprint: ', err.stack)
+    catch (err: any) {
+        log.error('Failed to insert a new ADB key fingerprint: %s', err?.stack)
         return apiutil.respond(res, 500, 'Unable to insert the new ADB key fingerprint into the database')
     }
 }
@@ -413,11 +414,11 @@ async function getAccessToken(req, res) {
         }
 
         apiutil.respond(res, 200, 'Access Token Information', {
-            token: apiutil.publishAccessToken(token)
+            token: publishToken(req, token)
         })
     }
-    catch (err) {
-        apiutil.internalError(res, 'Failed to find access token by id "%s": ', id, err.stack)
+    catch (err: any) {
+        apiutil.internalError(res, 'Failed to find access token by id "%s": ', id, err?.stack)
     }
 }
 
@@ -433,7 +434,7 @@ export function getAccessTokenByTitle(req, res) {
         }
         else {
             apiutil.respond(res, 200, 'Access Token Information', {
-                token: apiutil.publishAccessToken(token)
+                token: publishToken(req, token)
             })
         }
     })
@@ -442,11 +443,23 @@ export function getAccessTokenByTitle(req, res) {
         })
 }
 
+// A token as the API shows it, with the scope read from its JWT
+const publishToken = (req: any, token: any) => {
+    let payload = null
+    try {
+        payload = jwtutil.decode(token.jwt, req.options.secret)
+    }
+    catch {
+        // An unreadable token is shown without narrowing its scope
+    }
+    return {...apiutil.publishAccessToken(token), scope: token.scope ?? scopeOf(payload)}
+}
+
 function getAccessTokens(req, res) {
     dbapi.loadAccessTokens(req.user.email).then(async(tokens) => {
-        const tokenList = []
+        const tokenList: any[] = []
         tokens.forEach(function(token) {
-            tokenList.push(apiutil.publishAccessToken(token))
+            tokenList.push(publishToken(req, token))
         })
         apiutil.respond(res, 200, 'Access Tokens Information', {tokens: tokenList})
     })
@@ -457,7 +470,11 @@ function getAccessTokens(req, res) {
 
 function createAccessToken(req, res) {
     const title = req.query.title
-    const token = generateToken(req.user, req.options.secret, Number(req.query.lifetime ?? 0))
+    const scope = req.query.scope ?? 'full'
+    if (!isTokenScope(scope)) {
+        return apiutil.respond(res, 400, `Bad Request (unknown token scope "${scope}")`)
+    }
+    const token = generateToken(req.user, req.options.secret, Number(req.query.lifetime ?? 0), scope)
     dbapi.saveUserAccessToken(req.user.email, {
         title: title,
         id: token.id,
@@ -466,7 +483,7 @@ function createAccessToken(req, res) {
     })
         .then(function() {
             req.options.transport.sendBroadcast(wireutil.pack(UpdateAccessTokenMessage, {}))
-            apiutil.respond(res, 201, 'Created (access token)', {token: apiutil.publishAccessToken(token)})
+            apiutil.respond(res, 201, 'Created (access token)', {token: publishToken(req, token)})
         })
         .catch(function(err) {
             apiutil.internalError(res, 'Failed to create access token "%s": ', title, err.stack)
