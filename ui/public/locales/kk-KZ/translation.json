@@ -473,5 +473,7 @@
   "Moderator": "Модератор",
   "Make Moderator": "Модератор жасаңыз",
   "Remove Moderator": "Модераторды алып тастаңыз",
+  "Failed to change setting": "Баптауды өзгерту мүмкін болмады",
+  "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот жасалмады"
 }

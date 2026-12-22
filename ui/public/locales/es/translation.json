@@ -467,5 +467,6 @@
   "Moderator": "Moderador",
   "Make Moderator": "Convertirlo en moderador",
   "Remove Moderator": "Eliminar moderador",
+  "Failed to change setting": "No se pudo cambiar el ajuste",
   "Screenshot failed": "No se pudo hacer la captura de pantalla"
 }

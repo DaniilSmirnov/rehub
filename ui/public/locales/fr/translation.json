@@ -524,5 +524,6 @@
   "Moderator": "Modérateur",
   "Make Moderator": "En faire un modérateur",
   "Remove Moderator": "Supprimer le modérateur",
+  "Failed to change setting": "Impossible de modifier le paramètre",
   "Screenshot failed": "Échec de la capture d'écran"
 }

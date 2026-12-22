@@ -490,5 +490,6 @@
   "Could not open picture-in-picture. Try again from the device tab.": "Could not open picture-in-picture. Try again from the device tab.",
   "Device is open in picture-in-picture": "Device is open in picture-in-picture",
   "Return to tab": "Return to tab",
+  "Failed to change setting": "Failed to change setting",
   "Screenshot failed": "Screenshot failed"
 }
