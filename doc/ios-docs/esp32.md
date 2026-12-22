@@ -25,7 +25,7 @@ The board you will be using must have a usb port in order to connect to the comp
 1. Download and install Arduino IDE.
 2. Add this URL to the "Additional boards manager URLSs": `https://espressif.github.io/arduino-esp32/package_esp32_index.json` and install the ESP32 board in the "Boards manager" pane.
    ![esp32 board](boards-manager.png)
-3. Open the [sketch from the repo](../../lib/units/ios-device/plugins/touch/ESP32Mouse/)
+3. Open the [sketch from the repo](../../tools/ESP32Mouse/)
 4. Connect your board and select it in the "Tools" menu:
    - First select the PORT of your board
    - And then the board name. If your board is not in the list - select ESP32 Dev Module - it's a generic placeholder that works with most of the boards
