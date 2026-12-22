@@ -152,20 +152,23 @@ export default syrup.serial()
                 ])
             })
             .on(ScreenCaptureMessage, async(channel, message) => {
+                const reply = wireutil.reply(options.serial)
                 try {
                     const response = await wdaClient.screenshot()
                     const imageBuffer = Buffer.from(response.value, 'base64')
 
                     const transfer = Readable.from(imageBuffer)
 
-                    storage.store('blob', transfer, {
+                    const file = await storage.store('blob', transfer, {
                         filename: `${Date.now()}_${options.serial}_screenshot.png`,
                         contentType: 'image/png',
                         knownLength: imageBuffer.length,
                         jwt: message.jwt
                     })
+                    transport.send([channel, reply.okay('success', file)])
                 } catch (err: any) {
                     log.error('iOS ScreenCaptureMessage error: %s', err?.message)
+                    transport.send([channel, reply.fail(err?.message)])
                 }
             })
             .handler()

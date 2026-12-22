@@ -18,7 +18,7 @@ You can watch a presentation about the original project at the Heisenbug 2024 co
 
 ## How to run
 Run `docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up` and a local production-like installation of DeviceHub will be launched on your computer. The nginx proxy listens on ports 80 and 443, so the UI is available at `https://localhost` (the certificate is self-signed). See [docker-compose-prod.yaml](./docker-compose-prod.yaml) for more information.
-And for MacOS you can use `docker compose -f docker-compose-macos.yaml --env-file scripts/variables.env up`. You also need adb server on host. Start it with `adb start-server`
+On macOS add the override file: `docker compose -f docker-compose-prod.yaml -f docker-compose-macos.yaml --env-file scripts/variables.env up`. Docker Desktop cannot pass USB devices into containers, so the provider uses the adb server on the host: start it with `adb start-server`.
 Note: some features require direct access to the provider instance from the browser, so if you are running the provider on a different machine - make sure you pass accessible url to the --public-ip or configure location properly
 
 If you also want to add an iOS device see [this document](doc/ios-docs/ios-device.md)

@@ -524,5 +524,6 @@
   "Moderator": "Moderador",
   "Make Moderator": "Tornar moderador",
   "Remove Moderator": "Remover moderador",
-  "Failed to change setting": "Falha ao alterar a configuração"
+  "Failed to change setting": "Falha ao alterar a configuração",
+  "Screenshot failed": "Falha ao capturar a tela"
 }

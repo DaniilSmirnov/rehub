@@ -481,5 +481,6 @@
   "Moderator": "モデレータ",
   "Make Moderator": "モデレーターにする",
   "Remove Moderator": "モデレーターを削除",
-  "Failed to change setting": "設定を変更できませんでした"
+  "Failed to change setting": "設定を変更できませんでした",
+  "Screenshot failed": "スクリーンショットに失敗しました"
 }

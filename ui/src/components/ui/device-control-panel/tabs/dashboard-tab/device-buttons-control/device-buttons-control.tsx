@@ -21,6 +21,7 @@ import {
   Icon16UnlockOutline,
   Icon28VolumeOutline,
   Icon28SettingsOutline,
+  Icon24PictureOutline,
 } from '@vkontakte/icons'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
@@ -28,6 +29,10 @@ import { useMutation } from '@tanstack/react-query'
 
 import { ContentCard } from '@/components/lib/content-card'
 
+import { downloadFile } from '@/api/openstf'
+
+import { saveFile } from '@/lib/utils/save-file.util'
+import { globalToast } from '@/store/global-toast'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { ButtonControl } from './button-control'
@@ -45,6 +50,24 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
     mutationFn: async ({ enabled }: { enabled: boolean }) => {
       const tr = await deviceControlStore.setAirplaneMode(enabled)
       await tr.donePromise
+    },
+  })
+
+  const screenshotMutation = useMutation({
+    mutationFn: async () => {
+      const tr = await deviceControlStore.screenCapture()
+      const { content } = await tr.donePromise
+
+      if (!content?.href) throw new Error(t('Screenshot failed'))
+
+      const blob = await downloadFile(content.href)
+      const extension = blob.type === 'image/jpeg' ? 'jpg' : 'png'
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+
+      await saveFile(blob, `${device?.serial ?? 'device'}-${stamp}.${extension}`)
+    },
+    onError: (error) => {
+      globalToast.setMessage(`${t('Screenshot failed')}: ${error.message}`)
     },
   })
 
@@ -71,6 +94,12 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
               onClick={() => {
                 deviceControlStore.unlockDevice()
               }}
+            />
+            <ButtonControl
+              disabled={screenshotMutation.isPending}
+              icon={<Icon24PictureOutline />}
+              tooltipText={t('Screenshot')}
+              onClick={() => screenshotMutation.mutate()}
             />
             <ButtonControl
               icon={<Icon24CameraOutline />}

@@ -405,5 +405,7 @@
   "Make Moderator": "Uczyń moderatorem",
   "Remove Moderator": "Usuń moderatora",
   "Failed to change setting": "Nie udało się zmienić ustawienia",
-  "WiFi": "WiFi"
+  "WiFi": "WiFi",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

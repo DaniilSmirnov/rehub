@@ -496,5 +496,6 @@
   "Device is open in picture-in-picture": "Устройство открыто в мини-окне",
   "Return to tab": "Вернуть во вкладку",
   "Failed to change setting": "Не удалось изменить настройку",
-  "Bluetooth": "Bluetooth"
+  "Bluetooth": "Bluetooth",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }
