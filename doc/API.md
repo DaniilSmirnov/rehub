@@ -20,6 +20,18 @@ A few [examples](#examples) are also provided. We also have a more advanced exam
 
 STF uses OAuth 2.0 for authentication. In order to use the API, you will first need to generate an access token. Access tokens can be easily generated from the STF UI. Just go to the **Settings** tab and generate a new access token in **Keys** section. Don't forget to save this token somewhere, you will not be able to see it again.
 
+### Token scopes
+
+A token can be limited when it is created (the **Access scope** field in the UI, or `?scope=` on `POST /user/accessTokens`):
+
+| Scope | What it allows |
+|---|---|
+| `full` (default) | Everything the user can do. Tokens created before scopes existed are `full`. |
+| `devices` | Device and autotest endpoints, `GET /user`, `/user/devices/*` and the websocket. Admin endpoints are denied, even for an admin user. |
+| `read` | `GET` requests only. No websocket. |
+
+A non-`full` token can never create, list or delete access tokens. A denied request gets `403`.
+
 The access token must be included in every request.
 
 Using cURL:

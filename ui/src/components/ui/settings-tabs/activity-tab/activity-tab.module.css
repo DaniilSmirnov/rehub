@@ -1,0 +1,75 @@
+.activityTab {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+
+  padding: 0 10px;
+}
+
+.filter {
+  min-width: 200px;
+}
+
+.tableWrapper {
+  overflow: auto;
+  max-height: 60vh;
+  margin-top: 15px;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+
+  th {
+    position: sticky;
+    top: 0;
+
+    padding: 8px;
+
+    font-weight: 500;
+    text-align: left;
+
+    background-color: var(--vkui--color_background_content);
+  }
+
+  td {
+    padding: 6px 8px;
+
+    font-size: var(--vkui--font_caption1--font_size--regular);
+    line-height: var(--vkui--font_caption1--line_height--regular);
+    vertical-align: top;
+  }
+
+  tbody tr:nth-child(even) {
+    background-color: var(--vkui--color_background_secondary);
+  }
+}
+
+.idle {
+  color: var(--vkui--color_text_negative);
+}
+
+.failed {
+  color: var(--vkui--color_text_negative);
+}
+
+.details {
+  overflow-wrap: anywhere;
+  color: var(--vkui--color_text_secondary);
+}
+
+.pagination {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+
+  margin: 15px 0;
+}
