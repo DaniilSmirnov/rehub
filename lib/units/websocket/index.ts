@@ -5,6 +5,8 @@
 import {registerDeviceCommands, type DeviceCommands} from './support/device-command-handlers.js'
 import {SilentDeviceDispatcher} from './support/silent-device-dispatcher.js'
 import {registerSilentNamespace} from './support/silent-session.js'
+import {describeSocketEvent} from './support/audit.js'
+import {recordAudit} from '../../db/audit.js'
 import http from 'http'
 import _ from 'lodash'
 import {Adb} from '@u4/adbkit'
@@ -739,6 +741,17 @@ export default (async (options: Options) => {
                             wireutil.pack(ShellCommandMessage, {command, timeout: 10000}))
                     }
                 })
+            })
+
+            socket.onAny((event: string, ...args: unknown[]) => {
+                const entry = describeSocketEvent(event, args)
+                if (entry) {
+                    void recordAudit({
+                        ...entry,
+                        source: 'websocket',
+                        actor: {email: user.email, name: user.name, privilege: user.privilege},
+                    })
+                }
             })
 
             registerDeviceCommands(socket, {
