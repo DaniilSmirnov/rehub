@@ -25,7 +25,7 @@ DeviceHub использует эту функциональность, чтоб
 1. Скачайте и установите Arduino IDE.  
 2. Добавьте этот URL в поле "Additional boards manager URLs" в настройках: `https://espressif.github.io/arduino-esp32/package_esp32_index.json` и установите плату ESP32 в разделе "Boards manager".  
    ![esp32 board](boards-manager.png)
-3. Откройте [скетч из репозитория](../../lib/units/ios-device/plugins/touch/ESP32Mouse/).  
+3. Откройте [скетч из репозитория](../../tools/ESP32Mouse/).  
 4. Подключите вашу плату и выберите её в меню "Tools":  
    - Сначала выберите порт вашей платы
    - Затем выберите её название. Если в списке его нет — выберите “ESP32 Dev Module” (это универсальный вариант для большинства плат)

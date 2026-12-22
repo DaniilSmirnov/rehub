@@ -489,5 +489,6 @@
   "This is sensitive information. Do not share this token.": "이것은 민감한 정보입니다. 이 토큰을 공유하지 마십시오.",
   "Moderator": "중재자",
   "Make Moderator": "관리자로 만들기",
-  "Remove Moderator": "관리자 제거"
+  "Remove Moderator": "관리자 제거",
+  "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }
