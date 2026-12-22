@@ -495,5 +495,6 @@
   "Device sessions, device commands and account changes, newest first": "デバイスのセッション、デバイスへのコマンド、アカウントの変更（新しい順）",
   "User email": "ユーザーのメール",
   "Device serial": "デバイスのシリアル",
-  "Action, e.g. shell.": "アクション（例: shell.）"
+  "Action, e.g. shell.": "アクション（例: shell.）",
+  "Screenshot failed": "スクリーンショットに失敗しました"
 }

@@ -510,5 +510,6 @@
   "Device sessions, device commands and account changes, newest first": "Сессии на устройствах, команды устройствам и изменения аккаунтов, сначала новые",
   "User email": "Email пользователя",
   "Device serial": "Серийный номер устройства",
-  "Action, e.g. shell.": "Действие, например shell."
+  "Action, e.g. shell.": "Действие, например shell.",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }

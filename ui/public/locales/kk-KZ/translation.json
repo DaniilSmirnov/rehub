@@ -488,5 +488,6 @@
   "Device sessions, device commands and account changes, newest first": "Құрылғы сессиялары, құрылғыға командалар және аккаунт өзгерістері, алдымен жаңалары",
   "User email": "Пайдаланушы email",
   "Device serial": "Құрылғының сериялық нөмірі",
-  "Action, e.g. shell.": "Әрекет, мысалы shell."
+  "Action, e.g. shell.": "Әрекет, мысалы shell.",
+  "Screenshot failed": "Скриншот жасалмады"
 }

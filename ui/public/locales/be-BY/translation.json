@@ -489,5 +489,6 @@
   "Device sessions, device commands and account changes, newest first": "Сесіі на прыладах, каманды прыладам і змены акаўнтаў, спачатку новыя",
   "User email": "Email карыстальніка",
   "Device serial": "Серыйны нумар прылады",
-  "Action, e.g. shell.": "Дзеянне, напрыклад shell."
+  "Action, e.g. shell.": "Дзеянне, напрыклад shell.",
+  "Screenshot failed": "Не атрымалася зрабіць здымак экрана"
 }

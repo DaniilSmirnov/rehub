@@ -418,5 +418,7 @@
   "Device sessions, device commands and account changes, newest first": "Sesje na urządzeniach, polecenia dla urządzeń i zmiany kont, od najnowszych",
   "User email": "E-mail użytkownika",
   "Device serial": "Numer seryjny urządzenia",
-  "Action, e.g. shell.": "Akcja, np. shell."
+  "Action, e.g. shell.": "Akcja, np. shell.",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

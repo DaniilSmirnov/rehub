@@ -538,5 +538,6 @@
   "Device sessions, device commands and account changes, newest first": "Sessions sur les appareils, commandes aux appareils et modifications de comptes, les plus récentes d’abord",
   "User email": "E-mail de l’utilisateur",
   "Device serial": "Numéro de série de l’appareil",
-  "Action, e.g. shell.": "Action, p. ex. shell."
+  "Action, e.g. shell.": "Action, p. ex. shell.",
+  "Screenshot failed": "Échec de la capture d'écran"
 }

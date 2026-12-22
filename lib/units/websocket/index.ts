@@ -63,7 +63,6 @@ import {
     SizeIosDevice,
     GroupMessage,
     UngroupMessage,
-    ScreenCaptureMessage,
     SilentDeviceEvent
 } from '../../wire/wire.js'
 import AllModel from '../../db/models/all/index.js'
@@ -806,10 +805,6 @@ export default (async (options: Options) => {
                     socket.emit('tx.cancel', rc, {success: false, data: 'fail_upload'})
                 }
             })
-            socket.on('screen.capture', (serial: string, rc: string) =>
-                runTx(serial, rc, ScreenCaptureMessage, {} as any))
-            socket.on('screen.captureIos', (serial: string, rc: string) =>
-                runTx(serial, rc, ScreenCaptureMessage, {} as any))
 
 
             socket.on('policy.accept', () => {

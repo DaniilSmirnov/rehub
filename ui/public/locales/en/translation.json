@@ -504,5 +504,6 @@
   "Device sessions, device commands and account changes, newest first": "Device sessions, device commands and account changes, newest first",
   "User email": "User email",
   "Device serial": "Device serial",
-  "Action, e.g. shell.": "Action, e.g. shell."
+  "Action, e.g. shell.": "Action, e.g. shell.",
+  "Screenshot failed": "Screenshot failed"
 }

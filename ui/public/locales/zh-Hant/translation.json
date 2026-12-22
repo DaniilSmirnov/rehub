@@ -465,5 +465,6 @@
   "Device sessions, device commands and account changes, newest first": "裝置工作階段、裝置指令與帳戶變更，最新的在前",
   "User email": "使用者電子郵件",
   "Device serial": "裝置序號",
-  "Action, e.g. shell.": "動作，例如 shell."
+  "Action, e.g. shell.": "動作，例如 shell.",
+  "Screenshot failed": "截圖失敗"
 }

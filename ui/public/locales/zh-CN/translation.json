@@ -532,5 +532,6 @@
   "Device sessions, device commands and account changes, newest first": "设备会话、设备命令和账户变更，最新的在前",
   "User email": "用户邮箱",
   "Device serial": "设备序列号",
-  "Action, e.g. shell.": "操作，例如 shell."
+  "Action, e.g. shell.": "操作，例如 shell.",
+  "Screenshot failed": "截图失败"
 }

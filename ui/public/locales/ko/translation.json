@@ -504,5 +504,6 @@
   "Device sessions, device commands and account changes, newest first": "기기 세션, 기기 명령, 계정 변경(최신순)",
   "User email": "사용자 이메일",
   "Device serial": "기기 시리얼",
-  "Action, e.g. shell.": "작업(예: shell.)"
+  "Action, e.g. shell.": "작업(예: shell.)",
+  "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }

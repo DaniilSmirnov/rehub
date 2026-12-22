@@ -487,5 +487,6 @@
   "Device sessions, device commands and account changes, newest first": "Җайланма сессияләре, җайланмаларга командалар һәм аккаунт үзгәрешләре, башта яңалары",
   "User email": "Кулланучы email",
   "Device serial": "Җайланманың серия номеры",
-  "Action, e.g. shell.": "Гамәл, мәсәлән shell."
+  "Action, e.g. shell.": "Гамәл, мәсәлән shell.",
+  "Screenshot failed": "Скриншот ясап булмады"
 }
