@@ -453,5 +453,6 @@
   "Remove Moderator": "移除版主",
   "Quarantine": "隔離",
   "Release from quarantine": "解除隔離",
-  "Not picked for autotests (quarantine)": "不分配給自動化測試（隔離）"
+  "Not picked for autotests (quarantine)": "不分配給自動化測試（隔離）",
+  "Screenshot failed": "截圖失敗"
 }

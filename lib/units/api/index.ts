@@ -15,9 +15,9 @@ import {AppTransport} from '../../wire/app-transport.js'
 import {TransactionManager} from '../../wire/transmanager.js'
 
 const basePath = '/api/v1'
-const expressOpenapiUse = (app, handler) => (['get', 'post', 'put', 'delete', 'patch', 'options', 'head']).forEach(method => {
+const expressOpenapiUse = (app: any, handler: express.RequestHandler) => (['get', 'post', 'put', 'delete', 'patch', 'options', 'head']).forEach(method => {
     const appMethod = app[method].bind(app)
-    app[method] = (path, ...handlers) => {
+    app[method] = (path: unknown, ...handlers: unknown[]) => {
         if (typeof path === 'string' && path.startsWith(basePath)) {
             handlers.push(handler, handlers.pop())
         }
@@ -25,7 +25,19 @@ const expressOpenapiUse = (app, handler) => (['get', 'post', 'put', 'delete', 'p
     }
 })
 
-export default (async function(options) {
+export interface ApiOptions {
+    port: number
+    ssid?: string
+    secret: string
+    authUrl?: string
+    storageUrl?: string
+    allowFakeDevices?: boolean
+    endpoints: {
+        proxy: string[]
+    }
+}
+
+export default (async function(options: ApiOptions) {
     const log = logger.createLogger('api')
     const app = express()
     app.use(function(req, res, next) {
@@ -36,20 +48,6 @@ export default (async function(options) {
         const Sentry = await import('@sentry/node')
 
         Sentry.setupExpressErrorHandler(app)
-        app.get('/debug-sentry', function mainHandler(req, res) {
-            Sentry.startSpan({
-                op: 'test',
-                name: 'My First Test Span',
-            }, () => {
-                try {
-                    throw new Error('Span error.')
-                }
-                catch (e) {
-                    Sentry.captureException(e)
-                }
-            })
-            throw new Error('My first Sentry error!')
-        })
     }
     catch {
         log.error('Could not add sentry error handler')
@@ -57,9 +55,9 @@ export default (async function(options) {
 
     const dealer = new DealerSocket({probeRouter: true})
     try {
-        await Promise.all(options.endpoints.proxy.map((endpoint) =>
+        await Promise.all(options.endpoints.proxy.map((endpoint: string) =>
             srv.resolve(endpoint).then((records) =>
-                srv.attempt(records, (record) => {
+                srv.attempt(records, (record: any) => {
                     log.info('Sending commands to proxy "%s"', record.url)
                     dealer.connect(record.url)
                     return Promise.resolve(true)
@@ -67,8 +65,8 @@ export default (async function(options) {
             )
         ))
     }
-    catch (err) {
-        log.fatal('Unable to connect to proxy endpoint: %s', (err && err.message) || err)
+    catch (err: any) {
+        log.fatal('Unable to connect to proxy endpoint: %s', err?.message || err)
         return lifecycle.fatal()
     }
 
@@ -86,8 +84,7 @@ export default (async function(options) {
     }))
 
     expressOpenapiUse(app, (req, res, next) => { // todo: create a proper auth middleware
-        // @ts-ignore
-        req.options = _.merge(options, {
+        (req as any).options = _.merge(options, {
             transport: transport,
             txmanager: txmanager
         })
@@ -99,7 +96,7 @@ export default (async function(options) {
             .then(() => {
                 next()
             })
-            .catch(err => {
+            .catch((err: any) => {
                 if (options.authUrl) {
                     res.status(303)
                     res.setHeader('Location', options.authUrl)
@@ -119,7 +116,7 @@ export default (async function(options) {
         apiDoc: path.resolve(import.meta.dirname, 'swagger', 'api_v1.yaml'),
         paths: path.resolve(import.meta.dirname, 'paths'),
         docsPath: '/scheme',
-        errorMiddleware: function(err, req, res, next) { // only handles errors for /v3/*
+        errorMiddleware: function(err: any, req: express.Request, res: express.Response, next: express.NextFunction) { // only handles errors for /v3/*
             if (err instanceof Object) {
                 return res.status(err.status || 500).json(err.errors || err.description || {message: 'Unhandled server error'})
             }
@@ -131,10 +128,10 @@ export default (async function(options) {
         try {
             transport.close()
         }
-        catch (err) {
+        catch {
             // No-op
         }
     })
     app.listen(options.port)
-    log.info('Listening on port %d', options.port)
+    log.info('Listening on port %s', options.port)
 })

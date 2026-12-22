@@ -469,5 +469,6 @@
   "Remove Moderator": "Eliminar moderador",
   "Quarantine": "Cuarentena",
   "Release from quarantine": "Quitar de cuarentena",
-  "Not picked for autotests (quarantine)": "No se asigna a pruebas automáticas (cuarentena)"
+  "Not picked for autotests (quarantine)": "No se asigna a pruebas automáticas (cuarentena)",
+  "Screenshot failed": "No se pudo hacer la captura de pantalla"
 }

@@ -476,5 +476,6 @@
   "Group privilege": "Правы ў групе",
   "Quarantine": "Каранцін",
   "Release from quarantine": "Зняць каранцін",
-  "Not picked for autotests (quarantine)": "Не выдаецца аўтатэстам (каранцін)"
+  "Not picked for autotests (quarantine)": "Не выдаецца аўтатэстам (каранцін)",
+  "Screenshot failed": "Не атрымалася зрабіць здымак экрана"
 }

@@ -497,5 +497,6 @@
   "Return to tab": "Вернуть во вкладку",
   "Quarantine": "Карантин",
   "Release from quarantine": "Снять карантин",
-  "Not picked for autotests (quarantine)": "Не выдаётся автотестам (карантин)"
+  "Not picked for autotests (quarantine)": "Не выдаётся автотестам (карантин)",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }

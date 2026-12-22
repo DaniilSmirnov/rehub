@@ -406,5 +406,7 @@
   "Remove Moderator": "Usuń moderatora",
   "Quarantine": "Kwarantanna",
   "Release from quarantine": "Zdejmij kwarantannę",
-  "Not picked for autotests (quarantine)": "Nie przydzielane do testów automatycznych (kwarantanna)"
+  "Not picked for autotests (quarantine)": "Nie przydzielane do testów automatycznych (kwarantanna)",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

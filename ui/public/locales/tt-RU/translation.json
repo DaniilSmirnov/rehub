@@ -474,5 +474,6 @@
   "Remove Moderator": "Модераторны бетерегез",
   "Quarantine": "Карантин",
   "Release from quarantine": "Карантинны алу",
-  "Not picked for autotests (quarantine)": "Автотестларга бирелми (карантин)"
+  "Not picked for autotests (quarantine)": "Автотестларга бирелми (карантин)",
+  "Screenshot failed": "Скриншот ясап булмады"
 }

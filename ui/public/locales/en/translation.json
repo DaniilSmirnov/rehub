@@ -492,5 +492,6 @@
   "Return to tab": "Return to tab",
   "Quarantine": "Quarantine",
   "Release from quarantine": "Release from quarantine",
-  "Not picked for autotests (quarantine)": "Not picked for autotests (quarantine)"
+  "Not picked for autotests (quarantine)": "Not picked for autotests (quarantine)",
+  "Screenshot failed": "Screenshot failed"
 }

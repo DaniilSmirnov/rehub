@@ -483,5 +483,6 @@
   "Remove Moderator": "モデレーターを削除",
   "Quarantine": "隔離",
   "Release from quarantine": "隔離を解除",
-  "Not picked for autotests (quarantine)": "自動テストに割り当てられません（隔離）"
+  "Not picked for autotests (quarantine)": "自動テストに割り当てられません（隔離）",
+  "Screenshot failed": "スクリーンショットに失敗しました"
 }

@@ -492,5 +492,6 @@
   "Remove Moderator": "관리자 제거",
   "Quarantine": "격리",
   "Release from quarantine": "격리 해제",
-  "Not picked for autotests (quarantine)": "자동 테스트에 할당되지 않음(격리)"
+  "Not picked for autotests (quarantine)": "자동 테스트에 할당되지 않음(격리)",
+  "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }
