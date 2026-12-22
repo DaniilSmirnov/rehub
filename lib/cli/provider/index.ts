@@ -3,6 +3,7 @@ import ip from 'my-local-ip'
 import path from 'path'
 import provider from '../../units/provider/index.js'
 import {fork} from 'child_process'
+import type {WorkerConnectRequest} from '../../units/provider/remote-devices/request.js'
 export const command = 'provider [serial..]'
 export const describe = 'Start a provider unit.'
 export const builder = function(yargs) {
@@ -255,7 +256,7 @@ export const builder = function(yargs) {
             default: false
         })
         .option('enable-api', {
-            describe: 'Start the HTTP API for connecting remote ADB devices on demand.',
+            describe: 'Start the HTTP API for connecting remote ADB, VNC and Tizen devices on demand.',
             type: 'boolean',
             default: false
         })
@@ -336,11 +337,61 @@ export const deviceArgs = function(argv, serial, ports, processorEndpoint, overr
         .concat(overrides?.hideHeader ? ['--hide-header'] : [])
         .concat(argv.cleanupFolder?.length ? ['--cleanup-folder', ...argv.cleanupFolder] : [])
 }
+/*
+ * Command line of the worker of a VNC or Tizen device connected through the
+ * provider API. A VNC password goes through the environment, never argv.
+ */
+export const workerCommand = function(argv, serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) {
+    const common = [
+        '--serial', serial,
+        '--provider', argv.name,
+        '--public-ip', argv.publicIp,
+        '--storage-url', argv.storageUrl,
+        '--connect-processor', processorEndpoint,
+        '--group-timeout', request.idleTtl ?? argv.groupTimeout,
+        '--heartbeat-interval', argv.heartbeatInterval
+    ].concat(request.name ? ['--device-name', request.name] : [])
+
+    if (request.type === 'tizen') {
+        return {
+            args: [
+                'tizen-device', ...common,
+                '--device-host', request.host,
+                '--device-port', request.port,
+                '--public-port', ports[0],
+                '--connect-port', ports[1],
+                '--app-inspect-port', ports[2],
+                '--connect-url-pattern', argv.connectUrlPattern,
+                '--update-ws-url-pattern', argv.screenWsUrlPattern
+            ],
+            env: {}
+        }
+    }
+
+    return {
+        args: [
+            'vnc-device', ...common,
+            '--device-url', request.host,
+            '--vnc-port', request.port,
+            '--screen-port', ports[0],
+            '--screen-ws-url-pattern', argv.screenWsUrlPattern,
+            '--screen-jpeg-quality', argv.screenJpegQuality,
+            '--screen-ping-interval', argv.screenPingInterval,
+            '--lock-rotation', argv.lockRotation,
+            '--secret', argv.secret,
+            '--host', argv.host
+        ]
+            .concat(request.os ? ['--device-os', request.os] : [])
+            .concat(request.model ? ['--device-type', request.model] : []),
+        env: request.password !== undefined ? {DH_DEVICE_PASSWORD: request.password} : {}
+    }
+}
+
 export const handler = function(argv) {
-    var cli = path.resolve(import.meta.dirname, '..')
-    function range(from, to) {
-        var items = []
-        for (var i = from; i <= to; ++i) {
+    const cli = path.resolve(import.meta.dirname, '..')
+    function range(from: number, to: number) {
+        const items: number[] = []
+        for (let i = from; i <= to; ++i) {
             items.push(i)
         }
         return items
@@ -355,6 +406,10 @@ export const handler = function(argv) {
         allowRemote: argv.allowRemote,
         fork: function(serial, ports, processorEndpoint, overrides) {
             return fork(cli, deviceArgs(argv, serial, ports, processorEndpoint, overrides))
+        },
+        forkWorker: function(serial, request, ports, processorEndpoint) {
+            const {args, env} = workerCommand(argv, serial, request, ports, processorEndpoint)
+            return fork(cli, args.map(String), {env: {...process.env, ...env}})
         },
         endpoints: {
             processor: argv.connectProcessor

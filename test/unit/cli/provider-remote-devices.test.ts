@@ -1,17 +1,23 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import yargs from 'yargs'
 
-const {provider, device, fork} = vi.hoisted(() => ({
+const {provider, device, vncDevice, tizenDevice, fork} = vi.hoisted(() => ({
     provider: vi.fn(async(options: any) => options),
     device: vi.fn(async(options: any) => options),
+    vncDevice: vi.fn(async(options: any) => options),
+    tizenDevice: vi.fn(async(options: any) => options),
     fork: vi.fn()
 }))
 vi.mock('../../../lib/units/provider/index.js', () => ({default: provider}))
 vi.mock('../../../lib/units/device/index.js', () => ({default: device}))
+vi.mock('../../../lib/units/vnc-device/index.js', () => ({default: vncDevice}))
+vi.mock('../../../lib/units/tizen-device/index.js', () => ({default: tizenDevice}))
 vi.mock('child_process', () => ({fork}))
 
 import * as providerCommand from '../../../lib/cli/provider/index.js'
 import * as deviceCommand from '../../../lib/cli/device/index.js'
+import * as vncDeviceCommand from '../../../lib/cli/vnc-device/index.js'
+import * as tizenDeviceCommand from '../../../lib/cli/tizen-device/index.js'
 
 afterEach(() => vi.clearAllMocks())
 
@@ -130,5 +136,64 @@ describe('provider CLI: cleanup folders', () => {
         expect(options.filter).toBeTypeOf('function')
         expect(options.filter('serial-1')).toBe(true)
         expect(options.filter('serial-2')).toBe(false)
+    })
+})
+
+describe('provider CLI: VNC and Tizen workers', () => {
+    /* Runs the worker CLI on the command line and environment the provider forked it with */
+    const forkedWorker = async(request: any, ports: number[], flags: string[] = []) => {
+        const options = await startProvider(['--enable-api', ...flags])
+        options.forkWorker(`${request.type}-1`, request, ports, 'tcp://127.0.0.1:7114')
+        const [, args, {env}] = fork.mock.calls[0]
+        // The worker sees the variables the provider adds to its own environment
+        const added = Object.keys(env).filter(key => !(key in process.env))
+        Object.assign(process.env, env)
+        try {
+            await yargs(args).command(vncDeviceCommand).command(tizenDeviceCommand).exitProcess(false).strict().parseAsync()
+        }
+        finally {
+            added.forEach(key => delete process.env[key])
+        }
+        return {args, worker: (request.type === 'vnc' ? vncDevice : tizenDevice).mock.calls[0][0]}
+    }
+
+    it('starts a VNC worker on the device and the allocated screen port', async() => {
+        const {args, worker} = await forkedWorker(
+            {type: 'vnc', host: '10.0.0.7', port: 5901, password: 'top secret', name: 'Kiosk', os: 'Linux', model: 'Panel', idleTtl: 60},
+            [7400, 7401]
+        )
+        expect(worker).toMatchObject({
+            serial: 'vnc-1',
+            provider: 'test-provider',
+            deviceUrl: '10.0.0.7',
+            vncPort: 5901,
+            screenPort: 7400,
+            deviceName: 'Kiosk',
+            deviceOs: 'Linux',
+            deviceType: 'Panel',
+            groupTimeout: 60_000,
+            endpoints: {processor: ['tcp://127.0.0.1:7114']}
+        })
+        // Never on the command line, which every local user can read
+        expect(worker.devicePassword).toBe('top secret')
+        expect(args.join(' ')).not.toContain('top secret')
+    })
+
+    it('starts a Tizen worker on the device and three allocated ports', async() => {
+        const {worker} = await forkedWorker({type: 'tizen', host: '10.0.0.8', port: 26101}, [7400, 7401, 7402, 7403])
+        expect(worker).toMatchObject({
+            serial: 'tizen-1',
+            host: '10.0.0.8',
+            port: 26101,
+            publicPort: 7400,
+            connectPort: 7401,
+            appInspectPort: 7402,
+            groupTimeout: 900_000
+        })
+    })
+
+    it('has no VNC password unless one was given', async() => {
+        const {worker} = await forkedWorker({type: 'vnc', host: '10.0.0.7', port: 5900}, [7400, 7401])
+        expect(worker.devicePassword).toBeUndefined()
     })
 })
