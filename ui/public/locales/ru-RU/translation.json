@@ -504,5 +504,6 @@
   "App language": "Язык приложения",
   "Location needs Android 12+, app language Android 13+, theme Android 10+": "Геолокация работает на Android 12+, язык приложения на Android 13+, тема на Android 10+",
   "Applied": "Применено",
-  "Failed": "Не удалось"
+  "Failed": "Не удалось",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }

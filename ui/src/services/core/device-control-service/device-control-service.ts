@@ -161,6 +161,10 @@ export class DeviceControlService {
     })
   }
 
+  screenCapture(): Promise<InitializeTransactionReturn<{ href: string }>> {
+    return this.sendTwoWay('screen.capture')
+  }
+
   fsList(dir: string): Promise<InitializeTransactionReturn<FSListMessage[]>> {
     return this.sendTwoWay('fs.list', {
       dir,
