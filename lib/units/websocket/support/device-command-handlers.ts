@@ -28,11 +28,6 @@ import {
     CopyMessage,
     PhysicalIdentifyMessage,
     RebootMessage,
-    AccountCheckMessage,
-    AccountRemoveMessage,
-    AccountAddMenuMessage,
-    AccountAddMessage,
-    AccountGetMessage,
     SdStatusMessage,
     RingerSetMessage,
     RingerGetMessage,
@@ -58,7 +53,6 @@ import {
     ConnectStopMessage,
     BrowserOpenMessage,
     BrowserClearMessage,
-    StoreOpenMessage,
     FileSystemGetMessage,
     ScreenCaptureMessage,
     FileSystemListMessage
@@ -196,16 +190,6 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
         runTx(serial, rc, RebootMessage, {}))
     on('device.rebootIos', (serial: string, rc: string) =>
         runTx(serial, rc, RebootMessage, {}))
-    on('account.check', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, AccountCheckMessage, {type: data.type, account: data.account}))
-    on('account.remove', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, AccountRemoveMessage, {type: data.type, account: data.account}))
-    on('account.addmenu', (serial: string, rc: string) =>
-        runTx(serial, rc, AccountAddMenuMessage, {}))
-    on('account.add', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, AccountAddMessage, {user: data.user, password: data.password}))
-    on('account.get', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, AccountGetMessage, {type: data.type}))
     on('sd.status', (serial: string, rc: string) =>
         runTx(serial, rc, SdStatusMessage, {}))
     on('ringer.set', (serial: string, rc: string, data: any) =>
@@ -314,10 +298,6 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
     on('browser.clear', (serial: string, rc: string, data: any) =>
         runTx(serial, rc, BrowserClearMessage, {browser: data.browser}))
 
-    on('store.open', (serial: string, rc: string) =>
-        runTx(serial, rc, StoreOpenMessage, {}))
-    on('store.openIos', (serial: string, rc: string) =>
-        runTx(serial, rc, StoreOpenMessage, {}))
 
     on('settings.open', (serial: string) => {
         sendOwned(serial, DashboardOpenMessage, {}).catch(() => {})

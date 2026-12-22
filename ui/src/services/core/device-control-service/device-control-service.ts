@@ -13,6 +13,8 @@ import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
 import type { DeviceEnvironmentRequest, TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
 import type { InitializeTransactionReturn, InstallOptions } from '@/services/core/transaction-service/types'
 
+export type DeviceRadio = 'wifi' | 'bluetooth'
+
 export class DeviceControlService {
   finder = this.keyPress('finder')
   home = this.keyPress('home')
@@ -153,6 +155,14 @@ export class DeviceControlService {
 
   unlockDevice(): void {
     return this.sendOneWay('device.unlockDevice')
+  }
+
+  getRadioStatus(radio: DeviceRadio): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay(`${radio}.get`)
+  }
+
+  setRadioEnabled(radio: DeviceRadio, enabled: boolean): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay(`${radio}.set`, { enabled })
   }
 
   fsRetrieve(file: string): Promise<InitializeTransactionReturn<{ href: string }>> {

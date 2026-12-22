@@ -9,6 +9,7 @@ import srv from '../../util/srv.js'
 import rateLimitConfig from '../ratelimit/index.js'
 import bodyParser from 'body-parser'
 import {accessTokenAuth} from './helpers/securityHandlers.js'
+import {auditApiRequest} from './helpers/audit.js'
 import db from '../../db/index.js'
 import {DealerSocket} from '../../util/zmqsocket.js'
 import {AppTransport} from '../../wire/app-transport.js'
@@ -94,6 +95,7 @@ export default (async function(options: ApiOptions) {
         }
         accessTokenAuth(req)
             .then(() => {
+                auditApiRequest(req, res)
                 next()
             })
             .catch((err: any) => {

@@ -64,6 +64,10 @@ import type {
   TeamPayload,
   TeamResponse,
   GetGroupParams,
+  AuditLogResponse,
+  GetAuditLogParams,
+  GetUsageStatsParams,
+  UsageStatsResponse,
 } from '@/generated/types'
 import type { TeamUser } from '@/types/team-user.type'
 import type { TeamGroup } from '@/types/team-group.type'
@@ -132,6 +136,18 @@ export const createTeam = async (): Promise<boolean> => {
   const { data } = await openstfApiClient.post<TeamResponse>(OPENSTF_API_ROUTES.team, {})
 
   return data.success
+}
+
+export const getAuditLog = async (params: GetAuditLogParams): Promise<AuditLogResponse> => {
+  const { data } = await openstfApiClient.get<AuditLogResponse>(OPENSTF_API_ROUTES.audit, { params })
+
+  return data
+}
+
+export const getUsageStats = async (params: GetUsageStatsParams): Promise<UsageStatsResponse> => {
+  const { data } = await openstfApiClient.get<UsageStatsResponse>(OPENSTF_API_ROUTES.usageStats, { params })
+
+  return data
 }
 
 export const getTeams = async (): Promise<Team[]> => {
