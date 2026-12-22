@@ -5,7 +5,7 @@ import logger from '../../../util/logger.js'
 import timeutil from '../../../util/timeutil.js'
 import wireutil from '../../../wire/util.js'
 import wire from '../../../wire/index.js'
-import dbapi from '../../../db/api.js'
+import GroupModel from '../../../db/models/group/index.js'
 import db from '../../../db/index.js'
 import {UngroupMessage} from '../../../wire/wire.js'
 
@@ -47,7 +47,7 @@ export default (function(transport, txmanager) {
                     })
                 }, {timeout: 10000})
             }
-            catch (/** @type {any} */ err) {
+            catch (err: any) {
                 log.warn('Ungroup transaction for %s failed: %s', device.serial, err?.message)
             }
         }
@@ -149,7 +149,7 @@ export default (function(transport, txmanager) {
                 }
                 const isDeleted = newDoc === null
                 const id = isDeleted ? oldDoc.group.id : newDoc.group.id
-                const group = await dbapi.getGroup(id)
+                const group = await GroupModel.getGroup(id)
 
                 function sendDeviceGroupChangeOnDeviceDeletion() {
                     const fakeGroup = Object.assign({}, group)
@@ -187,14 +187,14 @@ export default (function(transport, txmanager) {
                         }
                     }
                     if (isChangeOriginGroup) {
-                        const oldOriginGroup = await dbapi.getGroup(oldDoc.group.origin)
+                        const oldOriginGroup = await GroupModel.getGroup(oldDoc.group.origin)
                         if (oldOriginGroup) {
-                            await dbapi.removeOriginGroupDevice(oldOriginGroup, newDoc.serial)
+                            await GroupModel.removeOriginGroupDevice(oldOriginGroup, newDoc.serial)
                         }
 
-                        const newOriginGroup = await dbapi.getGroup(newDoc.group.origin)
+                        const newOriginGroup = await GroupModel.getGroup(newDoc.group.origin)
                         if (newOriginGroup) {
-                            await dbapi.addOriginGroupDevice(newOriginGroup, newDoc.serial)
+                            await GroupModel.addOriginGroupDevice(newOriginGroup, newDoc.serial)
                         }
                         if (!isChangeCurrentGroup) {
                             sendDeviceGroupChange(newDoc.group.id, group, newDoc.serial, newDoc.group.originName)
@@ -203,7 +203,7 @@ export default (function(transport, txmanager) {
                 }
             }
             catch (e) {
-                log.error(e)
+                log.error('%s', e)
             }
         })
     })

@@ -1,6 +1,5 @@
 // import * as jwtutil from '../../util/jwtutil.js'
 // import * as urlutil from '../../util/urlutil.js'
-// import dbapi from '../../db/api.js'
 import {accessTokenAuth} from './helpers/securityHandlers.js'
 export function auth(options) {
     return function(req, res, next) {

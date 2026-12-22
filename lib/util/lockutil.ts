@@ -1,20 +1,20 @@
 import * as apiutil from './apiutil.js'
-import dbapi from '../db/api.js'
+import AllModel from '../db/models/all/index.js'
 
 export const unlockDevice = function(lock) {
     if (lock.device) {
-        dbapi.unlockDevice(lock.device.serial)
+        AllModel.unlockDevice(lock.device.serial)
     }
 }
 export const lockUser = function(email, res, lock) {
-    return dbapi.lockUser(email)
+    return AllModel.lockUser(email)
         .then(function(stats) {
             return apiutil.computeStats(res, stats, 'user', lock)
         })
 }
 export const unlockUser = function(lock) {
     if (lock.user) {
-        dbapi.unlockUser(lock.user.email)
+        AllModel.unlockUser(lock.user.email)
     }
 }
 

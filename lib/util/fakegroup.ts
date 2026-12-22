@@ -1,13 +1,13 @@
 import util from 'util'
 import {v4 as uuidv4} from 'uuid'
 import db from '../db/index.js'
-import dbapi from '../db/api.js'
+import GroupModel from '../db/models/group/index.js'
 import * as apiutil from './apiutil.js'
 export const generate = function() {
     return db.connect().then(() =>
-        dbapi.getRootGroup().then(function(rootGroup) {
+        GroupModel.getRootGroup().then(function(rootGroup) {
             const now = Date.now()
-            return dbapi.createUserGroup({
+            return GroupModel.createUserGroup({
                 name: 'fakegroup-' + util.format('%s', uuidv4()).replace(/-/g, ''),
                 owner: {
                     email: rootGroup?.owner.email,

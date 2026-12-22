@@ -1,6 +1,8 @@
 import * as apiutil from '../../../util/apiutil.js'
 import * as Sentry from '@sentry/node'
-import dbapi from '../../api.js'
+import AllModel from '../../models/all/index.js'
+import DeviceModel from '../../models/device/index.js'
+import GroupModel from '../../models/group/index.js'
 import db from '../../index.js'
 import logger from '../../../util/logger.js'
 
@@ -19,7 +21,8 @@ const debounce = (fn, wait) => {
 
 export default class GroupsScheduler {
     currentTimeout = null
-    taskQueue = []
+    taskQueue: symbol[] = []
+    changeStream: any
     scheduledTasks = new Map()
 
     /** @type {_mongo.Collection<_mongo.Document>} */
@@ -86,7 +89,7 @@ export default class GroupsScheduler {
 
     async processTask(task) {
         try {
-            const group = await dbapi.getGroup(task.groupId)
+            const group = await GroupModel.getGroup(task.groupId)
             if (!group) {
                 return
             }
@@ -161,13 +164,13 @@ export default class GroupsScheduler {
     }
 
     genIndexesLoop = () => setTimeout(() => {
-        dbapi.generateIndexes()
+        DeviceModel.generateIndexes()
         this.genIndexesLoop()
     }, apiutil.ONE_HOUR * 8)
 
     doBecomeActiveGroup = (group) => Promise.all([
         db.groups.updateOne({id: group.id}, {$set: {isActive: true}}),
-        dbapi.updateDevicesCurrentGroup(group.devices, group)
+        AllModel.updateDevicesCurrentGroup(group.devices, group)
     ])
 
     doBecomeUnactiveGroup = (group, windowIndex = 0) =>
@@ -189,7 +192,7 @@ export default class GroupsScheduler {
     }
 
     deleteUserGroup(group) {
-        return dbapi.deleteUserGroup(group.id)
+        return GroupModel.deleteUserGroup(group.id)
     }
 
     async updateGroupDates(group, windowIndex, isActive) {
@@ -209,7 +212,7 @@ export default class GroupsScheduler {
             })
 
             if (!isActive && group.devices?.length) {
-                await dbapi.updateDevicesCurrentGroupFromOrigin(group.devices)
+                await AllModel.updateDevicesCurrentGroupFromOrigin(group.devices)
             }
 
             await UserModel.updateUserGroupDuration(group.owner.email, group.duration, duration)
@@ -224,7 +227,7 @@ export default class GroupsScheduler {
         {name: 'groups-engine scheduler'},
         async() => {
             try {
-                const groups = await dbapi.getReadyGroupsOrderByIndex('startTime')
+                const groups = await GroupModel.getReadyGroupsOrderByIndex('startTime')
                 this.scheduledTasks.clear()
                 this.taskQueue = []
 
@@ -244,7 +247,7 @@ export default class GroupsScheduler {
             await db.connect()
             this.groupsClient = db.collection('groups')
 
-            await dbapi.unlockBookingObjects()
+            await AllModel.unlockBookingObjects()
             await this.scheduleAllGroupsTasks()
         }
         catch (err) {
@@ -271,7 +274,7 @@ export default class GroupsScheduler {
             this.changeStream = this.groupsClient.watch()
 
             this.changeStream.on('change', async(change) => {
-                log.info('Detected change in groups collection:', change.operationType)
+                log.info('Detected change in groups collection: %s', change.operationType)
 
                 // Reload all groups and reschedule
                 await this.scheduleAllGroupsTasks()
@@ -279,7 +282,7 @@ export default class GroupsScheduler {
 
             this.changeStream.on('error', (error) => {
                 Sentry.captureException(error)
-                log.error('Error in change stream:', error)
+                log.error('Error in change stream: %s', error)
             })
 
             this.changeStream.on('close', () => {

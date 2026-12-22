@@ -1,5 +1,6 @@
 import db from '../db/index.js'
-import dbapi from '../db/api.js'
+import AllModel from '../db/models/all/index.js'
+import UserModel from '../db/models/user/index.js'
 import * as jwtutil from './jwtutil.js'
 import util from 'util'
 import {v4 as uuidv4} from 'uuid'
@@ -15,21 +16,21 @@ export const generate = async function(email, name, admin, secret) {
         secret: secret
     })
     let tokenId = util.format('%s-%s', uuidv4(), uuidv4()).replace(/-/g, '')
-    return dbapi.createUser(email, name, '127.0.0.1').then(stats => {
+    return UserModel.createUser(email, name, '127.0.0.1').then(stats => {
         if (!stats.insertedId) {
             throw Error('User is not created in database. Check MongoDB logs')
         }
-        let userInfo = {
+        const userInfo: {email: string, token?: string} = {
             email: email
         }
-        return dbapi.saveUserAccessToken(email, {
+        return AllModel.saveUserAccessToken(email, {
             title: tokenTitle,
             id: tokenId,
             jwt: jwt
         }).then(() => {
             userInfo.token = jwt
             if (admin) {
-                return dbapi.grantAdmin(email).then(() => {
+                return UserModel.grantAdmin(email).then(() => {
                     return userInfo
                 })
             }

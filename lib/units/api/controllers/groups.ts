@@ -3,7 +3,10 @@
  **/
 
 import _ from 'lodash'
-import dbapi from '../../../db/api.js'
+import AllModel from '../../../db/models/all/index.js'
+import DeviceModel from '../../../db/models/device/index.js'
+import GroupModel from '../../../db/models/group/index.js'
+import UserModel from '../../../db/models/user/index.js'
 import * as apiutil from '../../../util/apiutil.js'
 import logger from '../../../util/logger.js'
 import util from 'util'
@@ -11,12 +14,11 @@ import {v4 as uuidv4} from 'uuid'
 import usersapi from './users.js'
 import lockutil from '../../../util/lockutil.js'
 import {isOriginGroup} from '../../../util/apiutil.js'
-import DeviceModel from '../../../db/models/device/index.js'
 const log = logger.createLogger('groups-controller:')
 
 /* ---------------------------------- PRIVATE FUNCTIONS --------------------------------- */
 function groupApiWrapper(email, fn, req, res) {
-    dbapi.loadUser(email).then(function(user) {
+    UserModel.loadUser(email).then(function(user) {
         if (!user) {
             apiutil.respond(res, 404, 'Not Found (user)')
         }
@@ -30,7 +32,7 @@ function groupApiWrapper(email, fn, req, res) {
 }
 
 function getDevice(req, serial) {
-    return dbapi.loadDeviceBySerial(serial).then(function(device) {
+    return DeviceModel.loadDeviceBySerial(serial).then(function(device) {
         if (!device) {
             throw new Error(`Device not found in devices: ${serial}`)
         }
@@ -63,8 +65,8 @@ function checkConflicts(id, devices, dates) {
         }
     }
 
-    return dbapi.getTransientGroups().then(function(groups) {
-        const conflicts = []
+    return GroupModel.getTransientGroups().then(function(groups) {
+        const conflicts: any[] = []
         groups?.forEach(function(otherGroup) {
             computeConflicts(conflicts, {id: id, devices: devices, dates: dates}, otherGroup)
         })
@@ -106,7 +108,7 @@ function checkSchedule(res, oldGroup, _class, email, repetitions, privilege, sta
         }
         break
     }
-    return dbapi.loadUser(email).then(function(owner) {
+    return UserModel.loadUser(email).then(function(owner) {
         if (owner && repetitions > owner.groups.quotas.repetitions) {
             return apiutil.respond(res, 400, 'Bad Request (Invalid repetitions value)')
         }
@@ -156,15 +158,15 @@ function addGroupDevices(req, res) {
     let email = null
 
     function _addGroupDevices(group, serials) {
-        return dbapi.addGroupDevices(group, serials)
+        return GroupModel.addGroupDevices(group, serials)
             .then(async(autotestsGroup) => {
                 const now = new Date()
 
-                if (dbapi.checkDatesOverlaps(
+                if (GroupModel.checkDatesOverlaps(
                     {dates: [{start: now, stop: now}]}
                     , [autotestsGroup]
                 )) {
-                    await dbapi.updateDevicesCurrentGroup(autotestsGroup?.devices, autotestsGroup)
+                    await AllModel.updateDevicesCurrentGroup(autotestsGroup?.devices, autotestsGroup)
                 }
 
                 if (isInternal) {
@@ -217,7 +219,7 @@ function addGroupDevices(req, res) {
             })
     }
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -234,8 +236,8 @@ function addGroupDevices(req, res) {
         }
 
         if (typeof serials === 'undefined' && typeof amount === 'undefined') {
-            return dbapi.getGroups({id: {$in: req.user.groups.subscribed}}).then(function(groups) {
-                let exclude = []
+            return GroupModel.getGroups({id: {$in: req.user.groups.subscribed}}).then(function(groups) {
+                let exclude: string[] = []
                 const serials = groups?.flatMap(g => {
                     if (!g.devices?.length) {
                         return []
@@ -268,7 +270,7 @@ function addGroupDevices(req, res) {
             return _addGroupDevices(group, _.difference(_.without(serials.split(','), ''), group.devices))
         }
         if (amount) {
-            return dbapi.loadBookableDevicesWithFiltersLock(req.user.groups.subscribed, filters, function(devices) {
+            return AllModel.loadBookableDevicesWithFiltersLock(req.user.groups.subscribed, filters, function(devices) {
                 const serials = devices?.map(device => device.serial) || []
                 if ((serials.length > 0 && !needAmount) || (needAmount && serials.length === amount)) {
                     return _addGroupDevices(group, serials)
@@ -307,7 +309,7 @@ function removeGroupDevices(req, res) {
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'device' : 'devices'
     const isInternal = req.isInternal
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -336,9 +338,9 @@ function removeGroupDevices(req, res) {
             return apiutil.respond(res, 404, `Not Found (group ${target})`)
         }
 
-        return dbapi.removeGroupDevices(group, serialsToRemove).then(function(group) {
+        return GroupModel.removeGroupDevices(group, serialsToRemove).then(function(group) {
             if (group?.class === apiutil.ONCE) {
-                dbapi.updateDevicesCurrentGroupFromOrigin(serialsToRemove).then(() => {
+                AllModel.updateDevicesCurrentGroupFromOrigin(serialsToRemove).then(() => {
                     if (isInternal) {
                         return true
                     }
@@ -364,7 +366,7 @@ function removeGroupDevice(req, res) {
 function getGroupDevice(req, res) {
     const id = req.params.id
     const serial = req.params.serial
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
         }
@@ -385,7 +387,7 @@ function getGroupDevice(req, res) {
 function getGroupUser(req, res) {
     const id = req.params.id
     const email = req.params.email
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
         }
@@ -402,7 +404,7 @@ function getGroupUser(req, res) {
 }
 function getGroupUsers(req, res) {
     const id = req.params.id
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
         }
@@ -433,15 +435,15 @@ function removeGroupUsers(req, res) {
         if (email === rootGroup.owner.email || email === group.owner.email) {
             return Promise.resolve('forbidden')
         }
-        const lock = {}
-        return dbapi.lockUser(email).then(function(stats) {
+        const lock: any = {}
+        return AllModel.lockUser(email).then(function(stats) {
             if (stats.modifiedCount === 0) {
                 return apiutil.lightComputeStats(res, stats)
             }
             lock.user = stats.changes[0].new_val
-            return dbapi.isRemoveGroupUserAllowed(email, group)
+            return GroupModel.isRemoveGroupUserAllowed(email, group)
                 .then(function(isAllowed) {
-                    return isAllowed ? dbapi.removeGroupUser(id, email) : 'forbidden'
+                    return isAllowed ? GroupModel.removeGroupUser(id, email) : 'forbidden'
                 })
         })
             .finally(function() {
@@ -449,13 +451,13 @@ function removeGroupUsers(req, res) {
             })
     }
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             // apiutil.respond(res, 404, 'Not Found (group)')
             return false
         }
 
-        return dbapi.getRootGroup().then(function(rootGroup) {
+        return GroupModel.getRootGroup().then(function(rootGroup) {
             const emailsToRemove = !emails ? group.users : emails.split(',')?.filter(email => !!email)
 
             return Promise.all(emailsToRemove?.map(email => removeGroupUser(email, group, rootGroup))).then(results => {
@@ -469,7 +471,7 @@ function removeGroupUsers(req, res) {
                 if (!_.without(results, 'forbidden').length) {
                     return apiutil.respond(res, 403, `Forbidden (group ${target})`)
                 }
-                return dbapi.getGroup(id).then(function(group) {
+                return GroupModel.getGroup(id).then(function(group) {
                     apiutil.respond(res, 200, `Removed (group ${target})`, {
                         group: apiutil.publishGroup(group)
                     })
@@ -496,14 +498,14 @@ function addGroupUsers(req, res) {
     const emails = apiutil.getBodyParameter(req.body, 'emails')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'user' : 'users'
     function addGroupUser(email) {
-        const lock = {}
-        return dbapi.lockUser(email)
+        const lock: any = {}
+        return AllModel.lockUser(email)
             .then(function(stats) {
                 if (stats.modifiedCount === 0) {
                     return apiutil.lightComputeStats(res, stats)
                 }
                 lock.user = stats.changes[0].new_val
-                return dbapi.addGroupUser(id, email)
+                return GroupModel.addGroupUser(id, email)
             })
             .catch((e) => {
                 if (e instanceof TypeError) {
@@ -520,7 +522,7 @@ function addGroupUsers(req, res) {
     }
 
     function _addGroupUsers(emails) {
-        let results = []
+        let results: string[] = []
 
         return emails.reduce((promise, email) => {
             return promise.then(() => {
@@ -537,7 +539,7 @@ function addGroupUsers(req, res) {
                     return apiutil.respond(res, 404, `Not Found (group ${target})`)
                 }
                 if (_.findIndex(results, str => str.includes("doesn't exist")) !== -1) {
-                    return dbapi.getGroup(id).then(function(group) {
+                    return GroupModel.getGroup(id).then(function(group) {
                         return apiutil.respond(res, 207, `Not all of users added (group ${target})`,
                             {
                                 info: results,
@@ -545,13 +547,13 @@ function addGroupUsers(req, res) {
                             })
                     })
                 }
-                return dbapi.getGroup(id).then(function(group) {
+                return GroupModel.getGroup(id).then(function(group) {
                     apiutil.respond(res, 200, `Added (group ${target})`, {group: apiutil.publishGroup(group)})
                 })
             })
     }
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             // apiutil.respond(res, 404, 'Not Found (group)')
             return false
@@ -563,7 +565,7 @@ function addGroupUsers(req, res) {
         }
 
         if (typeof emails === 'undefined') {
-            return dbapi.getUsers().then(function(users) {
+            return UserModel.getUsers().then(function(users) {
                 const emails = users.flatMap((user) =>
                     group.users.indexOf(user.email) < 0 ? [user.email] : []
                 )
@@ -586,7 +588,7 @@ function addGroupUser(req, res) {
 function getGroup(req, res) {
     const id = req.params.id
     const fields = req.query.fields
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -609,17 +611,17 @@ function getGroups(req, res) {
     let getGenericGroups
     switch (owner) {
     case true:
-        getGenericGroups = dbapi.getOwnerGroups(req.user.email)
+        getGenericGroups = GroupModel.getOwnerGroups(req.user.email)
         break
     case false:
-        getGenericGroups = dbapi.getOnlyUserGroups(req.user.email)
+        getGenericGroups = GroupModel.getOnlyUserGroups(req.user.email)
         break
     default:
         if (req.user.privilege === apiutil.ADMIN) {
-            getGenericGroups = dbapi.getGroups()
+            getGenericGroups = GroupModel.getGroups()
             break
         }
-        getGenericGroups = dbapi.getUserGroups(req.user.email)
+        getGenericGroups = GroupModel.getUserGroups(req.user.email)
     }
 
     getGenericGroups.then(function(groups) {
@@ -657,7 +659,7 @@ function createGroupFunc(
             }
         })
 
-    return dbapi.createUserGroup({
+    return GroupModel.createUserGroup({
         name: name,
         owner: {
             email: email,
@@ -730,7 +732,7 @@ function deleteGroups(req, res) {
             }))
         }
 
-        return dbapi.getUserGroup(req.user.email, id).then(function(group) {
+        return GroupModel.getUserGroup(req.user.email, id).then(function(group) {
             if (!group) {
                 return 'not found'
             }
@@ -746,14 +748,14 @@ function deleteGroups(req, res) {
             if (group.class === apiutil.BOOKABLE) {
                 return group.devices.reduce((promise, serial) => {
                     return promise.then(() => {
-                        return dbapi.isDeviceBooked(serial)
+                        return AllModel.isDeviceBooked(serial)
                             .then(function(isBooked) {
                                 return isBooked ? Promise.reject('booked') : true
                             })
                     })
                 }, Promise.resolve())
                     .then(function() {
-                        return unsetDevices(group.devices).then(() => dbapi.deleteUserGroup(id))
+                        return unsetDevices(group.devices).then(() => GroupModel.deleteUserGroup(id))
                     })
                     .catch(function(err) {
                         if (err !== 'booked') {
@@ -763,12 +765,12 @@ function deleteGroups(req, res) {
                     })
             }
 
-            return unsetDevices(group.devices).then(() => dbapi.deleteUserGroup(id))
+            return unsetDevices(group.devices).then(() => GroupModel.deleteUserGroup(id))
         })
     }
 
     function removeGroups(ids) {
-        let results = []
+        let results: any[] = []
 
         return ids.reduce((promise, id) => {
             return promise.then(() => {
@@ -798,7 +800,7 @@ function deleteGroups(req, res) {
     }
 
     return (
-        ids?.length ? removeGroups(_.without(ids.split(','), '')) : dbapi.getOwnerGroups(req.user.email).then((groups) => {
+        ids?.length ? removeGroups(_.without(ids.split(','), '')) : GroupModel.getOwnerGroups(req.user.email).then((groups) => {
             const ids = groups?.flatMap((group) =>
                 group.privilege !== apiutil.ROOT ? [group.id] : []
             )
@@ -818,7 +820,7 @@ function updateGroup(req, res) {
     const isInternal = req.isInternal
 
     function updateUserGroup(group, data) {
-        return dbapi.updateUserGroup(group, data)
+        return GroupModel.updateUserGroup(group, data)
             .then(function(group) {
                 if (group && typeof group !== 'boolean') {
                     if (isInternal) {
@@ -835,7 +837,7 @@ function updateGroup(req, res) {
             })
     }
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return false
@@ -871,7 +873,7 @@ function updateGroup(req, res) {
                 return apiutil.respond(res, 200, 'Unchanged (group)', {group: {}})
             }
 
-            return dbapi.updateGroupName(group.id, name)
+            return GroupModel.updateGroupName(group.id, name)
                 .then(function(updatedGroup) {
                     if (updatedGroup) {
                         apiutil.respond(res, 200, 'Updated (group)', {group: apiutil.publishGroup(updatedGroup)})
@@ -957,7 +959,7 @@ function updateGroup(req, res) {
 function getGroupDevices(req, res) {
     const id = req.params.id
     const bookable = req.query.bookable
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -971,7 +973,7 @@ function getGroupDevices(req, res) {
                 groupApiWrapper(group.owner.email, getGroupDevices, req, res)
                 return
             }
-            dbapi.loadBookableDevices(req.user.groups.subscribed).then(function(devices) {
+            AllModel.loadBookableDevices(req.user.groups.subscribed).then(function(devices) {
                 Promise.all(devices.map(function(device) {
                     return device.serial
                 }))
@@ -986,7 +988,7 @@ function getGroupDevices(req, res) {
                             })
                     })
                     .then(function(bookableSerials) {
-                        const deviceList = []
+                        const deviceList: any[] = []
                         devices.forEach(function(device) {
                             if (bookableSerials.indexOf(device.serial) > -1) {
                                 deviceList.push(apiutil.filterDevice(req, device))
@@ -1016,7 +1018,7 @@ function addGroupModerator(req, res) {
     const id = req.params.id
     const email = req.params.email
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -1027,14 +1029,14 @@ function addGroupModerator(req, res) {
             return
         }
 
-        return dbapi.addGroupModerator(id, email)
+        return GroupModel.addGroupModerator(id, email)
             .then(function(stats) {
                 if (stats.modifiedCount === 0) {
                     apiutil.respond(res, 200, 'Unchanged (moderator)', {group: {}})
                     return
                 }
 
-                return dbapi.getGroup(id).then(function(group) {
+                return GroupModel.getGroup(id).then(function(group) {
                     apiutil.respond(res, 200, 'Added (moderator)', {
                         group: apiutil.publishGroup(group)
                     })
@@ -1050,7 +1052,7 @@ function removeGroupModerator(req, res) {
     const id = req.params.id
     const email = req.params.email
 
-    dbapi.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -1061,14 +1063,14 @@ function removeGroupModerator(req, res) {
             return
         }
 
-        return dbapi.removeGroupModerator(id, email)
+        return GroupModel.removeGroupModerator(id, email)
             .then(function(stats) {
                 if (stats.modifiedCount === 0) {
                     apiutil.respond(res, 200, 'Unchanged (moderator)', {group: {}})
                     return
                 }
 
-                return dbapi.getGroup(id).then(function(group) {
+                return GroupModel.getGroup(id).then(function(group) {
                     apiutil.respond(res, 200, 'Removed (moderator)', {
                         group: apiutil.publishGroup(group)
                     })

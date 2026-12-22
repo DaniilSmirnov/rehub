@@ -3,23 +3,22 @@ import apiutil from '../../../util/apiutil.js'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
 import wire from '../../../wire/index.js'
-import dbapi from '../../api.js'
+import AllModel from '../../models/all/index.js'
+import DeviceModel from '../../models/device/index.js'
 import GroupsScheduler from './scheduler.js'
+import type {AppTransport} from '../../../wire/app-transport.js'
+import type {TransactionManager} from '../../../wire/transmanager.js'
 import {GroupChangeMessage, GroupField, UngroupMessage} from '../../../wire/wire.js'
 
 class GroupChangeHandler {
 
-    /** @type {GroupsScheduler} */
-    // @ts-ignore
-    scheduler
+    scheduler?: GroupsScheduler
+    transport: AppTransport | undefined
+    txmanager: TransactionManager | undefined
     isPrepared = false
     log = logger.createLogger('change-handler-groups')
 
-    /**
-     * @param {import('../../../wire/app-transport.js').AppTransport} transport
-     * @param {import('../../../wire/transmanager.js').TransactionManager=} txmanager
-     */
-    init(transport, txmanager) {
+    init(transport: AppTransport, txmanager?: TransactionManager) {
         this.transport = transport
         this.txmanager = txmanager
         this.isPrepared = !!this.transport && !!this.txmanager
@@ -36,13 +35,13 @@ class GroupChangeHandler {
     // Device is addressed by (provider.name, serial); transaction resolution confirms release.
     sendReleaseDeviceControl = async(serial) => {
         this.scheduler?.scheduleAllGroupsTasks()
-        const device = await dbapi.loadDeviceBySerial(serial)
+        const device = await DeviceModel.loadDeviceBySerial(serial)
         if (!device?.provider?.name) {
             this.log.warn('Cannot release control of %s: no provider', serial)
             return
         }
         try {
-            await this.txmanager.runTransaction(device.provider.name, serial, UngroupMessage, {
+            await this.txmanager!.runTransaction(device.provider.name, serial, UngroupMessage, {
                 requirements: wireutil.toDeviceRequirements({
                     serial: {
                         value: serial,
@@ -51,7 +50,7 @@ class GroupChangeHandler {
                 })
             }, {timeout: 5000})
         }
-        catch (err) {
+        catch (err: any) {
             this.log.warn('Release control transaction for %s failed: %s', serial, err?.message)
         }
     }
@@ -64,7 +63,7 @@ class GroupChangeHandler {
             stop: date.stop.toJSON()
         }))
 
-        this.transport.sendBroadcast(
+        this.transport!.sendBroadcast(
             wireutil.pack(GroupChangeMessage, {
                 group: GroupField.create({
                     id: group.id,
@@ -97,7 +96,7 @@ class GroupChangeHandler {
     sendGroupUsersChange = (group, users, devices, isAdded, action) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
-        this.transport.sendBroadcast(
+        this.transport!.sendBroadcast(
             wireutil.envelope(new wire.GroupUserChangeMessage(
                 users, isAdded, group.id
                 , action === 'GroupDeletedLater'
@@ -109,9 +108,9 @@ class GroupChangeHandler {
     doUpdateDeviceOriginGroup = async(group, serial, signature) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
-        const result = await dbapi.updateDevicesOriginGroup(serial, group)
+        const result = await AllModel.updateDevicesOriginGroup(serial, group)
         if (result) {
-            this.transport.sendBroadcast(
+            this.transport!.sendBroadcast(
                 wireutil.envelope(new wire.DeviceOriginGroupMessage(signature))
             )
         }
@@ -119,16 +118,16 @@ class GroupChangeHandler {
         return result
     }
 
-    doUpdateDevicesCurrentGroup = (group, devices = []) =>
-        dbapi.updateDevicesCurrentGroup(devices, group)
+    doUpdateDevicesCurrentGroup = (group, devices: string[] = []) =>
+        AllModel.updateDevicesCurrentGroup(devices, group)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesCurrentGroupFromOrigin = (devices = []) =>
-        dbapi.updateDevicesCurrentGroupFromOrigin(devices)
+        AllModel.updateDevicesCurrentGroupFromOrigin(devices)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesGroupName = (group) =>
-        Promise.all(group.devices?.map(serial => dbapi.updateDeviceGroupName(serial, group)))
+        Promise.all(group.devices?.map(serial => AllModel.updateDeviceGroupName(serial, group)))
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesCurrentGroupDates = (group) => {
@@ -136,8 +135,8 @@ class GroupChangeHandler {
 
         if (apiutil.isOriginGroup(group.class)) {
             return Promise.all(group.devices?.map(serial =>
-                dbapi.loadDeviceBySerial(serial).then(device =>
-                    device.group.id === group.id && this.doUpdateDevicesCurrentGroup(group, [serial])
+                DeviceModel.loadDeviceBySerial(serial).then((device: any): unknown =>
+                    device?.group?.id === group.id && this.doUpdateDevicesCurrentGroup(group, [serial])
                 )
             ))
         }
@@ -156,7 +155,7 @@ class GroupChangeHandler {
         return Promise.all(users?.map(async(email) => {
             const devices = await Promise.all(group.devices?.map(
                 async(serial) => {
-                    const device = await dbapi.loadDeviceBySerial(serial)
+                    const device = await DeviceModel.loadDeviceBySerial(serial)
                     if (!device || device.group.id !== group.id) {
                         return null
                     }
@@ -204,7 +203,7 @@ class GroupChangeHandler {
             return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeleted')
         }
 
-        dbapi.updateDevicesCurrentGroupFromOrigin(group.devices)
+        AllModel.updateDevicesCurrentGroupFromOrigin(group.devices)
         return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeletedLater')
     }
 }

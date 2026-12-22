@@ -4,7 +4,8 @@
 import logger from '../../util/logger.js'
 const log = logger.createLogger('cli:migrate')
 import db from '../../db/index.js'
-import dbapi from '../../db/api.js'
+import AllModel from '../../db/models/all/index.js'
+import GroupModel from '../../db/models/group/index.js'
 import * as apiutil from '../../util/apiutil.js'
 import Promise from 'bluebird'
 
@@ -23,7 +24,7 @@ export const handler = function() {
             return new Promise(function(resolve, reject) {
                 setTimeout(function() {
                     // @ts-ignore
-                    return dbapi.getGroupByIndex(apiutil.ROOT, 'privilege').then(function(group) {
+                    return GroupModel.getGroupByIndex(apiutil.ROOT, 'privilege').then(function(group) {
                         if (!group) {
                             const env = {
                                 STF_ROOT_GROUP_NAME: 'Common',
@@ -35,7 +36,7 @@ export const handler = function() {
                                     env[i] = process.env[i]
                                 }
                             }
-                            return dbapi.createBootStrap(env)
+                            return AllModel.createBootStrap(env)
                         }
                         return group
                     })
