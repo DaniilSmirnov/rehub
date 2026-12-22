@@ -19,6 +19,8 @@ import {
   getTeams,
   getTeamUsers,
   getTeamGroups,
+  getAuditLog,
+  getUsageStats,
 } from '@/api/openstf-api'
 import { getAuthUrl } from '@/api/auth'
 
@@ -27,9 +29,19 @@ import type { GroupDevice } from '@/types/group-device.type'
 import type { ParamsWithoutFields } from '@/api/openstf-api/types'
 import type { inferQueryKeyStore } from '@lukemorales/query-key-factory'
 import type { GetManifestResponse } from '@/api/openstf/types'
-import type { Device, GetDevicesParams } from '@/generated/types'
+import type { Device, GetAuditLogParams, GetDevicesParams, GetUsageStatsParams } from '@/generated/types'
 
 export const queries = createQueryKeyStore({
+  activity: {
+    audit: (params: GetAuditLogParams) => ({
+      queryKey: [params],
+      queryFn: () => getAuditLog(params),
+    }),
+    usage: (params: GetUsageStatsParams) => ({
+      queryKey: [params],
+      queryFn: () => getUsageStats(params),
+    }),
+  },
   devices: {
     list: {
       queryKey: null,
