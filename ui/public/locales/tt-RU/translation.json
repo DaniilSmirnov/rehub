@@ -471,5 +471,6 @@
   "This is sensitive information. Do not share this token.": "Бу яшерен мәгълүмат. Бу токенны бүтән кешегә бирмәгез.",
   "Moderator": "Модератор",
   "Make Moderator": "Модератор яса",
-  "Remove Moderator": "Модераторны бетерегез"
+  "Remove Moderator": "Модераторны бетерегез",
+  "Screenshot failed": "Скриншот ясап булмады"
 }
