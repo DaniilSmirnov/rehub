@@ -524,6 +524,10 @@
   "Moderator": "Moderador",
   "Make Moderator": "Tornar moderador",
   "Remove Moderator": "Remover moderador",
+  "Access scope": "Escopo de acesso",
+  "Full access": "Acesso total",
+  "Devices only": "Apenas dispositivos",
+  "Read only": "Somente leitura",
   "Failed to change setting": "Falha ao alterar a configuração",
   "Screenshot failed": "Falha ao capturar a tela"
 }

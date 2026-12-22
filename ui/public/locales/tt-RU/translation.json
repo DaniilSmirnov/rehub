@@ -472,6 +472,10 @@
   "Moderator": "Модератор",
   "Make Moderator": "Модератор яса",
   "Remove Moderator": "Модераторны бетерегез",
+  "Access scope": "Керү хокуклары",
+  "Full access": "Тулы керү",
+  "Devices only": "Җайланмалар гына",
+  "Read only": "Уку гына",
   "Failed to change setting": "Көйләүне үзгәртеп булмады",
   "Bluetooth": "Bluetooth",
   "Screenshot failed": "Скриншот ясап булмады"

@@ -495,6 +495,10 @@
   "Could not open picture-in-picture. Try again from the device tab.": "Не удалось открыть мини-окно. Повторите попытку из вкладки устройства.",
   "Device is open in picture-in-picture": "Устройство открыто в мини-окне",
   "Return to tab": "Вернуть во вкладку",
+  "Access scope": "Права доступа",
+  "Full access": "Полный доступ",
+  "Devices only": "Только устройства",
+  "Read only": "Только чтение",
   "Failed to change setting": "Не удалось изменить настройку",
   "Bluetooth": "Bluetooth",
   "Screenshot failed": "Не удалось сделать скриншот"

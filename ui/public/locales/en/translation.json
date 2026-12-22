@@ -490,6 +490,10 @@
   "Could not open picture-in-picture. Try again from the device tab.": "Could not open picture-in-picture. Try again from the device tab.",
   "Device is open in picture-in-picture": "Device is open in picture-in-picture",
   "Return to tab": "Return to tab",
+  "Access scope": "Access scope",
+  "Full access": "Full access",
+  "Devices only": "Devices only",
+  "Read only": "Read only",
   "Failed to change setting": "Failed to change setting",
   "Screenshot failed": "Screenshot failed"
 }

@@ -451,6 +451,10 @@
   "Moderator": "主持人",
   "Make Moderator": "成為主持人",
   "Remove Moderator": "移除版主",
+  "Access scope": "存取範圍",
+  "Full access": "完整存取",
+  "Devices only": "僅裝置",
+  "Read only": "唯讀",
   "Failed to change setting": "無法變更設定",
   "Screenshot failed": "截圖失敗"
 }

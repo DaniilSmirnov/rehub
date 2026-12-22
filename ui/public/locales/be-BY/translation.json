@@ -474,6 +474,10 @@
   "Make Moderator": "Зрабіць мадэратарам", 
   "Remove Moderator": "Прыбраць мадэратара", 
   "Group privilege": "Правы ў групе",
+  "Access scope": "Правы доступу",
+  "Full access": "Поўны доступ",
+  "Devices only": "Толькі прылады",
+  "Read only": "Толькі чытанне",
   "Failed to change setting": "Не атрымалася змяніць наладу",
   "Bluetooth": "Bluetooth",
   "Screenshot failed": "Не атрымалася зрабіць здымак экрана"
