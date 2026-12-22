@@ -478,5 +478,6 @@
   "Record the screen": "Запісаць экран",
   "Stop recording": "Спыніць запіс",
   "Uploading the recording": "Запампоўка запісу",
-  "Recording": "Ідзе запіс"
+  "Recording": "Ідзе запіс",
+  "Screenshot failed": "Не атрымалася зрабіць здымак экрана"
 }

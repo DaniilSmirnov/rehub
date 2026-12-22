@@ -485,5 +485,6 @@
   "Record the screen": "画面を録画",
   "Stop recording": "録画を停止",
   "Uploading the recording": "録画をアップロード中",
-  "Recording": "録画中"
+  "Recording": "録画中",
+  "Screenshot failed": "スクリーンショットに失敗しました"
 }

@@ -522,5 +522,6 @@
   "Record the screen": "录制屏幕",
   "Stop recording": "停止录制",
   "Uploading the recording": "正在上传录像",
-  "Recording": "录制中"
+  "Recording": "录制中",
+  "Screenshot failed": "截图失败"
 }

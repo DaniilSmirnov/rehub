@@ -528,5 +528,6 @@
   "Record the screen": "Enregistrer l'écran",
   "Stop recording": "Arrêter l'enregistrement",
   "Uploading the recording": "Envoi de l'enregistrement",
-  "Recording": "Enregistrement en cours"
+  "Recording": "Enregistrement en cours",
+  "Screenshot failed": "Échec de la capture d'écran"
 }

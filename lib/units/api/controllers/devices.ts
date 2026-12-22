@@ -6,7 +6,7 @@ import * as apiutil from '../../../util/apiutil.js'
 import * as lockutil from '../../../util/lockutil.js'
 import util from 'util'
 import {v4 as uuidv4} from 'uuid'
-import * as fake from '../../../util/fakedevice.js'
+import * as fake from '../../../dev/fakedevice.js'
 import {useDevice, UseDeviceError} from '../helpers/useDevice.js'
 import * as Sentry from '@sentry/node'
 import {accessTokenAuth} from '../helpers/securityHandlers.js'
@@ -92,7 +92,7 @@ function getDeviceFilteredGroups(serial, fields, bookingOnly) {
 }
 function extractStandardizableDevices(devices) {
     return dbapi.getTransientGroups().then(function(groups) {
-        return Promise.map(devices, function(device) {
+        return Promise.map(devices, function(device: any) {
             return Promise.map(groups || [], function(group) {
                 if (group.devices.indexOf(device.serial) > -1) {
                     return Promise.reject('booked')
@@ -133,7 +133,7 @@ function removeDevice(serial, req, res) {
     const anyBookingState = typeof bookingState === 'undefined'
     const anyNotesState = typeof notesState === 'undefined'
     const anyControllingState = typeof controllingState === 'undefined'
-    const lock = {}
+    const lock: {device?: any} = {}
     function deleteGroupDevice(email, id) {
         return dbapi.getUserGroup(email, id).then(function(group) {
             if (!group) {
@@ -153,11 +153,10 @@ function removeDevice(serial, req, res) {
                 status: false,
                 data: 'not deleted'
             }
-            return dbapi.loadDeviceBySerial(serial).then(function(device) {
+            return dbapi.loadDeviceBySerial(serial).then(function(device: any): any {
                 if (device && device.group.id === device.group.origin) {
                     return deleteGroupDevice(device.group.owner.email, device.group.id)
-                        // @ts-ignore
-                        .then(function(group) {
+                        .then(function(group: unknown): any {
                             if (group !== 'not found') {
                                 return dbapi.deleteDevice(serial).then(function() {
                                     result.status = true
@@ -253,7 +252,7 @@ function getDeviceBySerial(req, res) {
             })
         })
         .catch(function(err) {
-            log.error('Failed to load device "%s": ', serial, err.stack)
+            log.error('Failed to load device "%s": %s', serial, err.stack)
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: serial})
         })
 }
@@ -381,7 +380,7 @@ function addOriginGroupDevices(req, res) {
 
     function updateDeviceOriginGroup(group, serial) {
         log.info('[addOriginGroupDevices] Add device %s to origin group %s', serial, group.id)
-        const lock = {}
+        const lock: {device?: any} = {}
         return dbapi.lockDeviceByOrigin(req.user.groups.subscribed, serial).then(function(stats) {
             if (stats.modifiedCount === 0) {
                 return apiutil.lightComputeStats(res, stats)
@@ -390,7 +389,7 @@ function addOriginGroupDevices(req, res) {
             return dbapi.isUpdateDeviceOriginGroupAllowed(serial, group)
                 .then(function(updatingAllowed) {
                     if (!updatingAllowed) {
-                        log.error('[addOriginGroupDevices] Device group editing is not allowed %s', serial, group.id)
+                        log.error('[addOriginGroupDevices] Device group editing is not allowed %s %s', serial, group.id)
                         apiutil.respond(res, 403, 'Forbidden (device is currently booked)')
                         return Promise.reject('booked')
                     }
@@ -402,7 +401,7 @@ function addOriginGroupDevices(req, res) {
             })
     }
     function updateDevicesOriginGroup(group, serials) {
-        let results = []
+        let results: any[] = []
         return Promise.each(serials, function(serial) {
             return updateDeviceOriginGroup(group, serial).then(function(result) {
                 results.push(result)
@@ -410,8 +409,7 @@ function addOriginGroupDevices(req, res) {
         })
             .then(function() {
 
-                /** @type {any} */
-                const result = target === 'device' ? {device: {}} : {devices: []}
+                const result: any = target === 'device' ? {device: {}} : {devices: []}
                 results = _.without(results, 'unchanged')
                 if (!results.length) {
                     return apiutil.respond(res, 200, `Unchanged (${target})`, result)
@@ -458,7 +456,7 @@ function addOriginGroupDevices(req, res) {
             return extractStandardizableDevices(devices)
         })
             .then(function(devices) {
-                const serials = []
+                const serials: string[] = []
                 devices.forEach(function(device) {
                     if (group.devices.indexOf(device.serial) < 0) {
                         serials.push(device.serial)
@@ -500,7 +498,7 @@ function putDeviceInfoBySerial(req, res) {
             if (!data) {
                 return apiutil.respond(res, 404, `Not Found (${serial})`)
             }
-            const updates = []
+            const updates: unknown[] = []
             // Update fields based on given body
             if (_.has(body, 'note')) {
                 updates.push(dbapi.setDeviceNote(serial, body.note))
@@ -534,7 +532,7 @@ function deleteDevices(req, res) {
     const serials = apiutil.getBodyParameter(req.body, 'serials')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'device' : 'devices'
     function removeDevices(serials) {
-        let results = []
+        let results: any[] = []
         return Promise.each(serials, function(serial) {
             return removeDevice(serial, req, res).then(function(result) {
                 if (result === 'not deleted') {
@@ -627,22 +625,22 @@ function renewAdbPort(req, res) {
         })
 }
 
-function generateFakeDevice(req, res) {
-    let number = req.query.number
-    function next() {
-        return fake.generate('fake-device').then(function(serial) {
-            log.info('Created fake device "%s"', serial)
-            return --number ? next() : null
-        })
+async function generateFakeDevice(req, res) {
+    if (!req.options?.allowFakeDevices) {
+        return apiutil.respond(res, 404, 'Not Found (fake devices are disabled, start the api unit with --allow-fake-devices)')
     }
-    return next()
-        .then(function() {
-            apiutil.respond(res, 200, 'Fake devices generated')
-        })
-        .catch(function(err) {
-            log.error('Fake device creation had an error:', err.stack)
-            apiutil.respond(res, 500, 'Fake devices generation failed')
-        })
+    const number = Math.min(Math.max(Number(req.query.number) || 1, 1), 1000)
+    try {
+        for (let i = 0; i < number; i++) {
+            const serial = await fake.generate('fake-device')
+            log.info('Created fake device "%s"', serial)
+        }
+        apiutil.respond(res, 200, 'Fake devices generated')
+    }
+    catch (err: any) {
+        log.error('Fake device creation had an error: %s', err?.stack)
+        apiutil.respond(res, 500, 'Fake devices generation failed')
+    }
 }
 
 async function useDeviceByUser(req, res) {
@@ -670,7 +668,7 @@ async function useDeviceByUser(req, res) {
             remoteConnectUrl
         })
     }
-    catch (/** @type {any} */err) {
+    catch (err: any) {
         switch (err) {
         case UseDeviceError.NOT_FOUND:
             return res.status(404).json({
@@ -693,7 +691,7 @@ async function useDeviceByUser(req, res) {
             return apiutil.respond(res, 504, 'Device is not responding (failed to connect to device)')
 
         default:
-            log.error('Failed to load device "%s": ', req.params.serial, err.stack)
+            log.error('Failed to load device "%s": %s', req.params.serial, err?.stack)
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: req.params.serial})
         }
     }

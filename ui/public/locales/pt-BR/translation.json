@@ -528,5 +528,6 @@
   "Record the screen": "Gravar a tela",
   "Stop recording": "Parar a gravação",
   "Uploading the recording": "Enviando a gravação",
-  "Recording": "Gravando"
+  "Recording": "Gravando",
+  "Screenshot failed": "Falha ao capturar a tela"
 }

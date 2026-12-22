@@ -471,5 +471,6 @@
   "Record the screen": "Grabar la pantalla",
   "Stop recording": "Detener la grabación",
   "Uploading the recording": "Subiendo la grabación",
-  "Recording": "Grabando"
+  "Recording": "Grabando",
+  "Screenshot failed": "No se pudo hacer la captura de pantalla"
 }

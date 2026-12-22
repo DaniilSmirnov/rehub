@@ -408,5 +408,7 @@
   "Record the screen": "Nagraj ekran",
   "Stop recording": "Zatrzymaj nagrywanie",
   "Uploading the recording": "Przesyłanie nagrania",
-  "Recording": "Nagrywanie"
+  "Recording": "Nagrywanie",
+  "Screenshot": "Zrzut ekranu",
+  "Screenshot failed": "Nie udało się zrobić zrzutu ekranu"
 }

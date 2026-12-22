@@ -499,5 +499,6 @@
   "Record the screen": "Записать экран",
   "Stop recording": "Остановить запись",
   "Uploading the recording": "Загрузка записи",
-  "Recording": "Идёт запись"
+  "Recording": "Идёт запись",
+  "Screenshot failed": "Не удалось сделать скриншот"
 }

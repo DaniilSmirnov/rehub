@@ -494,5 +494,6 @@
   "Record the screen": "화면 녹화 시작",
   "Stop recording": "녹화 중지",
   "Uploading the recording": "녹화 업로드 중",
-  "Recording": "녹화 중"
+  "Recording": "녹화 중",
+  "Screenshot failed": "스크린샷을 찍지 못했습니다"
 }

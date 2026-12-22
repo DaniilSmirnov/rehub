@@ -455,5 +455,6 @@
   "Record the screen": "錄製螢幕",
   "Stop recording": "停止錄影",
   "Uploading the recording": "正在上傳錄影",
-  "Recording": "錄影中"
+  "Recording": "錄影中",
+  "Screenshot failed": "截圖失敗"
 }

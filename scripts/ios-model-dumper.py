@@ -69,7 +69,7 @@ async def parse_page(page_type: str):
 
 async def main():
     res = await asyncio.gather(*(parse_page(page_type) for page_type in PAGES.keys()))
-    with open(source_dir / "devices.json", "w") as f:
+    with open(source_dir.parent / "lib/units/ios-device/plugins/util/devices.json", "w") as f:
         json.dump([x for xs in res for x in xs], f)
 
 
