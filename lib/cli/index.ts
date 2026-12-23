@@ -6,6 +6,7 @@ import yargs from 'yargs'
 import {hideBin} from 'yargs/helpers'
 import * as api from './api/index.js'
 import * as app from './app/index.js'
+import * as appiumHub from './appium-hub/index.js'
 import * as authLdap from './auth-ldap/index.js'
 import * as authMock from './auth-mock/index.js'
 import * as authOauth2 from './auth-oauth2/index.js'
@@ -65,6 +66,7 @@ yargs(hideBin(process.argv)).usage('Usage: $0 <command> [options]')
     })
     .command(api)
     .command(app)
+    .command(appiumHub)
     .command(authLdap)
     .command(authMock)
     .command(authOauth2)
