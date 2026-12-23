@@ -1,4 +1,4 @@
-import type { DeviceGroup, DeviceProvider } from '@/generated/types'
+import type { DeviceGroup, DeviceProvider, DeviceQuarantine } from '@/generated/types'
 
 export type SettingsDevice = {
   group?: Pick<DeviceGroup, 'originName' | 'class' | 'lifeTime'>
@@ -12,4 +12,5 @@ export type SettingsDevice = {
   storageId?: string
   place?: string
   adbPort?: number
+  quarantine?: DeviceQuarantine
 }
