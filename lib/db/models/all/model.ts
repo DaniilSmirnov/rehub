@@ -935,7 +935,7 @@ export const loadDevicesByOrigin = function(groups, fields?) {
 }
 
 // dbapi.loadBookableDevices = function(groups) {
-export const loadBookableDevices = function(groups, fields) {
+export const loadBookableDevices = function(groups, fields?) {
     return findDevice({
         $and: [
             {'group.origin': {$in: groups}},
