@@ -19,6 +19,7 @@ import install from './plugins/install.js'
 
 import group from './plugins/group.js'
 import cleanup from './plugins/cleanup.js'
+import emulatorReset from './plugins/emulator-reset.js'
 import reboot from './plugins/reboot.js'
 import connect from './plugins/connect.js'
 import ringer from './plugins/ringer.js'
@@ -111,6 +112,7 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('touch', touch))
                 .dependency(trackModuleReadyness('install', install))
                 .dependency(trackModuleReadyness('cleanup', cleanup))
+                .dependency(trackModuleReadyness('emulatorReset', emulatorReset))
                 .dependency(trackModuleReadyness('reboot', reboot))
                 .dependency(trackModuleReadyness('connect', connect))
                 .dependency(trackModuleReadyness('ringer', ringer))
