@@ -1,19 +1,49 @@
 import {EventEmitter} from 'node:events'
 import net from 'node:net'
 import rfb from 'rfb2'
-import jpeg from 'jpeg-js'
+import jpegTurbo from '@julusian/jpeg-turbo'
 import Framebuffer from './framebuffer.js'
 import keyNameToX11KeyCode, {characterKeysym} from '../plugins/util.js'
 
+export interface VncSessionOptions {
+    deviceUrl: string
+    vncPort?: number
+    mjpegPort?: number
+    devicePassword?: string
+    vncConnectTimeout?: number
+    screenJpegQuality?: number
+    vncMaxFps?: number
+}
+
+// The framebuffer as a JPEG. libjpeg-turbo takes a few milliseconds for a full HD frame,
+// where the pure JS encoder took over a hundred and blocked the device process meanwhile
+export const encodeFrame = (framebuffer: Framebuffer, quality: number): Buffer =>
+    jpegTurbo.compressSync(framebuffer.data, {
+        format: jpegTurbo.FORMAT_BGRX,
+        width: framebuffer.width,
+        height: framebuffer.height,
+        quality,
+        subsampling: jpegTurbo.SAMP_420,
+    })
+
 // One session per device, shared by all authenticated viewers.
 export default class VncSession extends EventEmitter {
-    constructor(options) {
+    options: VncSessionOptions
+    keys = new Set<number>()
+    buttons = 0
+    x = 0
+    y = 0
+    closed = false
+    ready = false
+    socket?: net.Socket
+    client: any
+    framebuffer!: Framebuffer
+    timer?: NodeJS.Timeout
+    frameTimer: NodeJS.Timeout | null = null
+
+    constructor(options: VncSessionOptions) {
         super()
         this.options = options
-        this.keys = new Set()
-        this.buttons = 0
-        this.x = this.y = 0
-        this.closed = false
     }
 
     start() {
@@ -23,8 +53,8 @@ export default class VncSession extends EventEmitter {
         })
         // rfb2 throws from its parser on unsupported authentication. Contain these
         // failures within this session rather than crashing the provider process.
-        const stream = new EventEmitter()
-        stream.write = data => {
+        const stream: any = new EventEmitter()
+        stream.write = (data: Buffer) => {
             if (data.length === 12 && data.toString('ascii').startsWith('RFB ')) {
                 // rfb2 otherwise always replies 3.8, even to a 3.3/3.7 server.
                 const version = this.client.serverVersion
@@ -51,20 +81,22 @@ export default class VncSession extends EventEmitter {
         socket.on('close', () => this.fail(new Error('VNC connection closed')))
         this.timer = setTimeout(() => this.fail(new Error('VNC handshake timed out')),
             this.options.vncConnectTimeout ?? 10000)
-        const client = this.client = rfb.createConnection({
+        // rfb2's typings miss what is patched below, and give credentialsCallback a client argument
+        // that rfb2 does not pass
+        const client: any = this.client = rfb.createConnection({
             stream,
             password: this.options.devicePassword,
-            credentialsCallback: callback => callback(this.options.devicePassword || ''),
+            credentialsCallback: (callback: (password: string) => void) => callback(this.options.devicePassword || ''),
             security: this.options.devicePassword ? [2] : [1, 2],
             encodings: [0, 1, -223]
-        })
-        client.readSecurityResult = function() {
+        } as any)
+        client.readSecurityResult = function(this: any) {
             // 3.7 omits SecurityResult for None; 3.3 already skips it in rfb2.
             if (this.serverVersion === 'RFB 003.007\n' && this.securityType === 1) {
                 this.clientInit()
                 return
             }
-            this.pack_stream.unpack('L', ([result]) => {
+            this.pack_stream.unpack('L', ([result]: number[]) => {
                 if (result === 0) {
                     this.clientInit()
                 }
@@ -77,7 +109,7 @@ export default class VncSession extends EventEmitter {
             })
         }
         const setPixelFormat = client.setPixelFormat
-        client.setPixelFormat = function() {
+        client.setPixelFormat = function(this: any) {
             Object.assign(this, {
                 bpp: 32, depth: 24, isBigEndian: 0, isTrueColor: 1,
                 redMax: 255, greenMax: 255, blueMax: 255,
@@ -86,24 +118,23 @@ export default class VncSession extends EventEmitter {
             setPixelFormat.call(this)
         }
         client.autoUpdate = true
-        client.on('error', err => this.fail(err))
+        client.on('error', (err: Error) => this.fail(err))
         client.on('connect', () => {
             clearTimeout(this.timer)
             this.resize(client.width, client.height)
             this.ready = true
         })
-        client.on('resize', rect => {
+        client.on('resize', (rect: {width: number, height: number}) => {
             this.resize(rect.width, rect.height)
             client.requestUpdate(false, 0, 0, rect.width, rect.height)
         })
-        client.on('rect', rect => {
+        client.on('rect', (rect: any) => {
             this.framebuffer.apply(rect)
             if (!this.frameTimer) {
                 this.frameTimer = setTimeout(() => {
                     this.frameTimer = null
                     try {
-                        this.emit('frame', jpeg.encode(this.framebuffer,
-                            this.options.screenJpegQuality ?? 80).data)
+                        this.emit('frame', encodeFrame(this.framebuffer, this.options.screenJpegQuality ?? 80))
                     }
                     catch (err) {
                         this.fail(err)
@@ -114,12 +145,12 @@ export default class VncSession extends EventEmitter {
         return this
     }
 
-    resize(width, height) {
+    resize(width: number, height: number) {
         this.framebuffer = new Framebuffer(width, height)
         this.emit('size', {width, height})
     }
 
-    pointer(x, y, buttons = this.buttons) {
+    pointer(x: number, y: number, buttons = this.buttons) {
         if (!this.ready || !Number.isFinite(x) || !Number.isFinite(y)) {
             return
         }
@@ -136,7 +167,7 @@ export default class VncSession extends EventEmitter {
         }
     }
 
-    key(name, down) {
+    key(name: string, down: boolean) {
         const code = keyNameToX11KeyCode(name)
         if (this.ready && code !== null) {
             this.client.keyEvent(code, Number(down))
@@ -149,7 +180,7 @@ export default class VncSession extends EventEmitter {
         }
     }
 
-    type(text) {
+    type(text: unknown) {
         if (!this.ready || typeof text !== 'string') {
             return
         }
@@ -171,7 +202,7 @@ export default class VncSession extends EventEmitter {
         this.keys.clear()
     }
 
-    fail(error) {
+    fail(error: unknown) {
         if (!this.closed) {
             this.close()
             this.emit('failure', error instanceof Error ? error : new Error(String(error)))
@@ -186,7 +217,7 @@ export default class VncSession extends EventEmitter {
         this.reset()
         this.ready = false
         clearTimeout(this.timer)
-        clearTimeout(this.frameTimer)
+        clearTimeout(this.frameTimer ?? undefined)
         this.socket?.destroy()
     }
 }
