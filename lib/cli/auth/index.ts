@@ -10,6 +10,8 @@ import {oauth2Strategy} from '../../units/auth/oauth2/index.js'
 import {openidStrategy} from '../../units/auth/openid.js'
 import {saml2Strategy} from '../../units/auth/saml2.js'
 import {startAuthServer, type AuthStrategy} from '../../units/auth/common.js'
+import {checkMockAuth} from '../../units/auth/mock-guard.js'
+import logger from '../../util/logger.js'
 
 // One auth unit with one or several login methods, e.g. --strategy ldap,oauth2. Each method
 // takes the options of its own auth-<method> command; those commands still work as before.
@@ -150,6 +152,22 @@ export const builder = function(yargs: Argv) {
 
 export const handler = function(argv: any) {
     const names = [...new Set(argv.strategy as string[])]
+    if (names.includes('mock')) {
+        const log = logger.createLogger('cli:auth')
+        const guard = checkMockAuth({
+            useBasicAuth: argv.useBasicAuth,
+            basicAuthUsername: argv.basicAuthUsername,
+            basicAuthPassword: argv.basicAuthPassword,
+            nodeEnv: process.env.NODE_ENV
+        })
+        if (guard.error) {
+            log.fatal(guard.error)
+            process.exit(1)
+        }
+        if (guard.warning) {
+            log.warn(guard.warning)
+        }
+    }
     return startAuthServer({
         port: argv.port,
         supportUrl: argv.support,

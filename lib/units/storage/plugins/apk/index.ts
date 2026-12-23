@@ -7,8 +7,6 @@ import logger from '../../../../util/logger.js'
 import download from '../../../../util/download.js'
 import manifest from './task/manifest.js'
 import rateLimitConfig from '../../../ratelimit/index.js'
-import cookieSession from 'cookie-session'
-import csrf from 'csurf'
 import * as apiutil from '../../../../util/apiutil.js'
 
 interface ApkPluginOptions {
@@ -81,11 +79,6 @@ export default function(options: ApkPluginOptions): void {
     log.info('cacheDir located at ' + options.cacheDir)
 
     app.use(rateLimitConfig)
-    app.use(cookieSession({
-        name: options.ssid,
-        keys: [options.secret]
-    }))
-    app.use(csrf())
     app.use(route)
     app.set('strict routing', true)
     app.set('case sensitive routing', true)

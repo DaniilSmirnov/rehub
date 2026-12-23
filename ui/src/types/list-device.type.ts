@@ -8,6 +8,7 @@ import type {
   DeviceDisplay,
   DeviceNetwork,
   DeviceProvider,
+  DeviceQuarantine,
 } from '@/generated/types'
 
 export type ListDevice = {
@@ -37,6 +38,7 @@ export type ListDevice = {
   present?: boolean
   product?: string
   provider?: Pick<DeviceProvider, 'name'>
+  quarantine?: DeviceQuarantine
   ready?: boolean
   releasedAt?: string
   sdk?: string

@@ -5,6 +5,7 @@
  * Control and manages real Smartphone devices from browser and restful apis
  * OpenAPI spec version: 1.4.7
  */
+import type { TokenScope } from './tokenScope'
 
 export interface Token {
   email?: string
@@ -15,5 +16,7 @@ export interface Token {
   expiresAt?: number | null
   id?: string
   jwt?: string
+  /** What the token may do; tokens made before scopes existed are full */
+  scope?: TokenScope
   title?: string
 }

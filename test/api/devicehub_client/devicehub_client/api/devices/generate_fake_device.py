@@ -59,7 +59,7 @@ def sync_detailed(
 ) -> Response[GenerateFakeDeviceResponse200]:
     """Device List
 
-     Method generates fake devices ame as stf generate-fake-device
+     Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
 
     Args:
         number (Union[Unset, float]):  Default: 1.0.
@@ -90,7 +90,7 @@ def sync(
 ) -> Optional[GenerateFakeDeviceResponse200]:
     """Device List
 
-     Method generates fake devices ame as stf generate-fake-device
+     Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
 
     Args:
         number (Union[Unset, float]):  Default: 1.0.
@@ -116,7 +116,7 @@ async def asyncio_detailed(
 ) -> Response[GenerateFakeDeviceResponse200]:
     """Device List
 
-     Method generates fake devices ame as stf generate-fake-device
+     Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
 
     Args:
         number (Union[Unset, float]):  Default: 1.0.
@@ -145,7 +145,7 @@ async def asyncio(
 ) -> Optional[GenerateFakeDeviceResponse200]:
     """Device List
 
-     Method generates fake devices ame as stf generate-fake-device
+     Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
 
     Args:
         number (Union[Unset, float]):  Default: 1.0.

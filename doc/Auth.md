@@ -39,3 +39,10 @@ the app unit's `--auth-url` to `https://<host>/auth/`.
 
 The `stf auth-ldap`, `auth-mock`, `auth-oauth2`, `auth-openid` and `auth-saml2` commands still
 work and are the same as `stf auth --strategy <method>`.
+
+## Mock auth
+
+`stf auth-mock` (and `stf auth --strategy mock`) signs in anyone who enters an e-mail, without a password. The default compose files use it so a new installation works right away. For real users use `auth-oauth2`, `auth-openid`, `auth-saml2` or `auth-ldap`.
+
+- The unit logs a warning at every start.
+- With `NODE_ENV=production` it refuses to start unless it is protected with `--use-basic-auth` (and `--basic-auth-username`, `--basic-auth-password`).

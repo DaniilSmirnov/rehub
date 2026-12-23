@@ -7,7 +7,7 @@ import {TouchUpMessage} from '../../../../lib/wire/wire.js'
 vi.mock('../../../../lib/units/base-device/support/transport.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/router.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/vnc-device/plugins/info/index.js', () => ({default: {consume() {}}}))
-vi.mock('../../../../lib/units/vnc-device/plugins/group.js', () => ({default: {consume() {}}}))
+vi.mock('../../../../lib/units/base-device/plugins/group.js', () => ({default: {consume() {}}}))
 const {servers, sessions, shutdown} = vi.hoisted(() => ({servers: [], sessions: [], shutdown: []}))
 vi.mock('ws', async() => {
     const {EventEmitter} = await import('node:events')
