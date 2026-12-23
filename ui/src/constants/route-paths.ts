@@ -19,6 +19,7 @@ export const getSettingsTeamsRoute = () => '/settings/teams' as const
 export const getSettingsDevicesRoute = () => '/settings/devices' as const
 export const getSettingsUsersRoute = () => '/settings/users' as const
 export const getSettingsShellRoute = () => '/settings/shell' as const
+export const getSettingsActivityRoute = () => '/settings/activity' as const
 
 export const getGroupsRoute = () => '/groups' as const
 

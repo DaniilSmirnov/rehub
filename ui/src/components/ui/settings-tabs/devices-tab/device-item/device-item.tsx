@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Icon20RefreshOutline, Icon24DoneOutline } from '@vkontakte/icons'
+import { Icon20RefreshOutline, Icon20WarningTriangleOutline, Icon24DoneOutline } from '@vkontakte/icons'
 
 import { ListItem } from '@/components/lib/list-item'
 import { WarningModal } from '@/components/ui/modals'
@@ -14,6 +14,7 @@ import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { useRemoveDevice } from '@/lib/hooks/use-remove-device.hook'
 import { useUpdateDevice } from '@/lib/hooks/use-update-device.hook'
 import { useRenewAdbPort } from '@/lib/hooks/use-renew-adb-port.hook'
+import { useSetDeviceQuarantine } from '@/lib/hooks/use-set-device-quarantine.hook'
 
 import { EditableInfo } from './editable-info'
 import { validateAdbPort } from './helpers'
@@ -34,6 +35,7 @@ export const DeviceItem = observer(({ device, removeFilters }: DeviceItemProps) 
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false)
   const { mutate: removeDevice } = useRemoveDevice()
   const { mutate: updateDevice } = useUpdateDevice()
+  const { mutate: setQuarantine, isPending: isQuarantinePending } = useSetDeviceQuarantine()
   const { data: adbRange } = useQuery(queries.devices.adbRange)
   const {
     data: newAdbPort,
@@ -86,15 +88,28 @@ export const DeviceItem = observer(({ device, removeFilters }: DeviceItemProps) 
         modalDescription={t('Really delete this device')}
         title={`${device.manufacturer || t('Unknown')} ${device.model || t('Unknown')} (${device.marketName || t('Unknown')})`}
         after={
-          <Button
-            before={<Icon20RefreshOutline />}
-            disabled={isAdbPortPending}
-            mode='tertiary'
-            size='s'
-            onClick={onUpdateAdbPort}
-          >
-            {t('Update ADB Port')}
-          </Button>
+          <>
+            <Button
+              appearance={device.quarantine ? 'negative' : 'neutral'}
+              before={<Icon20WarningTriangleOutline />}
+              disabled={isQuarantinePending}
+              mode='tertiary'
+              size='s'
+              title={device.quarantine?.reason}
+              onClick={() => setQuarantine({ serial: device.serial, quarantined: !device.quarantine })}
+            >
+              {device.quarantine ? t('Release from quarantine') : t('Quarantine')}
+            </Button>
+            <Button
+              before={<Icon20RefreshOutline />}
+              disabled={isAdbPortPending}
+              mode='tertiary'
+              size='s'
+              onClick={onUpdateAdbPort}
+            >
+              {t('Update ADB Port')}
+            </Button>
+          </>
         }
         indicator={
           <Button

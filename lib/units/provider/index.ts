@@ -1,5 +1,6 @@
 import logger from '../../util/logger.js'
 import lifecycle from '../../util/lifecycle.js'
+import type {EmulatorPool} from './emulator-pool.js'
 import srv from '../../util/srv.js'
 import {ChildProcess} from 'node:child_process'
 import ADBObserver, {ADBDevice, isOnline} from './ADBObserver.js'
@@ -31,6 +32,8 @@ export interface Options {
         processor: string[]
     }
     filter: (serial: string) => boolean
+    /* Android emulators the provider starts and keeps running. Disabled when null */
+    emulators?: EmulatorPool | null
     fork: (serial: string, ports: number[], processorEndpoint: string, overrides?: DeviceForkOverrides) => ChildProcess
     /* Spawns the worker of a VNC or Tizen device connected through the API. Only adb devices without it */
     forkWorker?: (serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) => ChildProcess
@@ -420,6 +423,11 @@ export default async (options: Options): Promise<Provider | undefined> => {
 
     tracker.start()
 
+    if (options.emulators) {
+        log.info('Starting %s emulator(s): %s', String(options.emulators.serials.length), options.emulators.serials.join(', '))
+        options.emulators.start()
+    }
+
     const api = options.api && createProviderApi({
         host: options.api.host,
         port: options.api.port,
@@ -447,6 +455,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
         await api?.close()
         await remoteDevices.shutdown()
         await remoteWorkers?.shutdown()
+        options.emulators?.stop()
 
         stats(false)
         tracker.destroy()
