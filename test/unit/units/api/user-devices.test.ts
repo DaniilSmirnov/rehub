@@ -9,6 +9,11 @@ vi.mock('../../../../lib/db/api.js', () => ({
     }
 }))
 
+// lockutil talks to the model directly
+vi.mock('../../../../lib/db/models/all/index.js', () => ({
+    default: {unlockDevice: vi.fn(), lockUser: vi.fn(), unlockUser: vi.fn()}
+}))
+
 import dbapi from '../../../../lib/db/api.js'
 import {addAdbPublicKey, addUserDevice, deleteUserDeviceBySerial} from '../../../../lib/units/api/controllers/user.js'
 import {GroupMessage, UngroupMessage} from '../../../../lib/wire/wire.js'
