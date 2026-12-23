@@ -34,3 +34,7 @@ export type DeviceEnvironmentRequest = {
   appLocalePackage?: string
   appLocales?: string
 }
+
+export type ScreenRecordingResult = {
+  files: { href: string; name: string }[]
+}

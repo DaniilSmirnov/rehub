@@ -1,7 +1,8 @@
+import type {Argv} from 'yargs'
 import ldap from '../../units/auth/ldap.js'
 export const command = 'auth-ldap'
 export const describe = 'Start an LDAP auth unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -109,32 +110,35 @@ export const builder = function(yargs) {
         'LDAP_USERNAME_FIELD are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = function(argv) {
-    return ldap({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        ldap: {
-            url: argv.ldapUrl,
-            timeout: argv.ldapTimeout,
-            bind: {
-                dn: argv.ldapBindDn,
-                credentials: argv.ldapBindCredentials
-            },
-            search: {
-                dn: argv.ldapSearchDn,
-                scope: argv.ldapSearchScope,
-                objectClass: argv.ldapSearchClass,
-                field: argv.ldapSearchField,
-                filter: argv.ldapSearchFilter
-            },
-            username: {
-                field: argv.ldapUsernameField
-            },
-            privilegeMapping: argv.ldapPrivilegeMapping ? JSON.parse(argv.ldapPrivilegeMapping) : {}
-        }
-    })
+// What the auth unit takes, from the command line
+export const options = (argv: any) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    ldap: {
+        url: argv.ldapUrl,
+        timeout: argv.ldapTimeout,
+        bind: {
+            dn: argv.ldapBindDn,
+            credentials: argv.ldapBindCredentials
+        },
+        search: {
+            dn: argv.ldapSearchDn,
+            scope: argv.ldapSearchScope,
+            objectClass: argv.ldapSearchClass,
+            field: argv.ldapSearchField,
+            filter: argv.ldapSearchFilter
+        },
+        username: {
+            field: argv.ldapUsernameField
+        },
+        privilegeMapping: argv.ldapPrivilegeMapping ? JSON.parse(argv.ldapPrivilegeMapping) : {}
+    }
+})
+
+export const handler = function(argv: any) {
+    return ldap(options(argv))
 }

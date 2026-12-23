@@ -7,6 +7,8 @@ import ADBObserver, {ADBDevice, isOnline} from './ADBObserver.js'
 import {ProcessManager, ResourcePool} from '../../util/ProcessManager.js'
 import {DeviceForkOverrides, RemoteDeviceManager} from './remote-devices/manager.js'
 import {createProviderApi} from './remote-devices/api.js'
+import {RemoteWorkerManager} from './remote-devices/workers.js'
+import type {WorkerConnectRequest} from './remote-devices/request.js'
 
 type DeviceHandler = (device: ADBDevice, oldType?: ADBDevice['type']) => any | Promise<any>
 
@@ -33,6 +35,8 @@ export interface Options {
     /* Android emulators the provider starts and keeps running. Disabled when null */
     emulators?: EmulatorPool | null
     fork: (serial: string, ports: number[], processorEndpoint: string, overrides?: DeviceForkOverrides) => ChildProcess
+    /* Spawns the worker of a VNC or Tizen device connected through the API. Only adb devices without it */
+    forkWorker?: (serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) => ChildProcess
     /* HTTP API for connecting remote devices. Disabled when null */
     api?: {
         token?: string
@@ -246,6 +250,17 @@ export default async (options: Options): Promise<Provider | undefined> => {
         recoveryTimeoutMs: options.api?.recoveryTimeoutMs
     })
 
+    // VNC and Tizen devices connected through the API, each with a worker of its own
+    const forkWorker = options.forkWorker
+    const remoteWorkers = options.api && forkWorker ? new RemoteWorkerManager({
+        providerName: options.name,
+        portPool,
+        webhooks: remoteDevices.webhooks,
+        killTimeout: options.killTimeout,
+        isTaken: serial => processManager.has(serial) || remoteDevices.has(serial) || !!tracker.getDevice(serial),
+        spawn: (serial, request, ports) => forkWorker(serial, request, ports, selectedProcessorEndpoint)
+    }) : undefined
+
     if (options.adbAutostart) {
         log.info('ADB server autostart is enabled (adb path: "%s")', options.adbPath)
     }
@@ -418,7 +433,8 @@ export default async (options: Options): Promise<Provider | undefined> => {
         port: options.api.port,
         token: options.api.token,
         providerName: options.name,
-        devices: remoteDevices
+        devices: remoteDevices,
+        workers: remoteWorkers
     })
 
     if (api) {
@@ -438,6 +454,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
 
         await api?.close()
         await remoteDevices.shutdown()
+        await remoteWorkers?.shutdown()
         options.emulators?.stop()
 
         stats(false)

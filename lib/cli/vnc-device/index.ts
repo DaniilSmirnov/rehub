@@ -6,6 +6,8 @@ export const describe = 'Start a provider for a compatible VNC/RFB device.'
 
 export function builder(yargs) {
     return yargs
+        // A provider passes the VNC password as DH_DEVICE_PASSWORD: argv is visible to every local user
+        .env('DH')
         .option('connect-processor', {
             alias: 'p',
             describe: 'Processor ZeroMQ ROUTER endpoint to connect to.',

@@ -1,9 +1,10 @@
+import type {Argv} from 'yargs'
 import saml2 from '../../units/auth/saml2.js'
 export const command = 'auth-saml2'
 // Signatures are checked unless the legacy variable explicitly says "false"
-const envFlag = value => value === undefined || !/^(false|0|no)$/i.test(value)
+const envFlag = (value?: string) => value === undefined || !/^(false|0|no)$/i.test(value)
 export const describe = 'Start a SAML 2.0 auth unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -95,22 +96,25 @@ export const builder = function(yargs) {
         'SAML_ID_PROVIDER_ISSUER are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = function(argv) {
-    return saml2({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        saml: {
-            entryPoint: argv.samlIdProviderEntryPointUrl,
-            issuer: argv.samlIdProviderIssuer,
-            certPath: argv.samlIdProviderCertPath,
-            callbackUrl: argv.samlIdProviderCallbackUrl,
-            audience: argv.samlIdProviderAudience,
-            wantAssertionsSigned: argv.samlIdProviderWantAssertionsSigned,
-            wantAuthnResponseSigned: argv.samlIdProviderWantAuthnResponseSigned
-        }
-    })
+// What the auth unit takes, from the command line
+export const options = (argv: any) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    saml: {
+        entryPoint: argv.samlIdProviderEntryPointUrl,
+        issuer: argv.samlIdProviderIssuer,
+        certPath: argv.samlIdProviderCertPath,
+        callbackUrl: argv.samlIdProviderCallbackUrl,
+        audience: argv.samlIdProviderAudience,
+        wantAssertionsSigned: argv.samlIdProviderWantAssertionsSigned,
+        wantAuthnResponseSigned: argv.samlIdProviderWantAuthnResponseSigned
+    }
+})
+
+export const handler = function(argv: any) {
+    return saml2(options(argv))
 }
