@@ -16,7 +16,7 @@ vi.mock('ws', async() => {
         close = vi.fn(callback => callback())
         constructor() { super(); servers.push(this) }
     }
-    return {default: {Server, OPEN: 1}}
+    return {WebSocketServer: Server, WebSocket: {OPEN: 1}}
 })
 vi.mock('../../../../lib/util/lifecycle.js', () => ({
     default: {observe: fn => shutdown.push(fn), observeFatal: vi.fn(), fatal: vi.fn()}

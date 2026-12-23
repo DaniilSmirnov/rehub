@@ -117,7 +117,7 @@
     "usb-hotplug": "^1.0.0",
     "utf-8-validate": "5.0.9",
     "uuid": "^11.0.3",
-    "ws": "5.2.4",
+    "ws": "8.18.3",
     "yargs": "^18.0.0",
     "yauzl": "2.10.0",
     "zeromq": "6.4.2"
@@ -137,7 +137,7 @@
     "@types/split": "^1.0.5",
     "@types/temp": "^0.9.4",
     "@types/tmp": "^0.2.6",
-    "@types/ws": "^3.2.1",
+    "@types/ws": "^8.18.2",
     "cli-docs-generator": "1.0.7",
     "copyfiles": "^2.4.1",
     "eslint": "^9.30.1",
