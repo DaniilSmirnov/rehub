@@ -422,39 +422,6 @@ export default syrup.serial()
                         }
                     })
 
-            getAccounts = (data: any) =>
-                runServiceCommand(apk.wire.MessageType.GET_ACCOUNTS, new apk.wire.GetAccountsRequest({type: data.type}))
-                    .then((data) => {
-                        const response = apk.wire.GetAccountsResponse.decode(data)
-                        if (!response.success) {
-                            throw new Error('No accounts returned')
-                        }
-                        return response.accounts
-                    })
-
-            removeAccount = async(data: any) => {
-                const cmdData = await runServiceCommand(apk.wire.MessageType.DO_REMOVE_ACCOUNT, new apk.wire.DoRemoveAccountRequest({
-                    type: data.type,
-                    account: data.account
-                }))
-
-                const response = apk.wire.DoRemoveAccountResponse.decode(cmdData)
-                if (!response.success) {
-                    throw new Error('Unable to remove account')
-                }
-                return true
-            }
-
-            addAccountMenu = () =>
-                runServiceCommand(apk.wire.MessageType.DO_ADD_ACCOUNT_MENU, new apk.wire.DoAddAccountMenuRequest())
-                    .then((data) => {
-                        const response = apk.wire.DoAddAccountMenuResponse.decode(data)
-                        if (!response.success) {
-                            throw new Error('Unable to show add account menu')
-                        }
-                        return true
-                    })
-
             cleanupBondedBluetoothDevices = () =>
                 runServiceCommand(apk.wire.MessageType.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, new apk.wire.DoCleanBluetoothBondedDevicesRequest())
                     .then((data) => {
