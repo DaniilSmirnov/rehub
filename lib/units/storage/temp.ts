@@ -3,7 +3,6 @@ import util from 'util'
 import path from 'path'
 import crypto from 'crypto'
 import express from 'express'
-import validator from 'express-validator'
 import bodyParser from 'body-parser'
 import cookieParser from 'cookie-parser'
 import logger from '../../util/logger.js'
@@ -100,7 +99,6 @@ export default async function (options: TempOptions) {
     })
 
     app.use(bodyParser.json())
-    app.use(validator())
     app.use(route)
 
     storage.on('timeout', (id: string) => {
@@ -109,9 +107,7 @@ export default async function (options: TempOptions) {
 
     route.post('/s/download/:plugin', async (req: any, res) => {
         try {
-            await requtil.validate(req, () => {
-                req.checkBody('url').notEmpty()
-            })
+            requtil.validateBody(req.body, {url: [requtil.notEmpty]})
 
             const file = await download(req.body.url, {
                 dir: options.cacheDir

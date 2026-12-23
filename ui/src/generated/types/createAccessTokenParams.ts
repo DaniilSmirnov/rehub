@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.4.7
  */
 import type { CreateAccessTokenLifetime } from './createAccessTokenLifetime'
+import type { CreateAccessTokenScope } from './createAccessTokenScope'
 
 export type CreateAccessTokenParams = {
   /**
@@ -16,4 +17,13 @@ export type CreateAccessTokenParams = {
    * Access token lifetime in months (30 days each). 0 never expires
    */
   lifetime?: CreateAccessTokenLifetime
+  /**
+ * What the token may do:
+  * full: everything its owner may do
+  * devices: use devices (device lists, booking, autotests, the device WebSocket); no admin operations
+  * read: GET requests only; no WebSocket
+Only full tokens can read or manage access tokens.
+
+ */
+  scope?: CreateAccessTokenScope
 }

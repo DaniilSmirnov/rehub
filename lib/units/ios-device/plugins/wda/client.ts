@@ -1,5 +1,4 @@
 import net from 'net'
-import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../../util/logger.js'
 import lifecycle from '../../../../util/lifecycle.js'
