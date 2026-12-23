@@ -1,6 +1,6 @@
 import gm from 'gm'
 export default (function(stream, options) {
-    return new Promise(function(resolve, reject) {
+    return new Promise<NodeJS.ReadableStream>(function(resolve, reject) {
         let transform = gm(stream)
         if (options.gravity) {
             transform.gravity(options.gravity)
