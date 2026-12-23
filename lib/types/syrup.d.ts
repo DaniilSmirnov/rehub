@@ -34,7 +34,12 @@ declare module '@devicefarmer/stf-syrup' {
         consume<NewOptionsT extends OptionsT>(
             overrides: NewOptionsT
         ): Bluebird<RetT>;
-        invoke(overrides: OptionsT, ...args: DepsT[]): RetT;
+        /**
+         * Run the body directly with the given dependency results, skipping
+         * dependency resolution: `overrides` is merged over the default options.
+         * Used by tests, which pass stand-ins for the dependencies.
+         */
+        invoke(overrides?: Partial<OptionsT>, ...deps: unknown[]): RetT | Promise<RetT>;
     }
     export type ParallelSyrup = <OptionsT extends object = import('./device-options.js').DeviceOptions>(
         options?: OptionsT

@@ -12,6 +12,8 @@ import * as jwtutil from '../../../../lib/util/jwtutil.js'
 import {ONE_DAY} from '../../../../lib/util/apiutil.js'
 import generateToken from '../../../../lib/units/api/helpers/generateToken.js'
 import {accessTokenAuth} from '../../../../lib/units/api/helpers/securityHandlers.js'
+import type {Document, WithId} from 'mongodb'
+import {partial} from '../../support/partial.js'
 
 const secret = 'secret'
 const user = {email: 'u@x', name: 'u'}
@@ -57,7 +59,7 @@ describe('access token authentication', () => {
 
     it('accepts an existing access token', async() => {
         const token = generateToken(user, secret)
-        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValueOnce({id: token.id})
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValueOnce(partial<WithId<Document>>({id: token.id}))
 
         await expect(authenticate(token.jwt)).resolves.toBe(true)
     })

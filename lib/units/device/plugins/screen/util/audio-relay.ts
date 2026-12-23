@@ -1,13 +1,32 @@
-import type WebSocket from 'ws'
-import type { ScrcpySession } from '../../../resources/scrcpy.js'
 import type { ScrcpyStreamItem } from '../../../resources/util/scrcpy-stream.js'
-interface AudioResource {startAudio?: (onItem: (item: ScrcpyStreamItem) => void) => PromiseLike<ScrcpySession>}
+
+/** The part of a scrcpy session the relay drives (ScrcpySession satisfies it). */
+export interface AudioSession {
+    readonly ended: boolean
+    stop(): void
+    once(event: 'end', listener: () => void): unknown
+}
+
+/** The part of a listener's WebSocket the relay uses (ws's WebSocket satisfies it). */
+export interface AudioListener {
+    readonly readyState: number
+    readonly bufferedAmount: number
+    send(data: string, cb: (err?: Error) => void): void
+    send(data: Buffer, options: {binary: boolean}, cb: (err?: Error) => void): void
+    close(code?: number, reason?: string): void
+    once(event: 'close' | 'error', listener: () => void): unknown
+}
+
+export interface AudioResource {
+    startAudio?: (onItem: (item: ScrcpyStreamItem) => void) => PromiseLike<AudioSession>
+}
+
 // One audio-only scrcpy process per device, shared by authenticated owner tabs.
 // Audio uses a separate WebSocket so existing screen consumers remain compatible.
 export class AudioRelay {
     declare resource: AudioResource
-    declare clients: Set<WebSocket>
-    declare session: ScrcpySession | null
+    declare clients: Set<AudioListener>
+    declare session: AudioSession | null
     declare generation: number
     declare starting: boolean
     declare ready: boolean
@@ -21,7 +40,7 @@ export class AudioRelay {
         this.ready = false
     }
 
-    add(ws: WebSocket) {
+    add(ws: AudioListener) {
         this.clients.add(ws)
         const remove = () => {
             this.clients.delete(ws)
@@ -39,7 +58,7 @@ export class AudioRelay {
         }
     }
 
-    banner(ws: WebSocket) {
+    banner(ws: AudioListener) {
         ws.send(JSON.stringify({type: 'audio_start', codec: 'pcm-s16le', sampleRate: 48000, channels: 2}), () => {})
     }
 
@@ -48,7 +67,7 @@ export class AudioRelay {
         this.starting = true
         try {
             if (!this.resource.startAudio) {throw new Error('Device audio unavailable')}
-            const session = await this.resource.startAudio((item ) => {
+            const session = await this.resource.startAudio((item) => {
                 if (generation !== this.generation) {
                     return
                 }

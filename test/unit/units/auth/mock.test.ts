@@ -11,7 +11,7 @@ describe('mock auth unit', () => {
         const app = createApp({
             secret: 'secret',
             appUrl: 'http://app.test/',
-            mock: {useBasicAuth: false}
+            mock: {useBasicAuth: false, basicAuth: {}}
         })
         server = app.listen(0)
         await new Promise(resolve => server.once('listening', resolve))

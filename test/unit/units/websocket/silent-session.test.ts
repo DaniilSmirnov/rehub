@@ -51,7 +51,7 @@ function harness() {
         dealer.close = async () => {}
         dealer.send = async (frames: Buffer[]) => {
             const bytes = frames.at(-1)!
-            const envelope = Envelope.fromBinary(bytes)
+            const envelope = Envelope.fromBinary(bytes as Uint8Array)
             if (frames[0].toString() === 'R') app.emit('message', envelope.channel, bytes)
             else processor.consume(provider, 'same', envelope, bytes => dealer.emit('frames', encodeDeviceFrame(provider, 'same', Buffer.from(bytes))))
         }
@@ -61,7 +61,7 @@ function harness() {
         worker.send([wireutil.global, wireutil.pack(DeviceReadyMessage, {serial: 'same', channel: 'solo'})])
         const executed = vi.fn()
         worker.on('message', (channel, bytes) => {
-            const envelope = Envelope.fromBinary(bytes)
+            const envelope = Envelope.fromBinary(bytes as Uint8Array)
             if (Any.contains(envelope.message!, ShellCommandMessage)) {
                 executed(Any.unpack(envelope.message!, ShellCommandMessage).command)
                 worker.send([channel, wireutil.reply('same').okay(provider)])
@@ -109,7 +109,7 @@ describe('silent Socket.IO -> worker integration', () => {
         expect(keys).not.toHaveBeenCalled()
         const [provider, serial, bytes] = send.mock.calls[0]
         expect([provider, serial]).toEqual(['p', 'same'])
-        const envelope = Envelope.fromBinary(bytes)
+        const envelope = Envelope.fromBinary(bytes as Uint8Array)
         expect(envelope.silentCommand?.leaseId).toBeTruthy()
         expect(Any.unpack(envelope.message!, TouchMoveMessage)).toMatchObject({seq: 1, x: 0.5})
         clients.forEach(client => client.disconnect())
@@ -160,7 +160,7 @@ describe('silent Socket.IO -> worker integration', () => {
         const {worker, executed} = h.addWorker('p')
         const owner = await h.connect('p', 'owner')
         const context = worker.silent!.context()
-        const snapshot = worker.silent!.describe({email: 'owner', name: 'owner', group: 'g', adbKeys: []})
+        const snapshot = worker.silent!.describe({email: 'owner', name: 'owner', group: 'g', adbKeys: [], adbPublicKeys: []})
         owner.receive('group.invite', 'same', 'acquire')
         await vi.waitFor(() => expect(owner.result('acquire')?.success).toBe(true))
         h.app.emit('broadcast', wireutil.pack(SilentDeviceEvent, {providerName: 'p', serial: 'same', context,

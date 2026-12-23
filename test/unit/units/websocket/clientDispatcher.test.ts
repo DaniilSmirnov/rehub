@@ -70,7 +70,11 @@ describe('ClientDispatcher', () => {
     it('isolates nested mutations between clients and preserves the original broadcast', () => {
         const hub = new ClientDispatcher()
         const message = {serial: 's1', nested: {value: 1}}
-        hub.add('a', {Battery: (_ch, m) => {delete m.serial; m.nested.value = 2}})
+        hub.add('a', {Battery: (_ch, m) => {
+            const received = m as {serial?: string; nested: {value: number}}
+            delete received.serial
+            received.nested.value = 2
+        }})
         const seen: any[] = []
         hub.add('b', {Battery: (_ch, m) => seen.push(m)})
         hub.dispatch('Battery', '', message)

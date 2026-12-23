@@ -11,14 +11,17 @@ vi.mock('../../../../lib/db/api.js', () => ({
 import dbapi from '../../../../lib/db/api.js'
 import * as jwtutil from '../../../../lib/util/jwtutil.js'
 import {accessTokenAuth} from '../../../../lib/units/api/helpers/securityHandlers.js'
+import type {Document, WithId} from 'mongodb'
+import type {DeviceDocument, UserDocument} from '../../../../lib/db/documents.js'
+import {partial} from '../../support/partial.js'
 
 const secret = 'secret'
-const user = {email: 'owner@example.com', name: 'Owner', privilege: 'user'}
+const user = partial<WithId<UserDocument>>({email: 'owner@example.com', name: 'Owner', privilege: 'user'})
 
 describe('accessTokenAuth', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        vi.mocked(dbapi.loadDeviceBySerial).mockResolvedValue({serial: 'S1', owner: user})
+        vi.mocked(dbapi.loadDeviceBySerial).mockResolvedValue(partial<WithId<DeviceDocument>>({serial: 'S1', owner: user}))
         vi.mocked(dbapi.loadUser).mockResolvedValue(user)
     })
 
@@ -59,7 +62,7 @@ describe('accessTokenAuth', () => {
 
     it('accepts a legacy token id looked up in the database', async () => {
         const jwt = jwtutil.encode({payload: {email: user.email}, secret})
-        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue({jwt})
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({jwt}))
         const req: any = {headers: {authorization: 'Bearer legacy-id'}, options: {secret}}
         await expect(accessTokenAuth(req)).resolves.toBe(true)
         expect(req.user).toBe(user)

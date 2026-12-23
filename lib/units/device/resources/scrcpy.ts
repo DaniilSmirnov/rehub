@@ -35,7 +35,7 @@ export class ScrcpySession extends EventEmitter<{item: [ScrcpyStreamItem]; end: 
         this.ended = false
     }
 
-    async start({maxSize, maxFps, bitRate, audioOnly = false}: {maxSize?: number; maxFps?: number; bitRate?: number; audioOnly?: boolean}) {
+    async start({maxSize, maxFps, bitRate, audioOnly = false}: ScrcpyStartConfig) {
         const scid = randomInt(0, 0x7fffffff).toString(16).padStart(8, '0')
         const args = [
             SCRCPY_VERSION,
@@ -162,15 +162,33 @@ export class ScrcpySession extends EventEmitter<{item: [ScrcpyStreamItem]; end: 
     }
 }
 
+export interface ScrcpyStartConfig {
+    maxSize?: number
+    maxFps?: number
+    bitRate?: number
+    audioOnly?: boolean
+}
+
+/** The scrcpy resource: either the server was pushed and streams can start, or it is unavailable. */
+export type ScrcpyResource =
+    | {available: false; start?: undefined; startAudio?: undefined}
+    | {
+        available: true
+        start(config: ScrcpyStartConfig, onItem: (item: ScrcpyStreamItem) => void): Promise<ScrcpySession>
+        startAudio(onItem: (item: ScrcpyStreamItem) => void): Promise<ScrcpySession>
+    }
+
+const UNAVAILABLE: ScrcpyResource = {available: false}
+
 export default syrup.serial()
     .dependency(adb)
-    .define(async function(options, adb) {
+    .define(async function(options, adb): Promise<ScrcpyResource> {
         const log = logger.createLogger('device:resources:scrcpy')
         const src = root(SCRCPY_SERVER_PATH)
 
         if (!existsSync(src)) {
             log.warn('%s is missing (run scripts/fetch-scrcpy-server.mts): falling back to minicap', SCRCPY_SERVER_PATH)
-            return {available: false}
+            return UNAVAILABLE
         }
 
         try {
@@ -181,27 +199,27 @@ export default syrup.serial()
         }
         catch (err: unknown) {
             log.error('Unable to push the scrcpy server: %s', formatCaughtError(err) || err)
-            return {available: false}
+            return UNAVAILABLE
+        }
+
+        const start = async(config: ScrcpyStartConfig, onItem: (item: ScrcpyStreamItem) => void): Promise<ScrcpySession> => {
+            const session = new ScrcpySession(adb, options.serial, log)
+            session.on('item', onItem)
+            try {
+                await session.start(config)
+            }
+            catch (err: unknown) {
+                session.stop()
+                throw err
+            }
+            return session
         }
 
         return {
             available: true,
-            async startAudio(this: {start(config: object, onItem: (item: import('./util/scrcpy-stream.js').ScrcpyStreamItem) => void): Promise<ScrcpySession>}, onItem: (item: import("./util/scrcpy-stream.js").ScrcpyStreamItem) => void) {
-                return this.start({audioOnly: true}, onItem)
-            },
             // `onItem` is attached before the stream flows: the session and
             // config packets come first and are needed to decode anything
-            async start(config: { maxSize?: number; maxFps?: number; bitRate?: number; audioOnly?: boolean }, onItem: (item: import("./util/scrcpy-stream.js").ScrcpyStreamItem) => void) {
-                const session = new ScrcpySession(adb, options.serial, log)
-                session.on('item', onItem)
-                try {
-                    await session.start(config)
-                }
-                catch (err: unknown) {
-                    session.stop()
-                    throw err
-                }
-                return session
-            }
+            start,
+            startAudio: (onItem: (item: ScrcpyStreamItem) => void) => start({audioOnly: true}, onItem),
         }
     })

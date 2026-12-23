@@ -15,6 +15,9 @@
     "bin/**/*.mts",
     "scripts/**/*.mts",
     "test/support/**/*.mts",
+    "test/support/**/*.ts",
+    "test/unit/**/*.ts",
+    "vitest.config.ts",
     "test/e2e/ios/**/*.mts"
   ]
 }

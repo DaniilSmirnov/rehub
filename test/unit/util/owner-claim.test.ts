@@ -64,7 +64,7 @@ describe('claimed devices', () => {
 
     it('report only that they are held, never for whom', () => {
         const device: any = live()
-        datautil.normalize(device, {email: 'other@x'})
+        datautil.normalize(device, {email: 'other@x', privilege: 'user'})
         expect(device.claimed).toBe(true)
         expect(device).not.toHaveProperty('restoreOwner')
         expect(deviceutil.isAddable(device)).toBe(false)
@@ -72,7 +72,7 @@ describe('claimed devices', () => {
 
     it('report an expired claim as not held', () => {
         const device: any = claimed({restoreOwner: {email: 'u@x', expiresAt: Date.now() - 1}})
-        datautil.normalize(device, {email: 'other@x'})
+        datautil.normalize(device, {email: 'other@x', privilege: 'user'})
         expect(device.claimed).toBe(false)
     })
 })
