@@ -1,4 +1,3 @@
-import http from 'http'
 import express from 'express'
 import bodyParser from 'body-parser'
 import basicAuth from 'basic-auth'
@@ -6,12 +5,12 @@ import logger from '../../util/logger.js'
 import * as requtil from '../../util/requtil.js'
 import * as jwtutil from '../../util/jwtutil.js'
 import {reactFrontend} from '../../util/pathutil.js'
-import lifecycle from '../../util/lifecycle.js'
-import rateLimitConfig from '../ratelimit/index.js'
 import {ONE_DAY} from '../../util/apiutil.js'
-export const createApp = function(options: any) {
+import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
+
+export function mockStrategy(options: any): AuthStrategy {
     const log = logger.createLogger('auth-mock')
-    const app = express()
+    const router = strategyRouter()
     // BasicAuth Middleware
     const basicAuthMiddleware = function(req: express.Request, res: express.Response, next: express.NextFunction) {
         function unauthorized(res: express.Response) {
@@ -30,42 +29,13 @@ export const createApp = function(options: any) {
             return unauthorized(res)
         }
     }
-    app.use(function(req, res, next) {
-        res.setHeader('X-devicehub-unit', 'auth-mock')
-        next()
-    })
-    app.set('strict routing', true)
-    app.set('case sensitive routing', true)
-    app.use(bodyParser.json())
-    app.use(rateLimitConfig)
-    if (options.mock.useBasicAuth) {
-        app.use(basicAuthMiddleware)
+    if (options.mock?.useBasicAuth) {
+        router.use(['/auth/mock', '/auth/api/v1/mock'], basicAuthMiddleware)
     }
-    // A proxy may send the bare /auth path here instead of to the app unit
-    app.get(['/', '/auth'], function(req, res) {
-        res.redirect('/auth/mock/')
-    })
-    app.get('/auth/contact', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                contactUrl: options.supportUrl
-            })
-    })
-    app.get('/auth/docs', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                docsUrl: options.docsUrl
-            })
-    })
-    app.get('/', function(req, res) {
-        res.redirect('/#/auth/mock/')
-    })
-    app.get('/auth/mock/*', (req, res) => {
+    router.get('/auth/mock/*', (_req, res) => {
         res.sendFile(reactFrontend('dist/auth/auth-mock.html'))
     })
-    app.post('/auth/api/v1/mock', function(req, res) {
+    router.post('/auth/api/v1/mock', bodyParser.json(), function(req, res) {
         log.setLocalIdentifier(req.ip ?? '')
         if (req.accepts(['json']) !== 'json') {
             res.sendStatus(406)
@@ -102,15 +72,11 @@ export const createApp = function(options: any) {
                 redirect: options.appUrl
             })
     })
-    return app
+    return {name: 'mock', label: 'Mock (no password)', loginPath: '/auth/mock/', router}
 }
-export default (function(options: any) {
-    const log = logger.createLogger('auth-mock')
-    const server = http.createServer(createApp(options))
-    lifecycle.observe(function() {
-        log.info('Waiting for client connections to end')
-        return new Promise<void>(resolve => server.close(() => resolve()))
-    })
-    server.listen(options.port)
-    log.info('Listening on port %s', String(options.port))
-})
+
+export const createApp = (options: any) =>
+    createAuthApp({...options, unitName: 'auth-mock', strategies: [mockStrategy(options)]})
+
+export default (options: any) =>
+    startAuthServer({...options, unitName: 'auth-mock', strategies: [mockStrategy(options)]})
