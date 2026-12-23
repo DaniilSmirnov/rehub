@@ -3,7 +3,7 @@ import syrup from '@devicefarmer/stf-syrup'
 import {WebSocketServer} from 'ws'
 import {Writable} from 'stream'
 import MjpegConsumer from 'mjpeg-consumer'
-import request from 'postman-request'
+import http from 'node:http'
 import logger from '../../../../util/logger.js'
 import * as iosutil from '../util/iosutil.js'
 import solo from '../../../base-device/plugins/solo.js'
@@ -126,9 +126,10 @@ export default syrup.serial()
                     setTimeout(() => {
                         if (!isConnectionAlive) { reject(); return }
                         if (frameStream !== null) {
-                            frameStream?.req?.end()
+                            frameStream?.destroy()
                         }
-                        frameStream = request.get(url)
+                        // WDA serves MJPEG over plain HTTP (iosutil.getUri)
+                        frameStream = http.get(url)
                         frameStream.on('response', response => {
                             reject({response, frameStream})
                         })
@@ -166,21 +167,21 @@ export default syrup.serial()
 
             consumer.on('error', (err) => {
                 handleSocketError(err, 'Consumer error')
-                frameStream?.req?.end()
+                frameStream?.destroy()
                 // doConnectionToMJPEGStream(fn)
             })
             stream.on('error', () => {
                 // handleSocketError(err, 'Stream error ')
-                frameStream?.req?.end()
+                frameStream?.destroy()
             })
             stream.socket.on('error', () => {
                 // handleSocketError(err, 'Websocket stream error ')
-                frameStream?.req?.end()
+                frameStream?.destroy()
             })
             ws.on('close', async() => {
                 if (options.silent) {
                     isConnectionAlive = false
-                    frameStream?.abort()
+                    frameStream?.destroy()
                     stream.destroy()
                     return
                 }
@@ -190,7 +191,7 @@ export default syrup.serial()
                     return
                 }
 
-                frameStream?.req?.end()
+                frameStream?.destroy()
                 const orientation = WdaClient.orientation
 
                 const stoppingSession = async() => {
@@ -213,7 +214,7 @@ export default syrup.serial()
             ws.on('error', async() => {
                 if (options.silent) {
                     isConnectionAlive = false
-                    frameStream?.abort()
+                    frameStream?.destroy()
                     stream.destroy()
                     return
                 }
