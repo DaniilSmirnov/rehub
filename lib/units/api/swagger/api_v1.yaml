@@ -3049,6 +3049,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: quarantine
+  /devices/{serial}/recording:
+    post:
+      tags:
+        - devices
+      summary: Starts recording the screen
+      description: "Android only. Records with the device's own screenrecord, in MP4\
+        \ segments of up to 3 minutes. Take the device first. A recording still running\
+        \ when the device is released is discarded."
+      operationId: startScreenRecording
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bitRate:
+                  type: integer
+                  description: Bits per second, default 4000000, at most 20000000
+                maxDuration:
+                  type: integer
+                  description: Seconds, default 1800, at most 7200; the recording stops by itself
+      responses:
+        "200":
+          description: Recording
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => the device could not record (e.g. protected screen)
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => the device is not yours
+              * 404: Not Found => unknown device
+              * 409: Conflict => the device is not connected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    delete:
+      tags:
+        - devices
+      summary: Stops recording and returns the video
+      description: "Uploads the segments to storage and returns their links, oldest\
+        \ first. With the temporary storage a file is removed 10 minutes after it was\
+        \ last downloaded."
+      operationId: stopScreenRecording
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The recorded segments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenRecordingResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => the device could not record (e.g. protected screen)
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => the device is not yours
+              * 404: Not Found => unknown device
+              * 409: Conflict => the device is not connected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: recording
   /devices/{serial}/watch:
     get:
       tags:
@@ -4144,6 +4226,29 @@ paths:
     x-swagger-router-controller: teams
 components:
   schemas:
+    ScreenRecordingResponse:
+      required:
+        - success
+        - files
+      type: object
+      properties:
+        success:
+          type: boolean
+        description:
+          type: string
+        files:
+          type: array
+          items:
+            type: object
+            required:
+              - href
+              - name
+            properties:
+              href:
+                type: string
+                description: Path on the storage unit, e.g. /s/blob/<id>/<name>
+              name:
+                type: string
     AutotestQueueEntry:
       required:
         - id
