@@ -12,27 +12,27 @@ function getArgumentsNames(fn: Function) {
     return result || []
 }
 
-const getAddedAttributes = (fn: Function, args: any[]) => Object.fromEntries(
-    getArgumentsNames(fn).map((argument, i) => [
-        `dbapi.${argument}`,
-        args[i]
-    ])
-)
+function getAddedAttributes(fn: Function, args: unknown[]): Record<string, string | number | boolean> {
+    const attributes: Record<string, string | number | boolean> = {}
+    getArgumentsNames(fn).forEach((name, index) => {
+        const value = args[index]
+        if (value === undefined) {return}
+        attributes[`dbapi.${name}`] = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+            ? value : String(value)
+    })
+    return attributes
+}
 
-export default <T extends Record<string, any>>(model: T) => Object.keys(model).reduce((proxiedModel, method) => {
-    if (typeof model[method] !== 'function') {
-        proxiedModel[method] = model[method]
-        return proxiedModel
+export default <T extends object>(model: T): T => new Proxy(model, {
+    get(target, property, receiver) {
+        const method: unknown = Reflect.get(target, property, receiver)
+        if (typeof method !== 'function') {return method}
+        return new Proxy(method, {
+            apply(fn, _thisArg, args: unknown[]) {
+                return Sentry.startSpan({
+                    op: 'dbapi', name: String(property), attributes: getAddedAttributes(fn, args)
+                }, () => Reflect.apply(fn, target, args))
+            }
+        })
     }
-
-    proxiedModel[method] = (...args: any[]) => Sentry.startSpan(
-        {
-            op: 'dbapi',
-            name: method,
-            attributes: getAddedAttributes(model[method], args)
-        }
-        , () => model[method](...args)
-    )
-    return proxiedModel
-}, {} as any) as T
-
+})

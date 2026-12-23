@@ -1,4 +1,4 @@
-import {Adb} from '@u4/adbkit'
+import { Adb } from '@u4/adbkit'
 
 interface AdbPublicKeyStore {
     setUserAdbPublicKey(email: string, fingerprint: string, publicKey: string): Promise<boolean>

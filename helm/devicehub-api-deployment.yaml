@@ -29,6 +29,12 @@ spec:
             - --connect-proxy
             - tcp://devicehub-proxy:7110
             - --secret=
+          env:
+            - name: ZMQ_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: devicehub-zmq
+                  key: ZMQ_SECRET
           envFrom:
             - configMapRef:
                 name: scripts-variables-env

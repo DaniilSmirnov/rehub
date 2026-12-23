@@ -1,10 +1,10 @@
 
-import crypto from 'node:crypto'
-import {DeviceRequirement, DeviceStatus, Envelope, RequirementType, TransactionDoneMessage, TransactionProgressMessage} from './wire.ts'
-import { Any } from './google/protobuf/any.ts';
-import { createLogger } from '../util/logger.ts';
-import {MessageType} from "@protobuf-ts/runtime";
+import { MessageType } from "@protobuf-ts/runtime";
+import crypto from 'node:crypto';
 import { ADBDeviceType } from '../units/provider/ADBObserver.js';
+import { createLogger } from '../util/logger.ts';
+import { Any } from './google/protobuf/any.ts';
+import { DeviceRequirement,DeviceStatus,Envelope,RequirementType,TransactionDoneMessage,TransactionProgressMessage } from './wire.ts';
 
 const DEVICE_STATUS_MAP = {
     device: 'ONLINE',
@@ -35,7 +35,7 @@ const wireutil = {
             return DeviceRequirement.create({
                 name,
                 value: item.value,
-                type: RequirementType[item.match.toUpperCase() as 'SEMVER' | 'GLOB' | 'EXACT']
+                type: ({semver: RequirementType.SEMVER, glob: RequirementType.GLOB, exact: RequirementType.EXACT})[item.match]
             })
         })
     },
@@ -64,8 +64,8 @@ const wireutil = {
     },
 
     oldSend(message: object, channel: string | undefined = undefined) {
-        // @ts-expect-error
-        const messageType = message.__proto__.constructor.type as MessageType<object>
+        const messageType: unknown = Object.getPrototypeOf(message)?.constructor?.type
+        if (!(messageType instanceof MessageType)) {throw new Error('Message does not have a protobuf type')}
         return this.pack(messageType, message, channel)
     },
 

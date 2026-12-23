@@ -3,10 +3,10 @@ import { Button, Flex } from '@vkontakte/vkui'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
-import { createColumnHelper } from '@tanstack/react-table'
 
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { GroupTable } from '../group-table'
@@ -23,7 +23,7 @@ export const GroupConflictsTable = observer(() => {
 
   const groupItemService = useInjection(CONTAINER_IDS.groupItemService)
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<ConflictTableRow>[]>(
     () => [
       columnHelper.accessor((row) => row.serial, {
         header: () => <TextWithTranslation name={t('Serial')} />,
@@ -52,7 +52,7 @@ export const GroupConflictsTable = observer(() => {
       }),
     ],
     [t]
-  ) as ColumnDef<ConflictTableRow>[]
+  )
 
   return (
     <GroupTable columns={columns} data={groupItemService.conflicts}>

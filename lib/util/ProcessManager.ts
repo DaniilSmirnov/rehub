@@ -1,6 +1,7 @@
+import {errorMessage as formatCaughtError} from './validation.js'
+import { ChildProcess } from 'node:child_process'
 import logger from './logger.js'
 import * as procutil from './procutil.js'
-import { ChildProcess } from 'node:child_process'
 
 /**
  * Resource pool for managing reusable resources (e.g., ports)
@@ -40,7 +41,7 @@ export interface HealthCheckConfig {
 /**
  * Callbacks for process lifecycle events
  */
-export interface ProcessCallbacks<TContext = {}, TResources = any> {
+export interface ProcessCallbacks<TContext = {}, TResources = unknown> {
     onReady?: (id: string, context: TContext) => void | Promise<void>
 
     onError?: (id: string, context: TContext, error: Error) => void | Promise<void>
@@ -79,6 +80,7 @@ export interface ManagedProcess<TContext, TResources> {
 
     // Currently spawned child, if any. Used to make sure a respawn can never
     // leave the previous child running.
+    terminateHandler?: () => Promise<void>
     childProcess?: ChildProcess
 }
 
@@ -92,7 +94,7 @@ export interface ProcessStats {
 /**
  * Generic process manager that handles process lifecycle, state management, and resource allocation
  */
-export class ProcessManager<TContext = any, TResources = any> {
+export class ProcessManager<TContext = unknown, TResources = unknown> {
     private log = logger.createLogger('process-manager')
     private processes = new Map<string, ManagedProcess<TContext, TResources>>()
 
@@ -212,7 +214,7 @@ export class ProcessManager<TContext = any, TResources = any> {
                 }
             }
 
-            const handleError = async (err: any) => {
+            const handleError = async (err: Error) => {
                 this.log.error('Process "%s" error: %s', id, err.message)
                 cleanup()
 
@@ -302,8 +304,8 @@ export class ProcessManager<TContext = any, TResources = any> {
                     this.log.warn('Process "%s" still has a live child, killing it first', id)
                     // Its own terminate handler detaches its listeners first: an exit we
                     // caused must not count as a crash and schedule yet another restart
-                    const terminatePrevious: (() => Promise<void>) | undefined = (process as any).terminateHandler
-                    ;(process as any).terminateHandler = undefined
+                    const terminatePrevious: (() => Promise<void>) | undefined = process.terminateHandler
+                    ;process.terminateHandler = undefined
                     if (terminatePrevious) {
                         await terminatePrevious()
                     }
@@ -322,7 +324,7 @@ export class ProcessManager<TContext = any, TResources = any> {
 
                 // Set up event listeners
                 const exitedChild = childProcess
-                childProcess.on('exit', (code?: number, signal?: string) => {
+                childProcess.on('exit', (code?, signal?) => {
                     cleanup()
 
                     // Forget the child once it is gone, so a later respawn does
@@ -348,7 +350,7 @@ export class ProcessManager<TContext = any, TResources = any> {
                     handleError(new procutil.ExitError(code ?? -1))
                 })
 
-                childProcess.on('error', (err: Error) => {
+                childProcess.on('error', (err) => {
                     handleError(err)
                 })
 
@@ -377,9 +379,9 @@ export class ProcessManager<TContext = any, TResources = any> {
                     try {
                         await this.callbacks.onMessage(id, currentProcess.context, message)
                     }
-                    catch (err: any) {
+                    catch (err: unknown) {
                         this.log.error(
-                            'Error handling message from process "%s": %s', id, err?.message || err
+                            'Error handling message from process "%s": %s', id, err instanceof Error ? formatCaughtError(err) : String(err)
                         )
                     }
                 }
@@ -406,8 +408,8 @@ export class ProcessManager<TContext = any, TResources = any> {
                     // cleanup() dropped the 'exit' listener that would settle a pending start()
                     resolveOnce(false)
                 })
-            } catch (err: any) {
-                this.log.error('Failed to spawn process "%s": %s', id, err.message)
+            } catch (err: unknown) {
+                this.log.error('Failed to spawn process "%s": %s', id, err instanceof Error ? formatCaughtError(err) : String(err))
                 resolveOnce(false)
             }
         })
@@ -421,7 +423,7 @@ export class ProcessManager<TContext = any, TResources = any> {
     private updateTerminateHandler(id: string, handler: () => Promise<void>): void {
         const process = this.processes.get(id)
         if (process) {
-            (process as any).terminateHandler = handler
+            process.terminateHandler = handler
         }
     }
 
@@ -448,8 +450,8 @@ export class ProcessManager<TContext = any, TResources = any> {
 
         // The handler is single use, the child it kills is gone afterwards.
         // We don't expose the property via TypeScript API, so we access a "non-existent" property.
-        const terminate: (() => Promise<void>) | undefined = (process as any).terminateHandler
-        ;(process as any).terminateHandler = undefined
+        const terminate: (() => Promise<void>) | undefined = process.terminateHandler
+        ;process.terminateHandler = undefined
         await terminate?.()
     }
 

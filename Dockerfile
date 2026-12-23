@@ -1,5 +1,5 @@
 # -------- BUILDER --------
-FROM --platform=linux/amd64 node:20-bookworm-slim AS builder
+FROM --platform=linux/amd64 node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -14,10 +14,10 @@ RUN npm ci --python="/usr/bin/python3" --loglevel http && \
     npm prune --production
 
 # Server of the scrcpy screen stream (--need-scrcpy), checked against its SHA-256
-RUN node scripts/fetch-scrcpy-server.mjs
+RUN node --import tsx scripts/fetch-scrcpy-server.mts
 
 # -------- RUNTIME --------
-FROM --platform=linux/amd64 node:20-bookworm-slim
+FROM --platform=linux/amd64 node:22-bookworm-slim
 
 LABEL org.opencontainers.image.source=https://github.com/VKCOM/devicehub
 LABEL org.opencontainers.image.title=DeviceHub

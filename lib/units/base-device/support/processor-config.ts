@@ -1,8 +1,8 @@
-import {randomUUID} from 'node:crypto'
-import {Any} from '../../../wire/google/protobuf/any.js'
-import {Envelope, ResolveAdbPortRequest, ResolveAdbPortResponse} from '../../../wire/wire.js'
+import { randomUUID } from 'node:crypto'
+import type { DeviceTransport } from '../../../wire/device-transport.js'
+import { Any } from '../../../wire/google/protobuf/any.js'
 import wireutil from '../../../wire/util.js'
-import type {DeviceTransport} from '../../../wire/device-transport.js'
+import { Envelope,ResolveAdbPortRequest,ResolveAdbPortResponse } from '../../../wire/wire.js'
 
 /** One bounded request over the worker's existing connection; no Mongo dependency. */
 export function resolveAdbPort(transport: DeviceTransport, timeout = 10_000): Promise<number | undefined> {

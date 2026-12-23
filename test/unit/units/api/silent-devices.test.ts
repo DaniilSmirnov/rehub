@@ -1,3 +1,4 @@
+import {silentDevice} from '../../../support/silent-device.mjs'
 import {describe, expect, it, vi} from 'vitest'
 import {getSilentDevice} from '../../../../lib/units/api/controllers/silent-devices.js'
 import {DescribeSilentDevice} from '../../../../lib/wire/wire.js'
@@ -5,7 +6,7 @@ import {DescribeSilentDevice} from '../../../../lib/wire/wire.js'
 describe('GET silent-devices/provider/serial', () => {
     const response = () => { const res = {status: vi.fn(), json: vi.fn()}; res.status.mockReturnValue(res); return res }
     it('uses the exact provider and authenticated actor in a single transaction', async () => {
-        const device = {serial: 'same', provider: {name: 'p2'}}
+        const device = silentDevice({provider: {name: 'p2'}})
         const runTransaction = vi.fn().mockResolvedValue({body: {device}})
         const req = {params: {provider: 'p2', serial: 'same'}, user: {email: 'verified', name: 'name', group: 'g'}, options: {txmanager: {runTransaction}}}
         const res = response()

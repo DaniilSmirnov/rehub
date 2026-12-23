@@ -76,7 +76,7 @@ describe('parseConnectRequest', () => {
         [{host: '10.0.0.5', port: 1, connectUrl: 'proxy:1', connectCommand: 'adb connect proxy:1'}, /mutually exclusive/],
         [{host: '10.0.0.5', port: 1, connectUrl: 'adb connect proxy:1'}, /connectUrl/],
         [{host: '10.0.0.5', port: 1, connectCommand: 'proxy:1'}, /connectCommand/],
-        [undefined, /host/]
+        [undefined, /object/]
     ])('rejects %j', (body, error) => {
         expect(() => parseConnectRequest(body)).toThrow(error)
     })

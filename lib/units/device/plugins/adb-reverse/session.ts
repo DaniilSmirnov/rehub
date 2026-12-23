@@ -1,3 +1,5 @@
+import {EventEmitter} from 'node:events'
+import {isRecord} from '../../../../util/validation.js'
 /**
  * The reverse side of one `adb connect` session.
  *
@@ -15,13 +17,13 @@
  * things it needs to know are `attachReverse` and `session.end()`.
  */
 
-import type {ReversePacket} from './stream.ts'
-import {ReverseStreamManager, type ReverseHostSocket, type ReverseConn} from './manager.ts'
+import { ReverseStreamManager,type ReverseConn,type ReverseHostSocket } from './manager.ts'
+import type { ReversePacket } from './stream.ts'
 
-import {ReverseForwards} from './forwards.ts'
-import {fail, replyFor} from './replies.ts'
-import {assemble, A_OPEN, A_OKAY, A_WRTE, A_CLSE} from './packet.ts'
-import {MinirevReader} from './minirevReader.ts'
+import { ReverseForwards } from './forwards.ts'
+import { MinirevReader } from './minirevReader.ts'
+import { A_CLSE,A_OKAY,A_OPEN,A_WRTE,assemble } from './packet.ts'
+import { fail,replyFor } from './replies.ts'
 
 const REVERSE_PREFIX = 'reverse:'
 
@@ -32,7 +34,7 @@ const REVERSE_PREFIX = 'reverse:'
  * in manager.ts, so manager tests' fake conns do not have to implement pipe.
  */
 export interface MinirevStream extends ReverseConn {
-    pipe<T>(destination: T): T
+    pipe<T extends NodeJS.WritableStream>(destination: T, options?: {end?: boolean}): T
     on(event: string, listener: (...args: unknown[]) => void): unknown
 }
 
@@ -150,7 +152,7 @@ export class ReverseSession {
                 // without it the Transform stays in paused mode and never emits 'end'
                 // (same pattern as ForwardHandler in the former forward plugin).
                 conn.pipe(new MinirevReader())
-                    .on('packet', (id: number, data: Buffer | null) => manager.handlePacket(id, data))
+                    .on('packet', (id, data) => manager.handlePacket(id, data))
                     .on('readable', () => {})
                 this.bound.set(command.remote, {conn, manager})
             }
@@ -232,16 +234,16 @@ export function attachReverse(socket: ReverseHostSocketWithReader, openMinirev: 
     // Every listener is captured, not just the first: a real Socket has only its
     // own bound _handle there, but dropping a listener somebody else installed
     // would be a regression we could not see.
-    const original = reader.listeners('packet') as ((packet: ReversePacket) => void | Promise<unknown>)[]
+    const original = reader.listeners('packet')
     const fail = (error: unknown) => {
-        if (socket.ended) return
+        if (socket.ended) {return}
         try { onError(error) }
         finally { socket.end() }
     }
 
     reader.removeAllListeners('packet')
-    reader.on('packet', (packet: ReversePacket) => {
-        if (socket.ended) return
+    reader.on('packet', (packet) => {
+        if (socket.ended) {return}
         try {
             // Unauthenticated OPENs must reach adbkit's authorization gate.
             if (socket.authorized && isReverseOpen(packet)) {
@@ -252,8 +254,8 @@ export function attachReverse(socket: ReverseHostSocketWithReader, openMinirev: 
                 // adbkit returns its async AUTH handler without awaiting it in
                 // try/catch. EventEmitter ignores the returned promise, so catch
                 // rejections here and terminate only this client's connection.
-                const pending = listener(packet)
-                if (pending && typeof pending.then === 'function') void pending.catch(fail)
+                if (typeof listener !== 'function') {throw new Error('Invalid packet listener')}
+                void Promise.resolve(Reflect.apply(listener, reader, [packet])).catch(fail)
             }
         }
         catch (error) { fail(error) }
@@ -283,5 +285,17 @@ export interface ReverseHostSocketWithReader extends ReverseSessionSocket {
         listeners(event: string): unknown[]
         removeAllListeners(event: string): unknown
         on(event: string, listener: (packet: ReversePacket) => void): unknown
+    }
+}
+
+// adbkit exposes these members at runtime but marks them private in its declarations.
+// Check the integration contract before accessing those members.
+export function assertReverseHostSocket(value: unknown): asserts value is ReverseHostSocketWithReader {
+    if (!isRecord(value) || typeof value.maxPayload !== 'number' || typeof value.write !== 'function'
+        || typeof value.authorized !== 'boolean' || typeof value.ended !== 'boolean' || typeof value.end !== 'function'
+        || !isRecord(value.remoteId) || typeof value.remoteId.next !== 'function'
+        || !isRecord(value.services) || typeof value.services.insert !== 'function' || typeof value.services.remove !== 'function'
+        || !(value.reader instanceof EventEmitter)) {
+        throw new Error('Unsupported adbkit reverse socket')
     }
 }

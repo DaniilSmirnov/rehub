@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
 import { Button, Tooltip } from '@vkontakte/vkui'
 import { Icon16MailOutline, Icon36UserOutline, Icon20UserStarOutline } from '@vkontakte/icons'
-import { createColumnHelper } from '@tanstack/react-table'
 
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
+import { requireString } from '@/lib/utils/validation.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { toSentenceCase } from '@/lib/utils/to-sentence-case.util'
 import { useAddUserInGroup } from '@/lib/hooks/use-add-user-in-group.hook'
@@ -68,7 +69,7 @@ export const GroupUsersTable = observer(() => {
     return filteredData.filter((user) => user.privilege !== 'admin')
   }, [filteredData, currentUserProfileStore.isAdmin])
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<DataWithGroupStatus<GroupUser>>[]>(
     () => [
       ...(hasEditPermissions
         ? [
@@ -84,7 +85,7 @@ export const GroupUsersTable = observer(() => {
                   onRemoveFromGroup={() => removeUsersFromGroup({ groupId: groupItemService.currentGroupId })}
                 />
               ),
-              cell: ({ getValue, row }) => {
+              cell: ({ row, getValue }) => {
                 const { email: userEmail } = row.original
 
                 return (
@@ -141,7 +142,7 @@ export const GroupUsersTable = observer(() => {
                 header: () => <TextWithTranslation name='Group privilege' />,
                 id: GroupUsersColumnIds.MODERATOR,
                 cell: ({ getValue }) => {
-                  const { isModerator, isOwner, email } = getValue()
+                  const { email, isOwner, isModerator } = getValue()
 
                   // Owner can't be assigned as moderator (they already have all permissions)
                   if (isOwner) {
@@ -184,7 +185,7 @@ export const GroupUsersTable = observer(() => {
         : []),
     ],
     [hasEditPermissions, currentUserProfileStore.isAdmin]
-  ) as ColumnDef<DataWithGroupStatus<GroupUser>>[]
+  )
 
   const onWriteEmail = async (users: Row<DataWithGroupStatus<GroupUser>>[]) => {
     const emails = await groupItemService.getGroupUsersEmails(users)
@@ -196,7 +197,7 @@ export const GroupUsersTable = observer(() => {
     <GroupTable
       columns={columns}
       data={displayData}
-      getRowId={(row) => row.email as string}
+      getRowId={(row) => requireString(row.email, 'user email')}
       isDataLoading={isLoading}
       initialState={{
         sorting: [

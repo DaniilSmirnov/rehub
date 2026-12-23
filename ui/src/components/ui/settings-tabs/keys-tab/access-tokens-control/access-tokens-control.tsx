@@ -117,7 +117,7 @@ export const AccessTokensControl = observer(({ className }: { className?: string
                 isDisabled={!!accessTokenService.generatedToken}
                 options={LIFETIME_OPTIONS.map((option) => ({ ...option, name: t(option.name) }))}
                 value={lifetime}
-                onChange={(value) => setLifetime(Number(value) as CreateAccessTokenLifetime)}
+                onChange={(value) => setLifetime(value)}
               />
             </FormItem>
             <ConditionalRender conditions={[isDesktop]}>

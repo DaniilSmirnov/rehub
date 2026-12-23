@@ -38,8 +38,8 @@ export const LangSwitcher = () => {
 
   const [currentLanguage, setCurrentLanguage] = useState(defaultLanguage)
 
-  const onSwitcherChange = (value: string) => {
-    setCurrentLanguage(value as SupportedLanguages)
+  const onSwitcherChange = (value: SupportedLanguages) => {
+    setCurrentLanguage(value)
 
     i18n.changeLanguage(value)
   }

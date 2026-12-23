@@ -29,6 +29,7 @@ Adjust the values for your installation (the file in the repository has developm
 
 ```env
 STF_SECRET=your_jwt_secret_here
+ZMQ_SECRET=your_separate_random_bus_secret_here
 STF_DOMAIN=your.domain.com
 STF_PORT=443
 AUTH_URL=auth/mock/
@@ -36,6 +37,19 @@ MONGODB_PORT_27017_TCP=mongodb://devicehub-mongo:27017
 ```
 
 ---
+
+Generate `ZMQ_SECRET` with `openssl rand -hex 32`, store it in the environment
+file, and distribute the same value to external providers. Compose refuses to
+start without it. Bus ports 7110/7160 and MongoDB 27017 are published on loopback
+only. See [bus security and upgrade notes](../ZEROMQ_SECURITY.ru.md).
+
+For Kubernetes manifests, create the required Secret before applying deployments:
+
+```bash
+kubectl create secret generic devicehub-zmq --from-env-file=/secure/path/zmq.env
+```
+
+The file must contain `ZMQ_SECRET=<generated value>`. Do not commit it.
 
 ## Deployment Commands
 

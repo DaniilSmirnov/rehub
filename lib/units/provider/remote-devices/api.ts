@@ -1,8 +1,9 @@
-import http from 'node:http'
 import express from 'express'
+import { timingSafeEqual } from 'node:crypto'
+import http from 'node:http'
 import logger from '../../../util/logger.js'
-import {ConflictError, type RemoteDeviceManager} from './manager.js'
-import {parseConnectRequest, ValidationError} from './request.js'
+import { ConflictError,type RemoteDeviceManager } from './manager.js'
+import { parseConnectRequest,ValidationError } from './request.js'
 
 const log = logger.createLogger('provider:api')
 
@@ -13,11 +14,27 @@ export interface ProviderApiOptions {
     port: number
     providerName: string
     devices: RemoteDeviceManager
+    token?: string
 }
 
 /* HTTP front of the remote device manager */
-export const createProviderApi = ({host, port, providerName, devices}: ProviderApiOptions) => {
+export const createProviderApi = ({host, port, providerName, devices, token}: ProviderApiOptions) => {
+    if (!token && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+        throw new Error('Provider API requires --api-token when listening outside loopback')
+    }
     const app = express()
+    app.use((req, res, next) => {
+        if (token) {
+            const supplied = Buffer.from(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
+            const expected = Buffer.from(token)
+            if (!req.headers.authorization?.startsWith('Bearer ') || supplied.length !== expected.length
+                || !timingSafeEqual(supplied, expected)) {
+                res.status(401).json({error: 'Unauthorized'})
+                return
+            }
+        }
+        next()
+    })
     app.use(express.json())
 
     app.get(basePath, (_req, res) => {
@@ -47,7 +64,7 @@ export const createProviderApi = ({host, port, providerName, devices}: ProviderA
         res.status(202).json({provider: providerName, serial})
     })
 
-    app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    app.use((err: Error & {type?: string}, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
         if (err instanceof ValidationError) {
             res.status(400).json({error: err.message})
             return

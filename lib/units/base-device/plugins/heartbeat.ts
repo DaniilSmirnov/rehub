@@ -1,9 +1,9 @@
 import syrup from '@devicefarmer/stf-syrup'
+import EventEmitter from 'events'
 import lifecycle from '../../../util/lifecycle.js'
 import wireutil from '../../../wire/util.js'
+import { DeviceHeartbeatMessage } from "../../../wire/wire.js"
 import transport from '../support/transport.js'
-import EventEmitter from 'events'
-import {DeviceHeartbeatMessage} from "../../../wire/wire.js"
 export default syrup.serial()
     .dependency(transport)
     .define((options, transport) => {

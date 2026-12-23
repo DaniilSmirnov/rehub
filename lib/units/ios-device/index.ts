@@ -1,29 +1,31 @@
-import os from 'os'
+import {asError} from '../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../util/logger.js'
+import { WebDriverAgent } from "appium-webdriveragent"
+import os from 'os'
 import lifecycle from '../../util/lifecycle.js'
+import logger from '../../util/logger.js'
+import wireutil from "../../wire/util.js"
+import { DeviceAbsentMessage,DeviceIosIntroductionMessage,DeviceRegisteredMessage,DeviceStatus,DeviceStatusMessage,ProviderIosMessage } from "../../wire/wire.js"
+import group from '../base-device/plugins/group.js'
 import heartbeat from '../base-device/plugins/heartbeat.js'
 import solo from '../base-device/plugins/solo.js'
-import info from './plugins/info.js'
-import wdaClient from './plugins/wda/client.js'
-import wda from './plugins/wda/index.js'
-import transport from '../base-device/support/transport.js'
 import router from '../base-device/support/router.js'
-import group from '../base-device/plugins/group.js'
 import storage from '../base-device/support/storage.js'
+import transport from '../base-device/support/transport.js'
+import clipboard from './plugins/clipboard.js'
 import devicelog from './plugins/devicelog.js'
-import stream from './plugins/screen/stream.js'
+import filesystem from './plugins/filesystem.js'
+import info from './plugins/info.js'
 import install from './plugins/install.js'
 import reboot from './plugins/reboot.js'
-import clipboard from './plugins/clipboard.js'
 import remotedebug from './plugins/remotedebug.js'
-import filesystem from './plugins/filesystem.js'
+import stream from './plugins/screen/stream.js'
+import wdaClient from './plugins/wda/client.js'
 import connect from './plugins/wda/connect.js'
-import {DeviceAbsentMessage, DeviceStatus, DeviceStatusMessage, DeviceIosIntroductionMessage, DeviceRegisteredMessage, ProviderIosMessage} from "../../wire/wire.js"
-import wireutil from "../../wire/util.js"
-import {WebDriverAgent} from "appium-webdriveragent"
+import wda from './plugins/wda/index.js'
 import { openPort } from "./redirect-ports.js"
-import {mountDeveloperImage, startWdaRunner, type IosBackend, type WdaRunner} from './support/go-ios.js'
+import { mountDeveloperImage,startWdaRunner,type IosBackend,type WdaRunner } from './support/go-ios.js'
 
 interface Options {
     silent?: boolean
@@ -31,7 +33,7 @@ interface Options {
     serial: string
     provider: string
     isSimulator: boolean
-    wdaPath: string
+    wdaPath: string | null
     wdaHost: string
     wdaPort: number
     mjpegPort: number
@@ -42,7 +44,7 @@ interface Options {
     },
     groupTimeout: number
     storageUrl: string
-    screenJpegQuality: string
+    screenJpegQuality: number
     screenPingInterval: number
     screenPort: number
     screenWsUrlPattern: string
@@ -53,7 +55,7 @@ interface Options {
     screenReset: boolean
     deviceName: string
     host: string
-    esp32Path: string
+    esp32Path: string | null
     secret: string
     connectPort: number
     disableLogsOverWire: boolean
@@ -66,6 +68,14 @@ interface Options {
 
 export default (async(options: Options) => {
     const log = logger.createLogger('ios-device:launch')
+    const report = (message: object) => {
+        try {process.send?.(message)}
+        catch (err: unknown) {log.warn('Unable to report device state: %s', formatCaughtError(err))}
+    }
+    const fatal = (err?: Error | string): void => {
+        report({type: 'device-error', message: err instanceof Error ? err.message : err || 'iOS worker failed'})
+        return lifecycle.fatal(asError(err))
+    }
     const [stopWDAPortForwarding, stopMJPEGPortForwarding] = options.isSimulator
         ? [async() => {}, async() => {}]
         : await Promise.all([
@@ -74,7 +84,7 @@ export default (async(options: Options) => {
         ])
 
     const stopPortForwarding = async() => {
-        if (options.isSimulator) return
+        if (options.isSimulator) {return}
         await Promise.all([
             stopWDAPortForwarding(),
             stopMJPEGPortForwarding()
@@ -89,6 +99,8 @@ export default (async(options: Options) => {
         device: {udid: options.serial},
         realDevice: !options.isSimulator,
         wdaRemotePort: options.wdaPort,
+        // Simulators use the local port; wdaRemotePort applies only to physical devices.
+        wdaLocalPort: options.wdaPort,
         wdaBindingIP: options.silent ? '127.0.0.1' : undefined,
         wdaConnectionTimeout: 60_000,
         wdaLaunchTimeout: 60_000,
@@ -129,28 +141,33 @@ export default (async(options: Options) => {
         }
     }
 
+    // Appium detaches xcodebuild. Keep this standalone worker alive between
+    // prebuild completion and WDA startup, before its transport opens any sockets.
+    const startupKeepalive = setInterval(() => {}, 1000)
     try {
         // A cached runner may still expose public HTTP/MJPEG listeners.
         if (WDA) {
-            if (!options.silent) await WDA.setupCaching()
+            if (!options.silent) {await WDA.setupCaching()}
             await WDA.launch(options.provider)
         }
         else {
-            await mountDeveloperImage(goIosOptions).catch((err: Error) =>
+            await mountDeveloperImage(goIosOptions).catch((err) =>
                 log.warn('Developer image not mounted, WDA may fail to start: %s', err.message))
             wdaRunner = startWdaRunner(goIosOptions)
-            wdaRunner.process.stderr?.on('data', (data: Buffer) => log.info('runwda: %s', data.toString().trim()))
+            wdaRunner.process.stderr?.on('data', (data) => log.info('runwda: %s', data.toString().trim()))
             wdaRunner.process.once('exit', (code) => {
-                if (!lifecycle.ending) lifecycle.fatal(new Error(`go-ios runwda exited with code ${code}`))
+                if (!lifecycle.ending) {fatal(new Error(`go-ios runwda exited with code ${code}`))}
             })
         }
         await new Promise(r => setTimeout(r, 5000))
         await waitWDA()
-    } catch (e: any) {
+    } catch (e: unknown) {
         await quitWDA()
         await stopPortForwarding()
 
-        lifecycle.fatal(e)
+        fatal(asError(e))
+    } finally {
+        clearInterval(startupKeepalive)
     }
 
 
@@ -158,10 +175,45 @@ export default (async(options: Options) => {
         .dependency(heartbeat)
         .dependency(wdaClient)
         .dependency(transport)
-        .dependency(wda)
-        .define(async(options, heartbeat, wdaClient, transport) => {
+        .dependency(solo)
+        .dependency(router)
+        .define(async(options, heartbeat, wdaClient, transport, solo, router) => {
             const log = logger.createLogger('ios-device')
             log.info('Preparing device options: %s', JSON.stringify(options))
+
+            // Self-register over our own DEALER: the introduction
+            // must come from the device so the processor derives
+            // presence from the DEALER identity (deviceKey), not
+            // from the provider (see MIGRATION-PROGRESS §1.8). The
+            // ios-provider no longer speaks the wire protocol.
+            const providerName = options.provider ?? os.hostname()
+            let regListener: (() => void) | null = null
+            let registrationTimer: ReturnType<typeof setTimeout> | undefined
+            const waitRegister = Promise.race([
+                new Promise<boolean>(resolve =>
+                    router.on(DeviceRegisteredMessage, regListener = () => resolve(true))
+                ),
+                new Promise((_, reject) => {
+                    registrationTimer = setTimeout(() => reject(new Error('iOS device registration timed out')), 15000)
+                })
+            ])
+            transport.send([
+                wireutil.global,
+                wireutil.pack(DeviceIosIntroductionMessage, {
+                    serial: options.serial,
+                    status: wireutil.toDeviceStatus('device'),
+                    provider: ProviderIosMessage.create({
+                        channel: solo.channel,
+                        name: providerName
+                    })
+                })
+            ])
+            try {
+                await waitRegister
+            } finally {
+                clearTimeout(registrationTimer)
+                router.removeListener(DeviceRegisteredMessage, regListener!)
+            }
 
             transport.send([
                 wireutil.global,
@@ -187,17 +239,16 @@ export default (async(options: Options) => {
 
                     if (++failedWdaChecks >= 4) {
                         absentDevice()
-                        lifecycle.fatal('WDA request error: unable to get response')
+                        fatal('WDA request error: unable to get response')
                     }
                 })
             })
 
             return syrup.serial()
-                .dependency(solo)
                 .dependency(info)
+                .dependency(wda)
                 .dependency(connect)
                 .dependency(group)
-                .dependency(router)
                 .dependency(storage)
                 .dependency(devicelog)
                 .dependency(stream)
@@ -206,36 +257,8 @@ export default (async(options: Options) => {
                 .dependency(clipboard)
                 .dependency(remotedebug)
                 .dependency(filesystem)
-                .define(async(options, solo, info, connect, group, router) => {
+                .define(async(options, info, wda, connect, group) => {
                     try {
-                        // Self-register over our own DEALER: the introduction
-                        // must come from the device so the processor derives
-                        // presence from the DEALER identity (deviceKey), not
-                        // from the provider (see MIGRATION-PROGRESS §1.8). The
-                        // ios-provider no longer speaks the wire protocol.
-                        const providerName = options.provider ?? os.hostname()
-                        let regListener: ((...args: any[]) => void) | null = null
-                        const waitRegister = Promise.race([
-                            new Promise(resolve =>
-                                router.on(DeviceRegisteredMessage, regListener = (...args: any[]) => resolve(args))
-                            ),
-                            new Promise(r => setTimeout(r, 15000))
-                        ])
-                        transport.send([
-                            wireutil.global,
-                            wireutil.pack(DeviceIosIntroductionMessage, {
-                                serial: options.serial,
-                                status: wireutil.toDeviceStatus('device'),
-                                provider: ProviderIosMessage.create({
-                                    channel: solo.channel,
-                                    name: providerName
-                                })
-                            })
-                        ])
-                        await waitRegister
-                        router.removeListener(DeviceRegisteredMessage, regListener!)
-                        regListener = null
-
                         // one-time session for init additional device info
                         await new Promise<void>(resolve => {
                             wdaClient.once('connected', async() => {
@@ -247,11 +270,13 @@ export default (async(options: Options) => {
                         })
 
                         group.on('join', async() => {
+                            report({type: 'device-state', state: 'busy'})
                             const started = await wdaClient.startSession()
-                            if (options.silent && !started) throw new Error('Unable to start WDA session')
+                            if (options.silent && !started) {throw new Error('Unable to start WDA session')}
                         })
 
                         group.on('leave', async() => {
+                            report({type: 'device-state', state: 'idle'})
                             await wdaClient.lock()
                             await wdaClient.stopSession()
                         })
@@ -271,14 +296,14 @@ export default (async(options: Options) => {
                             process.send('ready')
                         }
                     }
-                    catch (err: any) {
-                        lifecycle.fatal(err)
+                    catch (err: unknown) {
+                        fatal(asError(err))
                     }
                 })
                 .consume(options)
         })
         .consume(options)
         .catch((err) => {
-            lifecycle.fatal(err)
+            fatal(asError(err))
         })
 })

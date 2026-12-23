@@ -101,7 +101,9 @@ export class DeviceSettingsService extends ListManagementService<'serial', Setti
 
       if (isDeviceAlreadyExist) return oldData
 
-      return [...oldData, device as SettingsDevice]
+      if (typeof device.serial !== 'string') return oldData
+
+      return [...oldData, {...device, serial: device.serial}]
     })
   }
 

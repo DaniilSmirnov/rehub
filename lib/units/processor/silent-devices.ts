@@ -1,20 +1,20 @@
-import {Any} from '../../wire/google/protobuf/any.js'
-import {deviceKey} from '../../wire/frame.js'
+import { deviceKey } from '../../wire/frame.js'
+import { Any } from '../../wire/google/protobuf/any.js'
 import wireutil from '../../wire/util.js'
 import {
-    Envelope,
-    DeviceRegisteredMessage,
-    DeviceIntroductionMessage,
-    DeviceIosIntroductionMessage,
-    DeviceReadyMessage,
-    DeviceAbsentMessage,
-    ProbeMessage,
-    SilentDeviceEvent,
-    SilentDeviceSnapshot,
-    DeviceLogcatEntryMessage,
-    ResolveAdbPortRequest,
-    ResolveAdbPortResponse,
-    type SilentEventContext
+DeviceAbsentMessage,
+DeviceIntroductionMessage,
+DeviceIosIntroductionMessage,
+DeviceLogcatEntryMessage,
+DeviceReadyMessage,
+DeviceRegisteredMessage,
+Envelope,
+ProbeMessage,
+ResolveAdbPortRequest,
+ResolveAdbPortResponse,
+SilentDeviceEvent,
+SilentDeviceSnapshot,
+type SilentEventContext
 } from '../../wire/wire.js'
 
 interface SilentMetadata {
@@ -102,7 +102,7 @@ export class SilentDevices {
         const now = this.now()
 
         for (const [key, entry] of this.live) {
-            if (now - entry.at < this.timeout) break
+            if (now - entry.at < this.timeout) {break}
             this.live.delete(key)
             this.broadcast(wireutil.pack(SilentDeviceEvent, {
                 providerName: entry.providerName, serial: entry.serial,

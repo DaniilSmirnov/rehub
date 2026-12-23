@@ -1,3 +1,5 @@
+import {isRecord} from '../../../util/validation.js'
+import { NamedError } from '../../../util/named-error.js'
 /*
  * Body of `POST /api/v1/remote-devices`. Only `host` and `port` are required;
  * every other field may be omitted, null or empty.
@@ -22,7 +24,7 @@ export interface ConnectRequest {
     webhook?: string
 }
 
-export class ValidationError extends Error {}
+export class ValidationError extends NamedError {}
 
 const isAbsent = (value: unknown) => value === undefined || value === null || value === ''
 
@@ -64,7 +66,8 @@ const parseEmails = (value: unknown) => {
     return [...new Set(emails)]
 }
 
-export const parseConnectRequest = (body: any): ConnectRequest => {
+export const parseConnectRequest = (body: unknown): ConnectRequest => {
+    if (!isRecord(body)) {throw new ValidationError('Request body must be an object')}
     const host = optionalString(body?.host)
     if (!host) {
         throw new ValidationError('"host" is required')

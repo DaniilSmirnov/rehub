@@ -8,7 +8,7 @@
 //   - a client whose socket backs up stops receiving until the next key frame,
 //     instead of queueing a growing delay.
 //
-import type {ScrcpyStreamItem} from '../../../resources/util/scrcpy-stream.js'
+import type { ScrcpyStreamItem } from '../../../resources/util/scrcpy-stream.js'
 
 export interface RelayClient {
     send(data: Buffer): unknown

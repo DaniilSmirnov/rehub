@@ -1,26 +1,25 @@
-import type {Server} from 'socket.io'
-import type {IncomingMessage} from 'node:http'
-import type {SilentDeviceState} from '../../../wire/silent-device-state.js'
-import type {SilentDeviceDispatcher} from './silent-device-dispatcher.js'
-import type {AppTransport} from '../../../wire/app-transport.js'
-import type {TransactionManager} from '../../../wire/transmanager.js'
-import {Any} from '../../../wire/google/protobuf/any.js'
-import auth from '../middleware/auth.js'
+import {isRecord, errorMessage} from '../../../util/validation.js'
+import {parseSilentDeviceState} from '../../../wire/silent-device-state.js'
+import {isIdentityRequest} from './authenticated-request.js'
+import {errorDetails} from '../../../util/validation.js'
+import type { Server, Socket } from 'socket.io'
 import UserModel from '../../../db/models/user/index.js'
-import {registerDeviceCommands, type DeviceCommands} from './device-command-handlers.js'
-import {ownerAdbKeys} from '../../../util/adbkeyutil.js'
+import { ownerAdbKeys } from '../../../util/adbkeyutil.js'
+import type { AppTransport } from '../../../wire/app-transport.js'
+import { Any } from '../../../wire/google/protobuf/any.js'
+import type { SilentDeviceState } from '../../../wire/silent-device-state.js'
+import type { TransactionManager } from '../../../wire/transmanager.js'
 import {
-    Envelope,
-    DescribeSilentDevice,
-    AcquireSilentDevice,
-    ReleaseSilentDevice,
-    type SilentCommandContext
+AcquireSilentDevice,
+DescribeSilentDevice,
+Envelope,
+ReleaseSilentDevice,
+type SilentCommandContext
 } from '../../../wire/wire.js'
+import auth from '../middleware/auth.js'
+import { registerDeviceCommands,type DeviceCommands } from './device-command-handlers.js'
+import type { SilentDeviceDispatcher } from './silent-device-dispatcher.js'
 
-interface AuthenticatedRequest extends IncomingMessage {
-    user: {email: string; name: string; group: string}
-    internalJwt: string
-}
 
 export function registerSilentNamespace(
     io: Server,
@@ -30,6 +29,7 @@ export function registerSilentNamespace(
     options: {secret: string}
 ) {
     const namespace = io.of('/silent')
+    const described = new WeakMap<Socket, {device: SilentDeviceState; provider: string; serial: string}>()
 
     namespace.use(auth({secret: options.secret}))
     namespace.use(async (socket, next) => {
@@ -43,26 +43,33 @@ export function registerSilentNamespace(
             return next(new Error('Invalid device address'))
         }
 
-        const user = (socket.request as AuthenticatedRequest).user
+        const request = socket.request
+        if (!isIdentityRequest(request)) {return next(new Error('Unauthorized'))}
+        const user = request.user
 
         try {
             const result = await txmanager.runTransaction(provider, serial, DescribeSilentDevice, {
-                actor: {email: user.email, name: user.name, group: user.group, adbKeys: [], adbPublicKeys: []}
+                actor: {email: user.email, name: user.name, group: user.group ?? '', adbKeys: [], adbPublicKeys: []}
             }, {timeout: 10_000})
 
-            socket.data.device = result.body.device
+            if (!isRecord(result.body)) {throw new Error('Invalid silent device response')}
+            const device = parseSilentDeviceState(result.body.device)
+            if (device.serial !== serial || device.provider.name !== provider) {throw new Error('Invalid silent device address')}
+            described.set(socket, {device, provider, serial})
             next()
         }
-        catch (err: any) {
-            next(new Error(err?.data || 'Device did not respond'))
+        catch (err: unknown) {
+            next(new Error(errorDetails(err).data || 'Device did not respond'))
         }
     })
 
     namespace.on('connection', socket => {
-        const req = socket.request as AuthenticatedRequest
+        const req = socket.request
+        const description = described.get(socket)
+        if (!isIdentityRequest(req) || !description) {socket.disconnect(); return}
+        described.delete(socket)
         const user = req.user
-        const {provider, serial} = socket.handshake.auth
-        const device: SilentDeviceState = socket.data.device
+        const {provider, serial, device} = description
         const instanceId = device.instanceId
         let lease: SilentCommandContext | undefined
         let sequence = -1
@@ -82,15 +89,15 @@ export function registerSilentNamespace(
 
         sendSnapshot(device)
 
-        const done = (rc: string, result: any) => socket.emit('tx.done', rc, {
+        const done = (rc: string, result: Partial<import('../../../wire/transmanager.js').TransactionResult>) => socket.emit('tx.done', rc, {
             source: serial,
             success: result.success !== false,
             data: result.data || 'success',
             body: result.body ? JSON.stringify(result.body) : undefined
         })
 
-        const fail = (rc: string, err: any) =>
-            done(rc, {success: false, data: err?.data || err?.message || 'fail'})
+        const fail = (rc: string, err: unknown) =>
+            done(rc, {success: false, data: errorDetails(err).data || errorMessage(err) || 'fail'})
 
         const check = (target: string) => {
             if (target !== serial || !lease) {
@@ -138,12 +145,20 @@ export function registerSilentNamespace(
                     actor: {
                         email: user.email,
                         name: user.name,
-                        group: user.group,
-                        adbKeys: keys.map((key: any) => key.fingerprint),
+                        group: user.group ?? '',
+                        adbKeys: keys.map((key) => key.fingerprint),
                         adbPublicKeys: ownerAdbKeys(keys).publicKeys
                     }
                 }, {timeout: 60_000})
 
+                if (!isRecord(result.body) || typeof result.body.leaseId !== 'string' || !result.body.leaseId ||
+                    typeof result.body.sequence !== 'number' || !Number.isSafeInteger(result.body.sequence)) {
+                    throw new Error('Invalid silent acquisition response')
+                }
+                const snapshot = parseSilentDeviceState(result.body.device)
+                if (snapshot.instanceId !== instanceId || snapshot.serial !== serial || snapshot.provider.name !== provider) {
+                    throw new Error('session_ended')
+                }
                 if (sequence > result.body.sequence && latestLeaseId !== result.body.leaseId) {
                     throw new Error('session_ended')
                 }
@@ -152,10 +167,10 @@ export function registerSilentNamespace(
 
                 // Replies and broadcasts can arrive through different sockets. Ignore older state.
                 sequence = Math.max(sequence, result.body.sequence ?? -1)
-                sendSnapshot(result.body.device)
+                sendSnapshot(snapshot)
 
                 // Lease credentials stay on the server.
-                done(rc, {body: {device: {...result.body.device, using: true}}})
+                done(rc, {body: {device: {...snapshot, using: true}}})
             }
             catch (err) {
                 fail(rc, err)

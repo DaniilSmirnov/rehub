@@ -23,7 +23,7 @@ import type { GroupDevice } from '@/types/group-device.type'
 import type { QueryObserverResult } from '@tanstack/react-query'
 import type { MobxQueryFactory } from '@/types/mobx-query-factory.type'
 import type { ConflictTableRow } from '@/types/conflict-table-row.type'
-import type { Conflict, GroupListResponseGroupsItem, GroupPayloadClass } from '@/generated/types'
+import type { Conflict, GroupListResponseGroupsItem } from '@/generated/types'
 import type { CurrentUserProfileStore } from '@/store/current-user-profile-store'
 import type { ScheduleData, ScheduleFormErrors, SetScheduleDataArgs } from './types'
 
@@ -154,7 +154,7 @@ export class GroupItemService {
        *  If this check does not prevent an attempt to add busy device,
        *  backend will return the required error.
        *  Alternative: GET endpoint to devices available for adding for a specific group. */
-      if (!isOriginGroup(item.group?.class as GroupPayloadClass)) {
+      if (!isOriginGroup(item.group?.class)) {
         const stop = new Date(item.group?.lifeTime?.stop || '')
         const start = new Date(item.group?.lifeTime?.start || '')
 

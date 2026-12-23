@@ -9,6 +9,7 @@ import { Icon24CancelOutline, Icon24VerticalRectangle9x16Outline, Icon28DevicesO
 
 import { WarningModal } from '@/components/ui/modals'
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { DeviceAudioControl } from '@/components/ui/device-audio-control/device-audio-control'
 import { ScreenQualitySelector } from '@/components/ui/screen-quality-selector'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
@@ -80,6 +81,7 @@ export const DeviceTopBar = observer(() => {
         />
         <ConditionalRender conditions={[device?.platform === 'Android']}>
           <ScreenQualitySelector />
+          <DeviceAudioControl enabled={deviceBySerialStore.session.ready} url={device?.display?.url} />
         </ConditionalRender>
         <Button
           appearance='neutral'

@@ -33,7 +33,7 @@ export class GroupService {
 
     const transaction = this.transactionServiceFactory()
     const { channel: transactionChannel, donePromise: transactionEndPromise } = transaction.initializeTransaction()
-    const invite = (): void =>
+    const invite = (): void => {
       socket.emit('group.invite', serial, transactionChannel, {
         requirements: {
           serial: {
@@ -42,10 +42,11 @@ export class GroupService {
           },
         },
         timeout,
-      }) as never
+      })
+    }
 
     if (!socket.connected) {
-      socket.on('connect', invite)
+      socket.once('connect', invite)
     } else {
       invite()
     }

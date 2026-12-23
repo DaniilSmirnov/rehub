@@ -1,4 +1,4 @@
-import {Transform} from './index.js'
+import { Transform } from './index.js'
 
 /**
  * Serialized function structure
@@ -18,7 +18,7 @@ const FunctionTransform: Transform = {
     lookup: Function,
 
     // Simple and fast function type check
-    shouldTransform: (type: string, obj: any): obj is Function => {
+    shouldTransform: (type: string, obj: unknown): obj is Function => {
         return typeof obj === 'function'
     },
 
@@ -68,10 +68,8 @@ const FunctionTransform: Transform = {
                 })
             }
 
-            if (typeof data.proto === 'string') { // @ts-ignore
-                tempFunc.constructor = {
-                    name: data.proto
-                }
+            if (typeof data.proto === 'string') {
+                Reflect.set(tempFunc, 'constructor', {name: data.proto})
             }
 
             return tempFunc

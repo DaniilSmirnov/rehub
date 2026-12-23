@@ -1,47 +1,48 @@
-import os from 'os'
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
+import os from 'os'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
 import heartbeat from '../base-device/plugins/heartbeat.js'
-import solo from './plugins/solo.js'
-import stream from './plugins/screen/stream.js'
-import capture from './plugins/screen/capture.js'
-import service from './plugins/service.js'
-import browser from './plugins/browser.js'
-import store from './plugins/store.js'
 import airplane from './plugins/airplane.js'
+import browser from './plugins/browser.js'
 import clipboard from './plugins/clipboard.js'
+import install from './plugins/install.js'
 import logcat from './plugins/logcat.js'
 import mute from './plugins/mute.js'
+import capture from './plugins/screen/capture.js'
+import stream from './plugins/screen/stream.js'
+import service from './plugins/service.js'
 import shell from './plugins/shell.js'
+import solo from './plugins/solo.js'
+import store from './plugins/store.js'
 import touch from './plugins/touch/index.js'
-import install from './plugins/install.js'
 
-import group from './plugins/group.js'
-import cleanup from './plugins/cleanup.js'
-import reboot from './plugins/reboot.js'
-import connect from './plugins/connect.js'
-import account from './plugins/account.js'
-import ringer from './plugins/ringer.js'
-import wifi from './plugins/wifi.js'
-import bluetooth from './plugins/bluetooth.js'
-import sd from './plugins/sd.js'
-import filesystem from './plugins/filesystem.js'
-import mobileService from './plugins/mobile-service.js'
-import remotedebug from './plugins/remotedebug.js'
-import {trackModuleReadyness} from './readyness.js'
 import wireutil from '../../wire/util.js'
-import transport from '../base-device/support/transport.js'
-import adb from './support/adb.js'
-import router from '../base-device/support/router.js'
 import {
-    DeviceAbsentMessage,
-    DeviceIntroductionMessage,
-    DeviceRegisteredMessage,
-    ProviderMessage
-} from "../../wire/wire.js";
+DeviceAbsentMessage,
+DeviceIntroductionMessage,
+DeviceRegisteredMessage,
+ProviderMessage
+} from "../../wire/wire.js"
+import router from '../base-device/support/router.js'
+import transport from '../base-device/support/transport.js'
+import account from './plugins/account.js'
+import bluetooth from './plugins/bluetooth.js'
+import cleanup from './plugins/cleanup.js'
+import connect from './plugins/connect.js'
+import filesystem from './plugins/filesystem.js'
+import group from './plugins/group.js'
+import mobileService from './plugins/mobile-service.js'
+import reboot from './plugins/reboot.js'
+import remotedebug from './plugins/remotedebug.js'
+import ringer from './plugins/ringer.js'
+import sd from './plugins/sd.js'
+import wifi from './plugins/wifi.js'
+import { trackModuleReadyness } from './readyness.js'
+import adb from './support/adb.js'
 
-export default (function(options: any) {
+export default (async function<Options extends import('../../types/device-options.js').DeviceOptions>(options: Options) {
     return syrup.serial()
         .dependency(transport)
         .dependency(adb)
@@ -58,10 +59,10 @@ export default (function(options: any) {
             const providerName = options.provider ?? os.hostname()
             const type = await adb.getDevice(options.serial).getState()
 
-            let registerListener: ((...args: any[]) => void) | null = null
+            let registerListener: (() => void) | null = null
             const waitRegister = Promise.race([
-                new Promise(resolve =>
-                    router.on(DeviceRegisteredMessage, registerListener = (...args: any[]) => resolve(args))
+                new Promise<boolean>(resolve =>
+                    router.on(DeviceRegisteredMessage, registerListener = () => resolve(true))
                 ),
                 new Promise((_, reject) =>
                     setTimeout(() => reject(`Registration for device ${options.serial} failed`), 15000))
@@ -71,8 +72,8 @@ export default (function(options: any) {
                 wireutil.global,
                 wireutil.pack(DeviceIntroductionMessage, {
                     serial: options.serial,
-                    // @ts-ignore
-                    status: wireutil.toDeviceStatus(type),
+
+                    status: wireutil.toDeviceStatus(type === 'emulator' ? 'device' : type),
                     provider: ProviderMessage.create({
                         channel: solo.channel,
                         name: providerName
@@ -151,8 +152,8 @@ export default (function(options: any) {
                                     reason
                                 })
                             }
-                            catch (err: any) {
-                                log.warn('Failed to report "%s" state: %s', state, err?.message)
+                            catch (err: unknown) {
+                                log.warn('Failed to report "%s" state: %s', state, formatCaughtError(err))
                             }
                         }
 

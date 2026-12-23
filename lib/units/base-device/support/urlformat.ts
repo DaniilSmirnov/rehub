@@ -9,9 +9,7 @@ export type UrlFormatter = (
     name?: string | null,
 ) => string
 
-interface UrlFormatOptions {
-    [key: string]: unknown
-}
+
 
 const createSlug = (model: string, name: string): string =>
     (name === '' || model.toLowerCase() === name.toLowerCase()) ?
@@ -19,7 +17,7 @@ const createSlug = (model: string, name: string): string =>
         tr.slugify(name + ' ' + model)
 
 export default syrup.serial()
-    .define((options: UrlFormatOptions): UrlFormatter =>
+    .define((options): UrlFormatter =>
         (template, port, model = null, name = null) => {
             const safeModel = model ?? ''
             const safeName = name ?? ''

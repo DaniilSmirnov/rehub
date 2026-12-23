@@ -27,7 +27,7 @@ const setup = async(start: (config: any) => Promise<any>) => {
     const minicap = {run: vi.fn(() => new Bluebird(() => {}))}
     const scrcpy = {available: true, start: vi.fn(start)}
     const producer = await stream.invoke(
-        {serial: 'serial', screenGrabber: 'minicap-apk', screenFrameRate: 20, screenJpegQuality: 80,
+        {serial: 'serial', secret: 'secret', screenGrabber: 'minicap-apk', screenFrameRate: 20, screenJpegQuality: 80,
             needScrcpy: true, scrcpyBitRate: 4_000_000},
         {}, router, minicap, scrcpy, display, {publicPort: 0}, new EventEmitter()
     )

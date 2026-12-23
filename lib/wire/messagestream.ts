@@ -6,7 +6,7 @@ class DelimitedStream extends stream.Transform {
     private _readingLength = true
     private _buffer = Buffer.alloc(0)
 
-    _transform = (chunk: Buffer<ArrayBuffer>, encoding: any, done: () => void) => {
+    _transform = (chunk: Buffer<ArrayBuffer>, encoding: BufferEncoding, done: () => void) => {
         this._buffer = Buffer.concat([this._buffer, chunk])
         while (this._buffer.length) {
             if (this._readingLength) {
@@ -40,18 +40,17 @@ class DelimitedStream extends stream.Transform {
 }
 
 class DelimitingStream extends stream.Transform {
-    _transform = (chunk: Buffer<ArrayBuffer>, encoding: any, done: () => void) => {
+    _transform = (chunk: Buffer<ArrayBuffer>, encoding: BufferEncoding, done: () => void) => {
         let length = chunk.length
         const lengthBytes = []
-        while (length > 0x7f) { // @ts-ignore
+        while (length > 0x7f) {
             lengthBytes.push((1 << 7) + (length & 0x7f))
             length >>= 7
-        } // @ts-ignore
+        }
         lengthBytes.push(length)
         this.push(Buffer.from(lengthBytes))
         this.push(chunk)
         done()
     }
 }
-export {DelimitedStream}
-export {DelimitingStream}
+export { DelimitedStream,DelimitingStream }

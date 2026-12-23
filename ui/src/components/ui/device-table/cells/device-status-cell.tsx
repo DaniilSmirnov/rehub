@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
 import { Button } from '@vkontakte/vkui'
 
+import { DeviceDiagnosticsButton } from '@/components/ui/device-diagnostics/device-diagnostics'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
 import { DeviceState } from '@/types/enums/device-state.enum'
@@ -15,10 +16,11 @@ import type { ListDevice } from '@/types/list-device.type'
 
 type DeviceStatusCellProps = {
   serial: ListDevice['serial']
+  platform?: string
   deviceState: DeviceState
 }
 
-export const DeviceStatusCell = memo(({ serial, deviceState }: DeviceStatusCellProps) => {
+export const DeviceStatusCell = memo(({ serial, deviceState, platform }: DeviceStatusCellProps) => {
   const { t } = useTranslation()
 
   const deviceDisconnection = useInjection(CONTAINER_IDS.deviceDisconnection)
@@ -94,6 +96,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState }: DeviceStatusCellP
           {t('Unhealthy')}
         </Button>
       </ConditionalRender>
+      {(platform === 'Android' || platform === 'iOS') && <DeviceDiagnosticsButton serial={serial} />}
     </>
   )
 })

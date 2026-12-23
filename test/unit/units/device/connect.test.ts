@@ -62,7 +62,7 @@ async function setup(silent: boolean, keys?: string[], publicKeys?: string[]) {
         getProperties: async () => ({'ro.product.name': 'test', 'ro.product.model': 'test', 'ro.product.device': 'test'})}),
     createTcpUsbBridge: (_serial: string, options: any) => { bridgeOptions = options; return server }}
     const connector = {init: (options: any) => { handlers = options.handlers }, stop: vi.fn(async () => {})}
-    await connect.invoke({silent, serial: 'serial', connectPort: 7401}, client, transport, group,
+    await connect.invoke({silent, serial: 'serial', connectPort: 7401, connectUrlPattern: 'adb://localhost:7401'}, client, transport, group,
         {}, () => 'localhost:7401', connector, {model: 'test'}, {name: {id: 'test'}}, {bin: 'minirev', stop: async () => {}})
     group.emit('join', {owner: {email: 'owner@example.test'}, adbKeys: keys, adbPublicKeys: publicKeys})
     // The full keys are parsed asynchronously

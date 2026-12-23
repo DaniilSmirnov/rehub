@@ -1,26 +1,29 @@
+import {requireOptions} from '../../../types/device-options.js'
 import syrup from '@devicefarmer/stf-syrup'
-import wireutil from '../../../wire/util.js'
+import { execFileSync } from 'child_process'
 import logger from '../../../util/logger.js'
-import transport from '../../base-device/support/transport.js'
-import {screenWsUrl} from '../../base-device/support/screen-ws-url.js'
-import {getModelName} from './util/iosutil.js'
-import wdaClient from './wda/client.js'
+import wireutil from '../../../wire/util.js'
 import {
-    BatteryEvent,
-    InitializeIosDeviceState,
-    IosDevicePorts,
-    RotationEvent,
-    SdkIosVersion,
-    SizeIosDevice,
-    UpdateIosDevice
+BatteryEvent,
+InitializeIosDeviceState,
+IosDevicePorts,
+RotationEvent,
+SdkIosVersion,
+SizeIosDevice,
+UpdateIosDevice
 } from '../../../wire/wire.js'
-import {execFileSync} from 'child_process'
-import {describeDevice} from '../support/go-ios.js'
+import { screenWsUrl } from '../../base-device/support/screen-ws-url.js'
+import transport from '../../base-device/support/transport.js'
+import { describeDevice } from '../support/go-ios.js'
+import { getModelName } from './util/iosutil.js'
+import wdaClient from './wda/client.js'
 
 export default syrup.serial()
     .dependency(transport)
     .dependency(wdaClient)
-    .define(async(options, transport, wdaClient) => {
+    .define(async(rawOptions, transport, wdaClient) => {
+        requireOptions(rawOptions, ['screenPort'])
+        const options = rawOptions
         const log = logger.createLogger('device:info')
 
         const deviceInfo = options.iosBackend === 'go-ios' && !options.isSimulator
@@ -63,7 +66,7 @@ export default syrup.serial()
 
 
         wdaClient.on('session', sdk => {
-            if (!sdk) return
+            if (!sdk) {return}
             transport.send([
                 wireutil.global,
                 wireutil.pack(SdkIosVersion, {
@@ -90,7 +93,7 @@ export default syrup.serial()
         })
 
         wdaClient.on('rotation', (orientation, rotationDegrees) => {
-            if (!rotationDegrees) return
+            if (!rotationDegrees) {return}
             transport.send([
                 wireutil.global,
                 wireutil.pack(RotationEvent, {

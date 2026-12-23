@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../util/validation.js'
 //
 // The app-side transport for the ROUTER/DEALER protocol.
 //
@@ -19,11 +20,11 @@
 //       'message'   (channel, body) — a reply (R), matched by TransactionManager;
 //       'broadcast' (body)          — a broadcast-to-app event (B), fed into WireRouter.
 //
-import {EventEmitter} from 'events'
+import { EventEmitter } from 'events'
 import logger from '../util/logger.js'
-import type {DealerSocket} from '../util/zmqsocket.js'
-import {KIND, encodeDeviceFrame, encodeBroadcast, classifyFrames, BROADCAST_ALL, Frames} from './frame.js'
-import {Envelope} from './wire.js'
+import type { DealerSocket } from '../util/zmqsocket.js'
+import { BROADCAST_ALL,Frames,KIND,classifyFrames,encodeBroadcast,encodeDeviceFrame } from './frame.js'
+import { Envelope } from './wire.js'
 
 const log = logger.createLogger('wire:app-transport')
 
@@ -88,21 +89,22 @@ export class AppWire {
 export class AppTransport extends EventEmitter {
     private wire = new AppWire()
     private subscribed = false
+    private subscriptionRefresh?: NodeJS.Timeout
 
     constructor(private dealer: DealerSocket) {
         super()
         this.dealer.on('reconnect', () => {
-            if (this.subscribed) this.sendSubscribe()
+            if (this.subscribed) {this.sendSubscribe()}
         })
         // The dealer may already be connected. Replaying [S] is idempotent, so
         // include the first observed connect rather than risk missing a restart.
         this.dealer.watchReconnect?.({includeInitial: true})
-        this.dealer.on('frames', (frames: Buffer[]) => {
+        this.dealer.on('frames', (frames) => {
             try {
                 this.onFrames(frames)
             }
-            catch (err: any) {
-                log.error('Inbound framing error: %s', err?.message || err)
+            catch (err: unknown) {
+                log.error('Inbound framing error: %s', formatCaughtError(err) || err)
             }
         })
     }
@@ -127,20 +129,25 @@ export class AppTransport extends EventEmitter {
         }
         this.subscribed = true
         this.sendSubscribe()
+        // Control state is idempotent: repair a failed initial send even if no
+        // subsequent connect event occurs (e.g. transient queue saturation).
+        this.subscriptionRefresh = setInterval(() => this.sendSubscribe(), 10000)
+        this.subscriptionRefresh.unref?.()
     }
 
     private sendSubscribe() {
-        this.dealer.send(this.wire.encodeSubscribe()).catch((err: any) =>
+        this.dealer.send(this.wire.encodeSubscribe()).catch((err) =>
             log.warn('Broadcast registration failed: %s', err?.message))
     }
 
     // Send a device-directed command. `envelope` is a packed Envelope buffer
     // (from wireutil.pack/tr); providerName+serial address the device.
-    sendCommand(providerName: string, serial: string, envelope: Uint8Array) {
+    sendCommand(providerName: string, serial: string, envelope: Uint8Array, reportFailure = false) {
         const body = Buffer.isBuffer(envelope) ? envelope : Buffer.from(envelope)
-        this.dealer.send(this.wire.encodeCommand(providerName, serial, body))
-            .catch((err: any) => log.warn('Command to %s/%s undeliverable: %s',
-                providerName, serial, err?.message))
+        const sent = this.dealer.send(this.wire.encodeCommand(providerName, serial, body))
+        if (reportFailure) {return sent}
+        return sent.catch((err) => log.warn('Command to %s/%s undeliverable: %s',
+            providerName, serial, err?.message))
     }
 
     // Publish a broadcast-to-app event. The proxy fans it out to every registered
@@ -149,10 +156,12 @@ export class AppTransport extends EventEmitter {
     sendBroadcast(envelope: Uint8Array, selector?: string) {
         const body = Buffer.isBuffer(envelope) ? envelope : Buffer.from(envelope)
         this.dealer.send(this.wire.encodeBroadcast(body, selector))
-            .catch((err: any) => log.warn('Broadcast undeliverable: %s', err?.message))
+            .catch((err) => log.warn('Broadcast undeliverable: %s', err?.message))
     }
 
     close() {
+        if (this.subscriptionRefresh) {clearInterval(this.subscriptionRefresh)}
+        this.emit('close')
         this.removeAllListeners()
         return this.dealer.close()
     }

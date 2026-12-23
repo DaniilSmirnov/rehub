@@ -1,5 +1,7 @@
-import * as iosutil from '../util/iosutil.js'
+import {isRecord} from '../../../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import EventEmitter from 'events'
+import * as iosutil from '../util/iosutil.js'
 
 export type IOSOrientation = 'PORTRAIT' | 'LANDSCAPE' | 'UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT' | 'UIA_DEVICE_ORIENTATION_PORTRAIT_UPSIDEDOWN'
 export type IOSBatteryState = 'full' | 'unplugged' | 'charging'
@@ -7,14 +9,8 @@ export type IOSSDKVersion = string
 
 export type DisplayInfo = Record<'width' | 'height' | 'scale', number>
 
-type Enumerate<N extends number, Acc extends number[] = []> = Acc['length'] extends N
-    ? Acc[number]
-    : Enumerate<N, [...Acc, Acc['length']]>
-
-type Range<F extends number, T extends number> = Exclude<Enumerate<T>, Enumerate<F>>
-
-type BatteryLevel = Range<0, 100>
-type RotationDegree = Range<0, 270>
+type BatteryLevel = number
+type RotationDegree = 0 | 90 | 180 | 270
 
 type DeviceType = 'iPhone' | 'iPad' | 'Apple TV'
 
@@ -22,7 +18,7 @@ type RequestMethod = 'GET' | 'POST' | 'DELETE'
 interface RequestOptions {
     method: RequestMethod
     uri: string
-    body?: any
+    body?: unknown
 }
 
 interface TouchParams {
@@ -35,7 +31,7 @@ export interface SwipeParams {
     fromY: number
     toX: number
     toY: number
-    duration?: any
+    duration?: number
 }
 
 interface DeviceSize {
@@ -60,7 +56,8 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     private requestTimeout: number = 10_000 // 10 sec
 
     private deviceSize: DeviceSize | null = null
-    private deviceType: DeviceType | null = null
+    private _deviceType: DeviceType | null = null
+    get deviceType(): DeviceType | null { return this._deviceType }
     private displayInfo: DisplayInfo = {
         width: 0,
         height: 0,
@@ -128,13 +125,13 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     setDeviceType(rawType: string) {
         switch (rawType) {
             case 'apple-tv':
-                this.deviceType = 'Apple TV'
+                this._deviceType = 'Apple TV'
                 break
             case 'ipad':
-                this.deviceType = 'iPad'
+                this._deviceType = 'iPad'
                 break
             default:
-                this.deviceType = 'iPhone'
+                this._deviceType = 'iPhone'
         }
     }
 
@@ -150,10 +147,14 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             return
         }
 
-        this.setDeviceType(statusResponse.value.device)
+        const status = statusResponse.value
+        if (!isRecord(status) || typeof status.device !== 'string' || typeof status.ready !== 'boolean') {
+            throw new Error('Invalid WDA status')
+        }
+        this.setDeviceType(status.device)
 
-        this.sessionId = statusResponse.sessionId || null
-        this.ready = statusResponse.value.ready
+        this.sessionId = typeof statusResponse.sessionId === 'string' ? statusResponse.sessionId : null
+        this.ready = status.ready
     }
 
     async requestSession() {
@@ -162,14 +163,19 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             uri: `${this.baseUrl}/session/${this.sessionId}`
         })
 
-        this.sessionId = sessionResponse?.sessionId || null
+        this.sessionId = typeof sessionResponse?.sessionId === 'string' ? sessionResponse.sessionId : null
 
         if (!sessionResponse) {
             return
         }
 
-        this.sdk = sessionResponse.value.capabilities.sdkVersion
-        this.setDeviceType(sessionResponse.value.capabilities.device)
+        const value = sessionResponse.value
+        const capabilities = isRecord(value) ? value.capabilities : undefined
+        if (!isRecord(capabilities) || typeof capabilities.sdkVersion !== 'string' || typeof capabilities.device !== 'string') {
+            throw new Error('Invalid WDA capabilities')
+        }
+        this.sdk = capabilities.sdkVersion
+        this.setDeviceType(capabilities.device)
 
         this.emit('session', this.sdk)
     }
@@ -200,7 +206,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
                 height: width,
                 width: height
             }
-        } else if (this.deviceType === 'Apple TV') {
+        } else if (this._deviceType === 'Apple TV') {
             this.deviceSize = {height, width}
         }
     }
@@ -210,7 +216,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
 
         const processSession = () =>
             Promise.all([
-                ... (this.deviceType !== 'Apple TV' ? [
+                ... (this._deviceType !== 'Apple TV' ? [
                     this.requestOrientation(),
                     this.requestBatteryInfo(),
                     this.requestDisplayInfo()
@@ -229,7 +235,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             body: {capabilities: {}}
         })
 
-        if (sessionResponse?.sessionId) {
+        if (typeof sessionResponse?.sessionId === 'string') {
             this.sessionId = sessionResponse.sessionId
             await processSession()
 
@@ -259,7 +265,10 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             uri: `${this.baseUrl}/session/${this.sessionId}/orientation`
         })
 
-        this.orientation = orientationResponse?.value || null
+        const orientation = orientationResponse?.value
+        this.orientation = orientation === 'PORTRAIT' || orientation === 'LANDSCAPE' ||
+            orientation === 'UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT' || orientation === 'UIA_DEVICE_ORIENTATION_PORTRAIT_UPSIDEDOWN'
+            ? orientation : null
         this.setSize()
     }
 
@@ -273,13 +282,16 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             return
         }
 
-        const batteryState = iosutil.batteryState(batteryInfoResponse.value.state)
-        const batteryLevel = iosutil.batteryLevel(batteryInfoResponse.value.level) as BatteryLevel
+        const battery = batteryInfoResponse.value
+        if (!isRecord(battery) || typeof battery.state !== 'number' ||
+            (typeof battery.level !== 'number' && typeof battery.level !== 'string')) {throw new Error('Invalid WDA battery info')}
+        const batteryState = iosutil.batteryState(battery.state)
+        const batteryLevel = iosutil.batteryLevel(battery.level)
         this.emit('battery', batteryState, batteryLevel)
     }
 
     async requestDisplayInfo() {
-        if (this.displayInfo.width) return
+        if (this.displayInfo.width) {return}
         const displayInfoResponse = await this.handleRequest({
             method: 'GET',
             uri: `${this.baseUrl}/session/${this.sessionId}/wda/screen`
@@ -289,10 +301,11 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             return
         }
 
-        this.displayInfo = {
-            ...(displayInfoResponse?.value?.screenSize || this.displayInfo),
-            scale: displayInfoResponse?.value?.scale || 0,
-        }
+        const value = displayInfoResponse.value
+        if (!isRecord(value)) {throw new Error('Invalid WDA display info')}
+        const size = value.screenSize
+        if (!isRecord(size) || typeof size.width !== 'number' || typeof size.height !== 'number') {throw new Error('Invalid WDA display info')}
+        this.displayInfo = {width: size.width, height: size.height, scale: typeof value.scale === 'number' ? value.scale : 0}
 
         this.emit('display', this.displayInfo)
     }
@@ -307,7 +320,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             value = value.toUpperCase()
         }
 
-        if (this.deviceType === 'Apple TV') {
+        if (this._deviceType === 'Apple TV') {
             const sendKey = (name: string) => this.handleRequest({
                 method: 'POST',
                 uri: `${this.baseUrl}/session/${this.sessionId}/wda/pressButton`,
@@ -362,7 +375,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     async homeBtn() {
-        if (this.deviceType === 'Apple TV') {
+        if (this._deviceType === 'Apple TV') {
             await this.handleRequest({
                 method: 'POST',
                 uri: `${this.baseUrl}/session/${this.sessionId}/wda/pressButton`,
@@ -380,7 +393,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     touchDown(params: TouchParams) {
-        if (this.deviceType === 'Apple TV') return
+        if (this._deviceType === 'Apple TV') {return}
 
         if (this.touchBusy) {
             // WDA is still processing a previous gesture -- drop this one
@@ -395,7 +408,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     touchMove(params: TouchParams) {
-        if (this.touchState === 'idle' || this.deviceType === 'Apple TV') return
+        if (this.touchState === 'idle' || this._deviceType === 'Apple TV') {return}
 
         // Ignore micro-movements (jitter) while still in 'down' state
         const dx = Math.abs(params.x - this.touchStartPos.x)
@@ -412,10 +425,10 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     async touchUp() {
-        if (this.touchState === 'idle') return
+        if (this.touchState === 'idle') {return}
 
         // Apple TV directional input based on touch position
-        if (this.deviceType === 'Apple TV') {
+        if (this._deviceType === 'Apple TV') {
             await this.handleAppleTVTouch()
             this.touchState = 'idle'
             return
@@ -449,7 +462,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     private async performTap() {
-        if (!this.deviceSize) return
+        if (!this.deviceSize) {return}
 
         const x = this.touchStartPos.x * this.deviceSize.width
         const y = this.touchStartPos.y * this.deviceSize.height
@@ -462,7 +475,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     private async performLongPress(durationMs: number) {
-        if (!this.deviceSize) return
+        if (!this.deviceSize) {return}
 
         const x = this.touchStartPos.x * this.deviceSize.width
         const y = this.touchStartPos.y * this.deviceSize.height
@@ -477,7 +490,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     private static readonly MIN_SWIPE_VELOCITY = 500 // points per second
 
     private async performSwipe() {
-        if (!this.deviceSize || this.moveBuffer.length === 0) return
+        if (!this.deviceSize || this.moveBuffer.length === 0) {return}
 
         const w = this.deviceSize.width
         const h = this.deviceSize.height
@@ -503,7 +516,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             const p = this.moveBuffer[i]
             const cross = (p.y - this.touchStartPos.y) * lineDx - (p.x - this.touchStartPos.x) * lineDy
             const cSq = cross * cross
-            if (cSq > maxCrossSq) maxCrossSq = cSq
+            if (cSq > maxCrossSq) {maxCrossSq = cSq}
         }
 
         const isCurved = lineLenSq > 0 && maxCrossSq > WdaClient.CURVE_THRESHOLD_SQ * lineLenSq
@@ -573,12 +586,12 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     private async handleAppleTVTouch() {
-        if (!this.deviceSize) return
+        if (!this.deviceSize) {return}
 
         const x = this.touchStartPos.x * this.deviceSize.width
         const y = this.touchStartPos.y * this.deviceSize.height
 
-        if (x < 0 || y < 0) return
+        if (x < 0 || y < 0) {return}
 
         if (x < 300) {
             await this.pressButtonSendRequest('left')
@@ -610,7 +623,9 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             }
         })
 
-        const {ELEMENT} = response.value[0]
+        const elements = response?.value
+        if (!Array.isArray(elements) || !isRecord(elements[0]) || typeof elements[0].ELEMENT !== 'string') {throw new Error('WDA element not found')}
+        const {ELEMENT} = elements[0]
         await this.handleRequest({
             method: 'POST',
             uri: `${this.baseUrl}/session/${this.sessionId}/element/${ELEMENT}/click`
@@ -648,7 +663,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
     }
 
     async rotation(orientation: IOSOrientation) {
-        if (this.isRotating) return
+        if (this.isRotating) {return}
         this.isRotating = true
         await this.handleRequest({
             method: 'POST',
@@ -660,13 +675,13 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
 
         const rotationDegrees = (
             this.orientation ? iosutil.orientationToDegrees(this.orientation) : 0
-        ) as RotationDegree
+        )
 
         this.emit('rotation', this.orientation, rotationDegrees)
         this.isRotating = false
     }
 
-    async getTreeElements(): Promise<any | null> {
+    async getTreeElements(): Promise<Record<string, unknown> | null> {
         return await this.handleRequest({
             method: 'GET',
             uri: `${this.baseUrl}/source?format=json`
@@ -728,7 +743,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
             return 'No clipboard data'
         }
 
-        return Buffer.from(JSON.parse(response).value, 'base64').toString('utf-8') || 'No clipboard data'
+        return Buffer.from(typeof response.value === 'string' ? response.value : '', 'base64').toString('utf-8') || 'No clipboard data'
     }
 
     /**
@@ -737,9 +752,8 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
      * WDA can have transient failures that shouldn't crash the device connection.
      * The device notifier and lifecycle manager handle fatal errors separately.
      */
-    private handleRequest = async (requestOpt: RequestOptions): Promise<any> => {
-        const isTouchReq = requestOpt.uri.includes('/actions') || requestOpt.uri.includes('/touchAndHold') || requestOpt.uri.includes('/doubleTap') || requestOpt.uri.includes('/pressAndDragWithVelocity')
-        const startMs = isTouchReq ? Date.now() : 0
+    private handleRequest = async (requestOpt: RequestOptions): Promise<Record<string, unknown> | undefined> => {
+
 
         try {
             const response = await fetch(requestOpt.uri, {
@@ -749,12 +763,12 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
                 signal: AbortSignal.timeout(this.requestTimeout)
             })
 
-            const body = await response.json()
-
+            const body: unknown = await response.json()
+            if (!isRecord(body)) {throw new Error('Invalid WDA response')}
             return body
         }
-        catch (err: any) {
-            this.emit('error', new Error(`WDA request error: ${err?.error?.value?.message || err?.message || err}`))
+        catch (err: unknown) {
+            this.emit('error', new Error(`WDA request error: ${formatCaughtError(err) || err}`))
         }
     }
 
@@ -764,14 +778,14 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
 
         switch (key) {
             case 'settings':
-                if (this.deviceType === 'Apple TV') {
+                if (this._deviceType === 'Apple TV') {
                     return aApple('TVSettings')
                 }
 
                 return aApple('Preferences')
 
             case 'store':
-                if (this.deviceType === 'Apple TV') {
+                if (this._deviceType === 'Apple TV') {
                     return aApple('TVAppStore')
                 }
 
@@ -790,7 +804,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
                 return aApple('camera')
 
             case 'search':
-                if (this.deviceType === 'Apple TV') {
+                if (this._deviceType === 'Apple TV') {
                     return aApple('TVSearch')
                 }
 

@@ -14,8 +14,8 @@
     "code:check": "prettier --check \"src/**/*.{ts,tsx,js,css,scss,html}\"",
     "code:format": "prettier --write \"src/**/*.{ts,tsx,js,css,scss,html}\"",
     "code:format:specific-file": "prettier --write",
-    "lint:check": "eslint --max-warnings 0 .",
-    "lint:fix": "eslint --fix .",
+    "lint:check": "eslint --flag unstable_native_nodejs_ts_config --max-warnings 0 .",
+    "lint:fix": "eslint --flag unstable_native_nodejs_ts_config --fix .",
     "stylelint:check": "stylelint \"**/*.{css,scss}\"",
     "stylelint:fix": "stylelint \"**/*.{css,scss}\" --fix",
     "test:unit": "vitest run",
@@ -23,7 +23,7 @@
     "test:unit:report": "vitest --ui",
     "test:unit:coverage": "vitest --ui --coverage.enabled=true",
     "bundle-analyzer": "npx vite-bundle-visualizer --config ./vite.config.ts",
-    "generate-code": "plop",
+    "generate-code": "node ./node_modules/plop/bin/plop.js --plopfile plopfile.mts",
     "generate-api": "orval --config ./orval.config.ts",
     "type-checking": "tsc --p ./tsconfig.app.json --noEmit",
     "postinstall": "npm run build:prod"
@@ -117,5 +117,8 @@
     "workerDirectory": [
       "public"
     ]
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

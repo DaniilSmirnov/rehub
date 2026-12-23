@@ -1,17 +1,18 @@
-import {randomUUID} from 'node:crypto'
-import {isDeepStrictEqual} from 'node:util'
-import type {InactivityMonitor} from '../../../util/inactivity-monitor.js'
-import {reduceSilentSnapshot} from './silent-snapshot.js'
-import type {Any as WireAny} from '../../../wire/google/protobuf/any.js'
-import type {SilentDeviceState} from '../../../wire/silent-device-state.js'
+import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
+import type { InactivityMonitor } from '../../../util/inactivity-monitor.js'
+import { NamedError } from '../../../util/named-error.js'
+import type { Any as WireAny } from '../../../wire/google/protobuf/any.js'
+import type { SilentDeviceState } from '../../../wire/silent-device-state.js'
 import * as wire from '../../../wire/wire.js'
+import { reduceSilentSnapshot } from './silent-snapshot.js'
 
 export interface SilentGroup {
     joinExclusive(owner: {email: string; name: string; group: string}, keys: string[], timeout: number, publicKeys?: string[]): Promise<unknown>
     leaveExclusive(reason: string): Promise<unknown>
 }
 
-export class SilentError extends Error {
+export class SilentError extends NamedError {
     constructor(public code: string) { super(code) }
 }
 
@@ -68,17 +69,19 @@ export class SilentDeviceRuntime {
     }
 
     private checkActor(actor?: wire.SilentActor) {
-        if (!actor?.email) throw new SilentError('unauthorized')
-        if (this.allowedEmails.length && !this.allowedEmails.includes(actor.email)) throw new SilentError('forbidden')
+        if (!actor?.email) {throw new SilentError('unauthorized')}
+        if (this.allowedEmails.length && !this.allowedEmails.includes(actor.email)) {throw new SilentError('forbidden')}
     }
 
     describe(actor: wire.SilentActor) {
         this.checkActor(actor)
         const device = structuredClone(this.state)
         device.using = this.phase === 'owned' && this.owner?.email === actor.email
-        if (!device.using) device.remoteConnectUrl = null
+        if (!device.using) {device.remoteConnectUrl = null}
         return device
     }
+
+    private isPhase(phase: typeof this.phase) {return this.phase === phase}
 
     async acquire(actor: wire.SilentActor, instanceId: string) {
         this.checkActor(actor)
@@ -103,9 +106,9 @@ export class SilentDeviceRuntime {
         }
 
         // A waiting release or shutdown may have started while acquisition completed.
-        if (this.closed) throw new SilentError('device_absent')
+        if (this.closed) {throw new SilentError('device_absent')}
 
-        if (this.releaseTask || (this.phase as string) === 'releasing') {
+        if (this.releaseTask || this.isPhase('releasing')) {
             throw new SilentError('busy')
         }
 
@@ -123,7 +126,7 @@ export class SilentDeviceRuntime {
         this.acquireTask = this.acquireLease(actor, this.group)
         await this.acquireTask
 
-        if (this.closed || this.releaseTask || (this.phase as string) !== 'owned') {
+        if (this.closed || this.releaseTask || !this.isPhase('owned')) {
             throw new SilentError('session_ended')
         }
 
@@ -226,8 +229,8 @@ export class SilentDeviceRuntime {
         update.patch.ready = !this.failed && !this.closed && this.reportedReady && !!display?.url
 
         // Repeated battery/status reports must not serialize and broadcast an unchanged snapshot.
-        const changed = (Object.keys(update.patch) as Array<keyof SilentDeviceState>)
-            .some(key => !isDeepStrictEqual(this.state[key], update.patch[key]))
+        const changed = Object.entries(update.patch)
+            .some(([key, value]) => !isDeepStrictEqual(Reflect.get(this.state, key), value))
 
         if (changed) {
             Object.assign(this.state, update.patch)

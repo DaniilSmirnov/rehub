@@ -1,67 +1,67 @@
+import {isRecord} from '../../../util/validation.js'
+import type { MessageType } from '@protobuf-ts/runtime'
 import _ from 'lodash'
-import type {Socket} from 'socket.io'
-import type {MessageType} from '@protobuf-ts/runtime'
 import {
-    ShellCommandMessage,
-    KeyDownMessage,
-    KeyUpMessage,
-    KeyPressMessage,
-    TouchDownMessage,
-    TouchMoveMessage,
-    TouchMoveIosMessage,
-    TouchUpMessage,
-    TouchCommitMessage,
-    TouchResetMessage,
-    GestureStartMessage,
-    GestureStopMessage,
-    TypeMessage,
-    TapDeviceTreeElement,
-    RotateMessage,
-    ChangeQualityMessage,
-    ShellKeepAliveMessage,
-    UninstallIosMessage,
-    UnlockDeviceMessage,
-    DashboardOpenMessage,
-    AirplaneSetMessage,
-    PasteMessage,
-    CopyMessage,
-    PhysicalIdentifyMessage,
-    RebootMessage,
-    AccountCheckMessage,
-    AccountRemoveMessage,
-    AccountAddMenuMessage,
-    AccountAddMessage,
-    AccountGetMessage,
-    SdStatusMessage,
-    RingerSetMessage,
-    RingerGetMessage,
-    WifiSetEnabledMessage,
-    WifiGetStatusMessage,
-    BluetoothSetEnabledMessage,
-    BluetoothGetStatusMessage,
-    BluetoothCleanBondedMessage,
-    GetIosTreeElements,
-    InstallMessage,
-    UninstallMessage,
-    LaunchDeviceApp,
-    GetInstalledApplications,
-    KillDeviceApp,
-    TerminateDeviceApp,
-    GetAppAssetsList,
-    GetAppAsset,
-    GetAppHTML,
-    GetAppInspectServerUrl,
-    LogcatStartMessage,
-    LogcatStopMessage,
-    ConnectStartMessage,
-    ConnectStopMessage,
-    BrowserOpenMessage,
-    BrowserClearMessage,
-    StoreOpenMessage,
-    FileSystemGetMessage,
-    FileSystemListMessage
+AccountAddMenuMessage,
+AccountAddMessage,
+AccountCheckMessage,
+AccountGetMessage,
+AccountRemoveMessage,
+AirplaneSetMessage,
+BluetoothCleanBondedMessage,
+BluetoothGetStatusMessage,
+BluetoothSetEnabledMessage,
+BrowserClearMessage,
+BrowserOpenMessage,
+ChangeQualityMessage,
+ConnectStartMessage,
+ConnectStopMessage,
+CopyMessage,
+DashboardOpenMessage,
+FileSystemGetMessage,
+FileSystemListMessage,
+GestureStartMessage,
+GestureStopMessage,
+GetAppAsset,
+GetAppAssetsList,
+GetAppHTML,
+GetAppInspectServerUrl,
+GetInstalledApplications,
+GetIosTreeElements,
+InstallMessage,
+KeyDownMessage,
+KeyPressMessage,
+KeyUpMessage,
+KillDeviceApp,
+LaunchDeviceApp,
+LogcatStartMessage,
+LogcatStopMessage,
+PasteMessage,
+PhysicalIdentifyMessage,
+RebootMessage,
+RingerGetMessage,
+RingerSetMessage,
+RotateMessage,
+SdStatusMessage,
+ShellCommandMessage,
+ShellKeepAliveMessage,
+StoreOpenMessage,
+TapDeviceTreeElement,
+TerminateDeviceApp,
+TouchCommitMessage,
+TouchDownMessage,
+TouchMoveIosMessage,
+TouchMoveMessage,
+TouchResetMessage,
+TouchUpMessage,
+TypeMessage,
+UninstallIosMessage,
+UninstallMessage,
+UnlockDeviceMessage,
+WifiGetStatusMessage,
+WifiSetEnabledMessage
 } from '../../../wire/wire.js'
-import {parseLogcatFilters} from './logcatFilters.js'
+import { parseLogcatFilters } from './logcatFilters.js'
 
 export interface DeviceCommandOptions {
     timeout?: number
@@ -81,116 +81,198 @@ export interface DeviceCommands {
     release(serial: string, responseChannel: string, request: DeviceGroupRequest): Promise<void>
 }
 
-export function registerDeviceCommands(socket: Socket, commands: DeviceCommands, jwt: string) {
+type PayloadParser<T> = (value: unknown) => T | null
+const messagePayload = <T extends object>(type: MessageType<T>): PayloadParser<T> =>
+    value => type.isAssignable(value) ? value : null
+const noPayload = () => ({})
+const parseShell = (value: unknown) => {
+    if (!isRecord(value)) {return null}
+    const payload = {...value, timeout: value.timeout ?? 0}
+    return ShellCommandMessage.isAssignable(payload) ? payload : null
+}
+const parseIosMove = (value: unknown) => {
+    if (!isRecord(value)) {return null}
+    const payload = {...value, duration: value.duration ?? 0}
+    return TouchMoveIosMessage.isAssignable(payload) ? payload : null
+}
+const parseInstall = (value: unknown) => {
+    if (!isRecord(value) || typeof value.href !== 'string'
+        || (value.launch !== undefined && typeof value.launch !== 'boolean')) {
+        return null
+    }
+    return {href: value.href, launch: value.launch, manifest: value.manifest}
+}
+const parseFile = (value: unknown) => isRecord(value) && typeof value.file === 'string' ? {file: value.file} : null
+const parseKill = (value: unknown) => {
+    if (value === undefined) { return {} }
+    return isRecord(value) && (value.force === undefined || typeof value.force === 'boolean')
+        ? {force: value.force} : null
+}
+const parseLogcatPayload = (value: unknown) => isRecord(value) ? value : null
+const parseGroupRequest = (value: unknown): DeviceGroupRequest | null => {
+    if (value === undefined) {return {requirements: {}}}
+    if (!isRecord(value) || (value.requirements !== undefined && !isRecord(value.requirements))
+        || (value.timeout !== undefined && (typeof value.timeout !== 'number' || !Number.isFinite(value.timeout) || value.timeout < 0))) {
+        return null
+    }
+    const requirements: DeviceGroupRequest['requirements'] = {}
+    for (const [key, rule] of Object.entries(value.requirements ?? {})) {
+        if (!isRecord(rule) || typeof rule.value !== 'string'
+            || (rule.match !== 'semver' && rule.match !== 'glob' && rule.match !== 'exact')) {
+            return null
+        }
+        Object.defineProperty(requirements, key, {value: {value: rule.value, match: rule.match}, enumerable: true})
+    }
+    return {requirements, timeout: value.timeout}
+}
+
+export interface DeviceCommandSocket {
+    on(event: string, handler: (...args: unknown[]) => unknown): unknown
+    emit(event: string, ...args: unknown[]): unknown
+}
+
+export function registerDeviceCommands(socket: DeviceCommandSocket, commands: DeviceCommands, jwt: string) {
+    const listen = <T>(event: string, reply: boolean, parse: PayloadParser<T>,
+        handle: (serial: string, channel: string, data: T) => unknown) => {
+        socket.on(event, (...args: unknown[]) => {
+            const [serial, channel] = args
+            const fail = (error: string) => {
+                if (reply && typeof channel === 'string') {
+                    socket.emit('tx.done', channel, {source: serial, success: false, data: error})
+                }
+            }
+            if (typeof serial !== 'string' || !serial || serial.includes('\0')
+                || (reply && (typeof channel !== 'string' || !channel))) {
+                fail('invalid_arguments')
+                return
+            }
+            const payload = parse(args[reply ? 2 : 1])
+            if (payload === null) {
+                fail('invalid_arguments')
+                return
+            }
+            try {
+                return Promise.resolve(handle(serial, reply && typeof channel === 'string' ? channel : '', payload))
+                    .catch(() => fail('fail'))
+            }
+            catch {
+                fail('invalid_arguments')
+            }
+        })
+    }
+    const onFire = <T>(event: string, parse: PayloadParser<T>, handler: (serial: string, data: T) => unknown) =>
+        listen(event, false, parse, (serial, _channel, data) => handler(serial, data))
+    const onTx = <T>(event: string, parse: PayloadParser<T>, handler: (serial: string, channel: string, data: T) => unknown) =>
+        listen(event, true, parse, handler)
     const {send: sendOwned, run: runTx} = commands
-    const createKeyHandler = (type: MessageType<{key: string}>) => (serial: string, data: any) => {
+    const createKeyHandler = (type: MessageType<{key: string}>) => (serial: string, data: {key: string}) => {
         sendOwned(serial, type, {key: data.key}).catch(() => {})
     }
     // Touch / input events (fire-and-forget to the owned device).
-    socket.on('input.touchDown', (serial: string, data: any) => {
+    onFire('input.touchDown', messagePayload(TouchDownMessage), (serial, data) => {
         sendOwned(serial, TouchDownMessage, {
             seq: data.seq, contact: data.contact, x: data.x, y: data.y, pressure: data.pressure
         }).catch(() => {})
     })
-    socket.on('input.touchMove', (serial: string, data: any) => {
+    onFire('input.touchMove', messagePayload(TouchMoveMessage), (serial, data) => {
         sendOwned(serial, TouchMoveMessage, {
             seq: data.seq, contact: data.contact, x: data.x, y: data.y, pressure: data.pressure
         }).catch(() => {})
     })
-    socket.on('input.touchMoveIos', (serial: string, data: any) => {
+    onFire('input.touchMoveIos', parseIosMove, (serial, data) => {
         sendOwned(serial, TouchMoveIosMessage, {
             toX: data.toX, toY: data.toY, fromX: data.fromX, fromY: data.fromY, duration: data.duration || 0
         }).catch(() => {})
     })
-    socket.on('tapDeviceTreeElement', (serial: string, data: any) => {
+    onFire('tapDeviceTreeElement', messagePayload(TapDeviceTreeElement), (serial, data) => {
         sendOwned(serial, TapDeviceTreeElement, {label: data.label}).catch(() => {})
     })
-    socket.on('input.touchUp', (serial: string, data: any) => {
+    onFire('input.touchUp', messagePayload(TouchUpMessage), (serial, data) => {
         sendOwned(serial, TouchUpMessage, {seq: data.seq, contact: data.contact}).catch(() => {})
     })
-    socket.on('input.touchCommit', (serial: string, data: any) => {
+    onFire('input.touchCommit', messagePayload(TouchCommitMessage), (serial, data) => {
         sendOwned(serial, TouchCommitMessage, {seq: data.seq}).catch(() => {})
     })
-    socket.on('input.touchReset', (serial: string, data: any) => {
+    onFire('input.touchReset', messagePayload(TouchResetMessage), (serial, data) => {
         sendOwned(serial, TouchResetMessage, {seq: data.seq}).catch(() => {})
     })
-    socket.on('input.gestureStart', (serial: string, data: any) => {
+    onFire('input.gestureStart', messagePayload(GestureStartMessage), (serial, data) => {
         sendOwned(serial, GestureStartMessage, {seq: data.seq}).catch(() => {})
     })
-    socket.on('input.gestureStop', (serial: string, data: any) => {
+    onFire('input.gestureStop', messagePayload(GestureStopMessage), (serial, data) => {
         sendOwned(serial, GestureStopMessage, {seq: data.seq}).catch(() => {})
     })
 
-    socket.on('input.keyDown', createKeyHandler(KeyDownMessage))
-    socket.on('input.keyUp', createKeyHandler(KeyUpMessage))
-    socket.on('input.keyPress', createKeyHandler(KeyPressMessage))
+    onFire('input.keyDown', messagePayload(KeyDownMessage), createKeyHandler(KeyDownMessage))
+    onFire('input.keyUp', messagePayload(KeyUpMessage), createKeyHandler(KeyUpMessage))
+    onFire('input.keyPress', messagePayload(KeyPressMessage), createKeyHandler(KeyPressMessage))
 
-    socket.on('input.type', (serial: string, data: any) => {
+    onFire('input.type', messagePayload(TypeMessage), (serial, data) => {
         sendOwned(serial, TypeMessage, {text: data.text}).catch(() => {})
     })
-    socket.on('display.rotate', (serial: string, data: any) => {
+    onFire('display.rotate', messagePayload(RotateMessage), (serial, data) => {
         sendOwned(serial, RotateMessage, {rotation: data.rotation}).catch(() => {})
     })
-    socket.on('quality.change', (serial: string, data: any) => {
+    onFire('quality.change', messagePayload(ChangeQualityMessage), (serial, data) => {
         sendOwned(serial, ChangeQualityMessage, {quality: data.quality}).catch(() => {})
     })
 
     // Transactions. Each takes (serial, responseChannel, [data]).
-    socket.on('airplane.set', (serial: string, rc: string, data: any) =>
+    onTx('airplane.set', messagePayload(AirplaneSetMessage), (serial, rc, data) =>
         runTx(serial, rc, AirplaneSetMessage, {enabled: data.enabled}))
-    socket.on('clipboard.paste', (serial: string, rc: string, data: any) =>
+    onTx('clipboard.paste', messagePayload(PasteMessage), (serial, rc, data) =>
         runTx(serial, rc, PasteMessage, {text: data.text}))
-    socket.on('clipboard.copy', (serial: string, rc: string) =>
+    onTx('clipboard.copy', noPayload, (serial, rc) =>
         runTx(serial, rc, CopyMessage, {}))
-    socket.on('clipboard.copyIos', (serial: string, rc: string) =>
+    onTx('clipboard.copyIos', noPayload, (serial, rc) =>
         runTx(serial, rc, CopyMessage, {}))
-    socket.on('device.identify', (serial: string, rc: string) =>
+    onTx('device.identify', noPayload, (serial, rc) =>
         runTx(serial, rc, PhysicalIdentifyMessage, {}, {requireOwned: false}))
-    socket.on('device.reboot', (serial: string, rc: string) =>
+    onTx('device.reboot', noPayload, (serial, rc) =>
         runTx(serial, rc, RebootMessage, {}))
-    socket.on('device.rebootIos', (serial: string, rc: string) =>
+    onTx('device.rebootIos', noPayload, (serial, rc) =>
         runTx(serial, rc, RebootMessage, {}))
-    socket.on('account.check', (serial: string, rc: string, data: any) =>
+    onTx('account.check', messagePayload(AccountCheckMessage), (serial, rc, data) =>
         runTx(serial, rc, AccountCheckMessage, {type: data.type, account: data.account}))
-    socket.on('account.remove', (serial: string, rc: string, data: any) =>
+    onTx('account.remove', messagePayload(AccountRemoveMessage), (serial, rc, data) =>
         runTx(serial, rc, AccountRemoveMessage, {type: data.type, account: data.account}))
-    socket.on('account.addmenu', (serial: string, rc: string) =>
+    onTx('account.addmenu', noPayload, (serial, rc) =>
         runTx(serial, rc, AccountAddMenuMessage, {}))
-    socket.on('account.add', (serial: string, rc: string, data: any) =>
+    onTx('account.add', messagePayload(AccountAddMessage), (serial, rc, data) =>
         runTx(serial, rc, AccountAddMessage, {user: data.user, password: data.password}))
-    socket.on('account.get', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, AccountGetMessage, {type: data.type}, {requireOwned: false}))
-    socket.on('sd.status', (serial: string, rc: string) =>
+    onTx('account.get', messagePayload(AccountGetMessage), (serial, rc, data) =>
+        runTx(serial, rc, AccountGetMessage, {type: data.type}))
+    onTx('sd.status', noPayload, (serial, rc) =>
         runTx(serial, rc, SdStatusMessage, {}))
-    socket.on('ringer.set', (serial: string, rc: string, data: any) =>
+    onTx('ringer.set', messagePayload(RingerSetMessage), (serial, rc, data) =>
         runTx(serial, rc, RingerSetMessage, {mode: data.mode}))
-    socket.on('ringer.get', (serial: string, rc: string) =>
+    onTx('ringer.get', noPayload, (serial, rc) =>
         runTx(serial, rc, RingerGetMessage, {}))
-    socket.on('wifi.set', (serial: string, rc: string, data: any) =>
+    onTx('wifi.set', messagePayload(WifiSetEnabledMessage), (serial, rc, data) =>
         runTx(serial, rc, WifiSetEnabledMessage, {enabled: data.enabled}))
-    socket.on('wifi.get', (serial: string, rc: string) =>
+    onTx('wifi.get', noPayload, (serial, rc) =>
         runTx(serial, rc, WifiGetStatusMessage, {}))
-    socket.on('bluetooth.set', (serial: string, rc: string, data: any) =>
+    onTx('bluetooth.set', messagePayload(BluetoothSetEnabledMessage), (serial, rc, data) =>
         runTx(serial, rc, BluetoothSetEnabledMessage, {enabled: data.enabled}))
-    socket.on('bluetooth.get', (serial: string, rc: string) =>
+    onTx('bluetooth.get', noPayload, (serial, rc) =>
         runTx(serial, rc, BluetoothGetStatusMessage, {}))
-    socket.on('bluetooth.cleanBonds', (serial: string, rc: string) =>
+    onTx('bluetooth.cleanBonds', noPayload, (serial, rc) =>
         runTx(serial, rc, BluetoothCleanBondedMessage, {}))
 
-    socket.on('group.invite', commands.acquire)
-    socket.on('group.kick', commands.release)
+    onTx('group.invite', parseGroupRequest, commands.acquire)
+    onTx('group.kick', parseGroupRequest, commands.release)
 
-    socket.on('getTreeElementsIos', (serial: string, rc: string) =>
-        runTx(serial, rc, GetIosTreeElements, {}, {requireOwned: false}))
+    onTx('getTreeElementsIos', noPayload, (serial, rc) =>
+        runTx(serial, rc, GetIosTreeElements, {}))
 
-    socket.on('shell.command', (serial: string, rc: string, data: any) =>
+    onTx('shell.command', parseShell, (serial, rc, data) =>
         runTx(serial, rc, ShellCommandMessage, {command: data.command, timeout: data.timeout}))
 
-    socket.on('shell.keepalive', (serial: string, data: any) => {
+    onFire('shell.keepalive', messagePayload(ShellKeepAliveMessage), (serial, data) => {
         sendOwned(serial, ShellKeepAliveMessage, {timeout: data.timeout}).catch(() => {})
     })
 
-    socket.on('device.install', (serial: string, rc: string, data: any) =>
+    onTx('device.install', parseInstall, (serial, rc, data) =>
         runTx(serial, rc, InstallMessage, {
             href: data.href,
             launch: data.launch === true,
@@ -199,7 +281,7 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
             installFlags: ['-r'],
             jwt
         }))
-    socket.on('device.installIos', (serial: string, rc: string, data: any) =>
+    onTx('device.installIos', parseInstall, (serial, rc, data) =>
         runTx(serial, rc, InstallMessage, {
             href: data.href,
             launch: data.launch === true,
@@ -208,35 +290,35 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
             installFlags: [],
             jwt
         }))
-    socket.on('device.uninstall', (serial: string, rc: string, data: any) =>
+    onTx('device.uninstall', messagePayload(UninstallMessage), (serial, rc, data) =>
         runTx(serial, rc, UninstallMessage, {packageName: data.packageName}))
-    socket.on('device.uninstallIos', (serial: string, rc: string, data: any) =>
+    onTx('device.uninstallIos', messagePayload(UninstallIosMessage), (serial, rc, data) =>
         runTx(serial, rc, UninstallIosMessage, {packageName: data.packageName}))
-    socket.on('device.launchApp', (serial: string, rc: string, data: any) =>
+    onTx('device.launchApp', messagePayload(LaunchDeviceApp), (serial, rc, data) =>
         runTx(serial, rc, LaunchDeviceApp, {pkg: data.pkg}))
 
-    socket.on('device.unlockDevice', (serial: string) => {
+    onFire('device.unlockDevice', noPayload, (serial) => {
         sendOwned(serial, UnlockDeviceMessage, {}).catch(() => {})
     })
 
     const getApps = (serial: string, rc: string) =>
         runTx(serial, rc, GetInstalledApplications, {})
     // Preserve the original debounce on the app list fetch.
-    socket.on('device.getApps', _.debounce(getApps, 500))
+    onTx('device.getApps', noPayload, _.debounce(getApps, 500))
 
-    socket.on('app.kill', (serial: string, rc: string, data: any) =>
+    onTx('app.kill', parseKill, (serial, rc, data) =>
         runTx(serial, rc, data?.force ? KillDeviceApp : TerminateDeviceApp, {}))
-    socket.on('app.getAssetList', (serial: string, rc: string) =>
+    onTx('app.getAssetList', noPayload, (serial, rc) =>
         runTx(serial, rc, GetAppAssetsList, {}))
-    socket.on('app.getAsset', (serial: string, rc: string, data: any) =>
+    onTx('app.getAsset', messagePayload(GetAppAsset), (serial, rc, data) =>
         runTx(serial, rc, GetAppAsset, {url: data.url}))
-    socket.on('app.getAppHTML', (serial: string, rc: string) =>
+    onTx('app.getAppHTML', noPayload, (serial, rc) =>
         runTx(serial, rc, GetAppHTML, {}))
-    socket.on('app.getInspectServerUrl', (serial: string, rc: string) =>
+    onTx('app.getInspectServerUrl', noPayload, (serial, rc) =>
         runTx(serial, rc, GetAppInspectServerUrl, {}))
 
     const startLogcat = (serial: string, rc: string, data: unknown) => {
-        const filters = parseLogcatFilters((data as {filters?: unknown} | null)?.filters)
+        const filters = parseLogcatFilters(isRecord(data) ? data.filters : undefined)
         if (!filters) {
             socket.emit('tx.done', rc, {
                 source: serial,
@@ -247,43 +329,43 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
         }
         return runTx(serial, rc, LogcatStartMessage, {filters})
     }
-    socket.on('logcat.start', startLogcat)
-    socket.on('logcat.startIos', startLogcat)
-    socket.on('logcat.stop', (serial: string, rc: string) =>
+    onTx('logcat.start', parseLogcatPayload, startLogcat)
+    onTx('logcat.startIos', parseLogcatPayload, startLogcat)
+    onTx('logcat.stop', noPayload, (serial, rc) =>
         runTx(serial, rc, LogcatStopMessage, {}))
-    socket.on('logcat.stopIos', (serial: string, rc: string) =>
+    onTx('logcat.stopIos', noPayload, (serial, rc) =>
         runTx(serial, rc, LogcatStopMessage, {}))
 
-    socket.on('connect.start', (serial: string, rc: string) =>
-        runTx(serial, rc, ConnectStartMessage, {}, {requireOwned: false}))
-    socket.on('connect.startIos', (serial: string, rc: string) =>
-        runTx(serial, rc, ConnectStartMessage, {}, {requireOwned: false}))
-    socket.on('connect.stop', (serial: string, rc: string) =>
-        runTx(serial, rc, ConnectStopMessage, {}, {requireOwned: false}))
+    onTx('connect.start', noPayload, (serial, rc) =>
+        runTx(serial, rc, ConnectStartMessage, {}))
+    onTx('connect.startIos', noPayload, (serial, rc) =>
+        runTx(serial, rc, ConnectStartMessage, {}))
+    onTx('connect.stop', noPayload, (serial, rc) =>
+        runTx(serial, rc, ConnectStopMessage, {}))
 
-    socket.on('browser.open', (serial: string, rc: string, data: any) =>
+    onTx('browser.open', messagePayload(BrowserOpenMessage), (serial, rc, data) =>
         runTx(serial, rc, BrowserOpenMessage, {url: data.url, browser: data.browser}))
-    socket.on('browser.openIos', (serial: string, rc: string, data: any) =>
+    onTx('browser.openIos', messagePayload(BrowserOpenMessage), (serial, rc, data) =>
         runTx(serial, rc, BrowserOpenMessage, {url: data.url, browser: data.browser}))
-    socket.on('browser.clear', (serial: string, rc: string, data: any) =>
+    onTx('browser.clear', messagePayload(BrowserClearMessage), (serial, rc, data) =>
         runTx(serial, rc, BrowserClearMessage, {browser: data.browser}))
 
-    socket.on('store.open', (serial: string, rc: string) =>
+    onTx('store.open', noPayload, (serial, rc) =>
         runTx(serial, rc, StoreOpenMessage, {}))
-    socket.on('store.openIos', (serial: string, rc: string) =>
+    onTx('store.openIos', noPayload, (serial, rc) =>
         runTx(serial, rc, StoreOpenMessage, {}))
 
-    socket.on('settings.open', (serial: string) => {
+    onFire('settings.open', noPayload, (serial) => {
         sendOwned(serial, DashboardOpenMessage, {}).catch(() => {})
     })
 
-    socket.on('fs.retrieve', (serial: string, rc: string, data: any) =>
-        runTx(serial, rc, FileSystemGetMessage, {file: data.file, jwt}, {requireOwned: false}))
-    socket.on('fs.list', (serial: string, rc: string, data: any) =>
+    onTx('fs.retrieve', parseFile, (serial, rc, data) =>
+        runTx(serial, rc, FileSystemGetMessage, {file: data.file, jwt}))
+    onTx('fs.list', messagePayload(FileSystemListMessage), (serial, rc, data) =>
         runTx(serial, rc, FileSystemListMessage, {dir: data.dir}))
-    socket.on('fs.listIos', (serial: string, rc: string, data: any) =>
+    onTx('fs.listIos', messagePayload(FileSystemListMessage), (serial, rc, data) =>
         runTx(serial, rc, FileSystemListMessage, {dir: data.dir}))
-    socket.on('fs.retrieveIos', (serial: string, rc: string, data: any) =>
+    onTx('fs.retrieveIos', parseFile, (serial, rc, data) =>
         runTx(serial, rc, FileSystemGetMessage, {file: data.file, jwt}))
 
 }

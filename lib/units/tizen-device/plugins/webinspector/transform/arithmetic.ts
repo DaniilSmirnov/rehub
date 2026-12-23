@@ -1,4 +1,4 @@
-import {Transform} from './index.js'
+import { Transform } from './index.js'
 
 const enum ArithmeticType {
     infinity = 0,
@@ -16,8 +16,8 @@ const ArithmeticTransform: Transform = {
     type: 'Arithmetic',
     lookup: Number,
 
-    shouldTransform: (type: string, value: any): value is number => {
-        return type === 'number' &&
+    shouldTransform: (type: string, value: unknown): value is number => {
+        return typeof value === 'number' &&
                (value === Infinity || value === -Infinity || isMinusZero(value))
     },
 
@@ -40,7 +40,7 @@ const ArithmeticTransform: Transform = {
         case ArithmeticType.minusZero:
             return -0
         default:
-            return data as number
+            throw new TypeError('Invalid arithmetic value')
         }
     }
 }

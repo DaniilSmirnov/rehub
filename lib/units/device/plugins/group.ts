@@ -1,12 +1,13 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../util/logger.js'
 import * as grouputil from '../../../util/grouputil.js'
-import solo from './solo.js'
-import identity from './util/identity.js'
-import service from './service.js'
+import logger from '../../../util/logger.js'
+import group from '../../base-device/plugins/group.js'
 import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
-import group from '../../base-device/plugins/group.js'
+import service from './service.js'
+import solo from './solo.js'
+import identity from './util/identity.js'
 
 export default syrup.serial()
     .dependency(solo)
@@ -15,10 +16,10 @@ export default syrup.serial()
     .dependency(router)
     .dependency(transport)
     .dependency(group)
-    .define(async(options, solo, ident, /** @type {any} */ service, router, transport, group) => {
+    .define(async(options, solo, ident, service, router, transport, group) => {
         const log = logger.createLogger('device:plugins:group')
 
-        group.setCheckBeforeAction(async(message: any) =>
+        group.setCheckBeforeAction(async(message) =>
             !message.requirements || grouputil.match(ident, message.requirements)
         )
 
@@ -63,8 +64,8 @@ export default syrup.serial()
                     ])
                 }
             }
-            catch (err: any) {
-                log.error('Clear device on group.leave failed: %s', err?.message)
+            catch (err: unknown) {
+                log.error('Clear device on group.leave failed: %s', formatCaughtError(err))
             }
             finally {
                 service.releaseWakeLock()

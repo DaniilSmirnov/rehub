@@ -28,7 +28,7 @@ import { ScheduleFormFields } from './types'
 import styles from './schedule.module.css'
 
 import type { FormEvent } from 'react'
-import type { GroupListResponseGroupsItem, GroupPayloadClass } from '@/generated/types'
+import type { GroupListResponseGroupsItem } from '@/generated/types'
 
 type ScheduleProps = {
   group?: GroupListResponseGroupsItem
@@ -82,7 +82,7 @@ export const Schedule = observer(({ group }: ScheduleProps) => {
             options={isAdmin ? ADMIN_CLASS_OPTIONS : USER_CLASS_OPTIONS}
             value={groupClass}
             onChange={(value) => {
-              groupItemService.setScheduleData('groupClass', value as GroupPayloadClass)
+              groupItemService.setScheduleData('groupClass', value)
             }}
           />
         </FormItem>

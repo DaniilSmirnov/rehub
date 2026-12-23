@@ -1,13 +1,14 @@
+import { spawn } from 'child_process'
 import EventEmitter from 'node:events'
-import {spawn} from 'child_process'
 import usb from 'usb-hotplug'
-import {listDevicesArgs, parseDeviceList, runGoIos} from '../ios-device/support/go-ios.js'
+import { listDevicesArgs,parseDeviceList,runGoIos } from '../ios-device/support/go-ios.js'
 
 type IsSimulator = boolean
 
 interface IOSSimEvents {
     attached: [string, IsSimulator]
     detached: [string, IsSimulator]
+    error: [Error]
 }
 
 export default class IOSObserver extends EventEmitter<IOSSimEvents> {
@@ -15,6 +16,9 @@ export default class IOSObserver extends EventEmitter<IOSSimEvents> {
 
     private sims = new Set<string>()
     private usbListenerStarted = false
+    private physicalDevices = new Set<string>()
+    private stopped = false
+    private refreshing: Promise<void> | null = null
     listnerInterval: NodeJS.Timeout | undefined
 
     private goIosDevices = new Set<string>()
@@ -27,6 +31,7 @@ export default class IOSObserver extends EventEmitter<IOSSimEvents> {
 
     async processGoIosDevices(): Promise<void> {
         const devices = parseDeviceList(await runGoIos(this.goIosPath!, listDevicesArgs(), 15_000))
+        if (this.stopped) {return}
 
         for (const udid of Array.from(this.goIosDevices)) {
             if (!devices.includes(udid)) {
@@ -55,7 +60,7 @@ export default class IOSObserver extends EventEmitter<IOSSimEvents> {
 
             let output = ''
 
-            proc.stdout?.on('data', (data: Buffer) => {
+            proc.stdout?.on('data', (data) => {
                 output += data.toString()
             })
 
@@ -78,6 +83,7 @@ export default class IOSObserver extends EventEmitter<IOSSimEvents> {
 
     async processSimulators(): Promise<void> {
         const devices = await this.getXCRunSimctlDevices()
+        if (this.stopped) {return}
 
         for (const udid of Array.from(this.sims)) {
             if (!devices.includes(udid)) {
@@ -104,56 +110,72 @@ export default class IOSObserver extends EventEmitter<IOSSimEvents> {
         return serial
     }
 
+    hasDevice(udid: string): boolean {
+        return this.sims.has(udid) || this.physicalDevices.has(udid) || this.goIosDevices.has(udid)
+    }
+
+    private scanPhysicalDevices(): void {
+        const devices = new Set<string>()
+        for (const device of usb.listDevices()) {
+            if (device.serialNumber && !device.interfaces.length && device.vendorId === this.APPLE_VENDOR_ID) {
+                devices.add(this.formatUDID(device.serialNumber))
+            }
+        }
+        for (const udid of this.physicalDevices) {
+            if (!devices.has(udid)) {
+                this.physicalDevices.delete(udid)
+                this.emit('detached', udid, false)
+            }
+        }
+        for (const udid of devices) {
+            if (!this.physicalDevices.has(udid)) {
+                this.physicalDevices.add(udid)
+                this.emit('attached', udid, false)
+            }
+        }
+    }
+
+    refresh(): Promise<void> {
+        if (this.stopped) {return Promise.resolve()}
+        this.refreshing ??= (async() => {
+            if (this.goIosPath) {await this.processGoIosDevices()}
+            else {
+                this.scanPhysicalDevices()
+                await this.processSimulators()
+            }
+        })().finally(() => {this.refreshing = null})
+        return this.refreshing
+    }
+
     listen = (): void => {
-        new Promise(async() => {
-            if (this.goIosPath) {
-                await this.processGoIosDevices().catch(() => {
-                    // usbmuxd or go-ios is not available yet; try again on the next round
-                })
-                this.listnerInterval = setTimeout(this.listen, 2_000)
-                return
-            }
-
-            if (!this.usbListenerStarted) {
-                const currentDevices = usb.listDevices()
-                for (const device of currentDevices) {
-                    if (!device.serialNumber
-                        || device.interfaces.length
-                        || device.vendorId !== this.APPLE_VENDOR_ID
-                    ) {
-                        continue
-                    }
-                    this.emit('attached', this.formatUDID(device.serialNumber), false)
+        if (this.stopped) {return}
+        if (!this.goIosPath && !this.usbListenerStarted) {
+            usb.watchDevices((err, event) => {
+                if (this.stopped) {return}
+                if (err) {this.emit('error', err); return}
+                if (!event?.serialNumber) {return}
+                const udid = this.formatUDID(event.serialNumber)
+                if (event.eventType === 'Disconnected') {
+                    if (this.physicalDevices.delete(udid)) {this.emit('detached', udid, false)}
                 }
-
-                usb.watchDevices((err, event) => {
-                    if (!event.serialNumber) {
-                        return
+                else if (event.device && !event.device.interfaces.length && event.device.vendorId === this.APPLE_VENDOR_ID) {
+                    if (!this.physicalDevices.has(udid)) {
+                        this.physicalDevices.add(udid)
+                        this.emit('attached', udid, false)
                     }
-
-                    if (event.eventType === 'Disconnected') {
-                        this.emit('detached', this.formatUDID(event.serialNumber), false)
-                        return
-                    }
-
-                    if (event.device
-                        && !event.device.interfaces.length
-                        && event.device.vendorId === this.APPLE_VENDOR_ID
-                    ) {
-                        this.emit('attached', this.formatUDID(event.serialNumber), false)
-                    }
-                })
-
-                this.usbListenerStarted = true
-            }
-
-            await this.processSimulators()
-
-            this.listnerInterval = setTimeout(this.listen, 2_000)
+                }
+            })
+            this.usbListenerStarted = true
+        }
+        void this.refresh().catch((err) => {
+            if (!this.stopped) {this.emit('error', err)}
+        }).finally(() => {
+            if (!this.stopped) {this.listnerInterval = setTimeout(this.listen, 2_000)}
         })
     }
 
     stop(): void {
+        this.stopped = true
         if (this.usbListenerStarted) {
             usb.stopWatching()
         }

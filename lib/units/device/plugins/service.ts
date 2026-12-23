@@ -1,30 +1,33 @@
-import util from 'util'
+import type {LegacyBinary, LegacyMessage, MessageType as ServiceMessageType, KeyEventRequest} from '../../../types/stf-service.js'
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
+import {KeyCodesMap} from '@u4/adbkit'
 import syrup from '@devicefarmer/stf-syrup'
-import wire from '../../../wire/index.js'
-import wireutil from '../../../wire/util.js'
+import EventEmitter from 'events'
+import { Duplex } from 'node:stream'
+import util from 'util'
+import { GRPC_WAIT_TIMEOUT } from '../../../util/apiutil.js'
 import devutil from '../../../util/devutil.js'
 import keyutil from '../../../util/keyutil.js'
-import * as streamutil from '../../../util/streamutil.js'
-import logger from '../../../util/logger.js'
-import * as ms from '../../../wire/messagestream.js'
 import lifecycle from '../../../util/lifecycle.js'
-import adb from '../support/adb.js'
+import logger from '../../../util/logger.js'
+import * as streamutil from '../../../util/streamutil.js'
+import wire from '../../../wire/index.js'
+import * as ms from '../../../wire/messagestream.js'
+import wireutil from '../../../wire/util.js'
+import {
+KeyDownMessage,
+KeyPressMessage,
+KeyUpMessage,
+PhysicalIdentifyMessage,
+RotateMessage,
+TypeMessage,
+UnlockDeviceMessage
+} from "../../../wire/wire.js"
 import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
-import sdk from '../support/sdk.js'
 import service from '../resources/service.js'
-import {Duplex} from 'node:stream'
-import EventEmitter from 'events'
-import {GRPC_WAIT_TIMEOUT} from '../../../util/apiutil.js'
-import {
-    PhysicalIdentifyMessage,
-    KeyDownMessage,
-    KeyUpMessage,
-    KeyPressMessage,
-    TypeMessage,
-    RotateMessage,
-    UnlockDeviceMessage
-} from "../../../wire/wire.js";
+import adb from '../support/adb.js'
+import sdk from '../support/sdk.js'
 
 interface Service {
     socket: Duplex | null
@@ -33,10 +36,15 @@ interface Service {
     sock: string
 }
 
-class Deferred<T = any> {
+function validRingerMode(value: number): import('../../../types/stf-service.js').RingerMode {
+    if (value === 0 || value === 1 || value === 2) {return value}
+    throw new Error('Invalid ringer mode')
+}
+
+class Deferred<T = LegacyBinary> {
     promise: Promise<T>
     resolve!: (value: T | PromiseLike<T>) => void
-    reject!: (reason?: any) => void
+    reject!: (reason?: unknown) => void
 
     timeout = setTimeout(
         this.reject || (() => {}),
@@ -63,7 +71,7 @@ class MessageResolver {
         return resolver.promise
     }
 
-    resolve = (id: number, value: any) => {
+    resolve = (id: number, value: LegacyBinary) => {
         if (!this.resolvers[id]) {
             return
         }
@@ -107,7 +115,7 @@ export default syrup.serial()
             try {
                 return await streamutil.findLine(out, /^Error/)
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (err instanceof streamutil.NoSuchLineError) { // success
                     return null
                 }
@@ -154,7 +162,7 @@ export default syrup.serial()
         }
 
         const handleEnvelope = (data: Buffer<ArrayBuffer>) => {
-            const envelope = apk.wire.Envelope.decode(data) as any
+            const envelope = apk.wire.Envelope.decode(data)
             if (envelope.id) {
                 messageResolver.resolve(envelope.id, envelope.message)
                 return
@@ -163,7 +171,7 @@ export default syrup.serial()
             let message
             switch (envelope.type) {
             case apk.wire.MessageType.EVENT_AIRPLANE_MODE:
-                message = apk.wire.AirplaneModeEvent.decode(envelope.message) as any
+                message = apk.wire.AirplaneModeEvent.decode(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.AirplaneModeEvent(options.serial, message.enabled))
@@ -209,10 +217,10 @@ export default syrup.serial()
             }
         }
 
-        const runAgentCommand = (type: string, cmd: any) =>
+        const runAgentCommand = (type: ServiceMessageType, cmd: LegacyMessage) =>
             agent.writer?.write(new apk.wire.Envelope(null, type, cmd.encodeNB()).encodeNB())
 
-        const runServiceCommand = (type: string, cmd: any) => {
+        const runServiceCommand = (type: ServiceMessageType, cmd: LegacyMessage) => {
             const resolver = new Deferred()
             const id = Math.floor(Math.random() * 0xFFFFFF)
 
@@ -221,7 +229,7 @@ export default syrup.serial()
             return messageResolver.await(id, resolver)
         }
 
-        const keyEvent = (data: any) =>
+        const keyEvent = (data: KeyEventRequest) =>
             runAgentCommand(apk.wire.MessageType.DO_KEYEVENT, new apk.wire.KeyEventRequest(data))
 
         const plugin = new class extends EventEmitter {
@@ -234,8 +242,8 @@ export default syrup.serial()
                 // Give it a little bit of time to settle.
                 await new Promise(r => setTimeout(r, 500))
                 keyEvent({
-                    event: apk.wire.KeyEvent.PRESS, // @ts-ignore
-                    keyCode: adb.Keycode.KEYCODE_V,
+                    event: apk.wire.KeyEvent.PRESS,
+                    keyCode: KeyCodesMap.KEYCODE_V,
                     ctrlKey: true
                 })
             }
@@ -247,19 +255,14 @@ export default syrup.serial()
                     .then((data) => {
                         const response = apk.wire.GetDisplayResponse.decode(data)
                         if (response.success) {
-                            return {
-                                id: id,
-                                width: response.width,
-                                height: response.height,
-                                xdpi: response.xdpi,
-                                ydpi: response.ydpi,
-                                fps: response.fps,
-                                density: response.density,
-                                rotation: response.rotation,
-                                secure: response.secure,
-                                size: Math.sqrt(Math.pow(response.width / response.xdpi, 2) +
-                                    Math.pow(response.height / response.ydpi, 2))
+                            const {width, height, xdpi, ydpi, fps, density, rotation, secure} = response
+                            if (typeof width !== 'number' || typeof height !== 'number' || typeof xdpi !== 'number' ||
+                                typeof ydpi !== 'number' || typeof fps !== 'number' || typeof density !== 'number' ||
+                                typeof rotation !== 'number' || typeof secure !== 'boolean') {
+                                throw new Error('Incomplete display information')
                             }
+                            return {id, width, height, xdpi, ydpi, fps, density, rotation, secure,
+                                size: xdpi > 0 && ydpi > 0 ? Math.hypot(width / xdpi, height / ydpi) : 0}
                         }
                         throw new Error('Unable to retrieve display information')
                     })
@@ -355,8 +358,8 @@ export default syrup.serial()
                     .then((data) => {
                         const response = apk.wire.GetBrowsersResponse.decode(data)
                         if (response.success) {
-                            delete response.success
-                            return response
+                            const {success: _success, ...data} = response
+                            return data
                         }
                         throw new Error('Unable to get browser list')
                     })
@@ -366,13 +369,13 @@ export default syrup.serial()
                     .then((data) => {
                         const response = apk.wire.GetServicesAvailabilityResponse.decode(data)
                         if (response.success) {
-                            delete response.success
-                            return response
+                            const {success: _success, ...data} = response
+                            return data
                         }
                         throw new Error('Unable to get mobile services')
                     })
 
-            getProperties = (properties: any) =>
+            getProperties = (properties: string[]) =>
                 runServiceCommand(apk.wire.MessageType.GET_PROPERTIES, new apk.wire.GetPropertiesRequest(properties))
                     .then(async(data) => {
                         const response = apk.wire.GetPropertiesResponse.decode(data)
@@ -381,7 +384,7 @@ export default syrup.serial()
                         }
 
                         const rawMapped = (response.properties || []).reduce(
-                            (acc: any, property: any) => {
+                            (acc: Record<string, string>, property: {name: string; value: string}) => {
                                 acc[property.name] = property.value
                                 return acc
                             },
@@ -414,15 +417,15 @@ export default syrup.serial()
                             }
                             return mapped
                         }
-                        catch (err: any) {
-                            log.error('Get device properties error: %s', err.message)
+                        catch (err: unknown) {
+                            log.error('Get device properties error: %s', formatCaughtError(err))
                             log.info('setting secured imei because of error')
                             mapped.imei = 'secured'
                             return mapped
                         }
                     })
 
-            getAccounts = (data: any) =>
+            getAccounts = (data: {type?: string}) =>
                 runServiceCommand(apk.wire.MessageType.GET_ACCOUNTS, new apk.wire.GetAccountsRequest({type: data.type}))
                     .then((data) => {
                         const response = apk.wire.GetAccountsResponse.decode(data)
@@ -432,7 +435,8 @@ export default syrup.serial()
                         return response.accounts
                     })
 
-            removeAccount = async(data: any) => {
+            removeAccount = async(data: {type: string; account?: string}) => {
+                if (!data.account) {throw new Error('Account name is required')}
                 const cmdData = await runServiceCommand(apk.wire.MessageType.DO_REMOVE_ACCOUNT, new apk.wire.DoRemoveAccountRequest({
                     type: data.type,
                     account: data.account
@@ -466,7 +470,7 @@ export default syrup.serial()
                     })
 
             setRingerMode = (mode: number) =>
-                runServiceCommand(apk.wire.MessageType.SET_RINGER_MODE, new apk.wire.SetRingerModeRequest(mode))
+                runServiceCommand(apk.wire.MessageType.SET_RINGER_MODE, new apk.wire.SetRingerModeRequest(validRingerMode(mode)))
                     .then((data) => {
                         const response = apk.wire.SetRingerModeResponse.decode(data)
                         if (!response.success) {
@@ -585,13 +589,13 @@ export default syrup.serial()
                     log.important('Agent relaunched in %sms', Date.now() - startTime)
                     resolve()
                 }
-                catch (err: any) {
-                    log.fatal('Agent connection could not be relaunched: %s', err.message)
+                catch (err: unknown) {
+                    log.fatal('Agent connection could not be relaunched: %s', formatCaughtError(err))
                     lifecycle.fatal()
                 }
             })
 
-            conn.on('error', (err: any) => {
+            conn.on('error', (err) => {
                 log.fatal('Agent connection had an error: %s', err.message)
                 lifecycle.fatal()
             })
@@ -603,7 +607,7 @@ export default syrup.serial()
             await stopAgent()
             await devutil.ensureUnusedLocalSocket(agent.sock)
 
-            // @ts-ignore
+
             const out = await adb.getDevice(options.serial).shell(util.format("CLASSPATH='%s' exec app_process /system/bin '%s'", apk.path, apk.main))
             streamutil.talk(log, 'Agent says: "%s"', out)
 
@@ -623,8 +627,8 @@ export default syrup.serial()
                 await openService()
                 log.important('Service relaunched in %sms', Date.now() - startTime)
             }
-            catch (err: any) {
-                log.fatal('[prepareForServiceDeath] Service connection could not be relaunched: %s', err?.message)
+            catch (err: unknown) {
+                log.fatal('[prepareForServiceDeath] Service connection could not be relaunched: %s', formatCaughtError(err))
                 lifecycle.fatal()
             }
         }
@@ -671,8 +675,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(KeyUpMessage, (channel, message) => {
@@ -682,8 +686,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(KeyPressMessage, (channel, message) => {
@@ -693,8 +697,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(TypeMessage, (channel, message) =>
@@ -703,7 +707,7 @@ export default syrup.serial()
             .on(RotateMessage, (channel, message) =>
                 plugin.rotate(message.rotation)
             )
-            .on(UnlockDeviceMessage, (channel, message) =>
+            .on(UnlockDeviceMessage, (_channel, _message) =>
                 plugin.unlockDevice()
             )
         return plugin

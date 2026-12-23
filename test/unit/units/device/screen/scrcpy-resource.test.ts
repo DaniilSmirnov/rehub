@@ -19,7 +19,7 @@ session.writeUInt32BE(720, 4)
 session.writeUInt32BE(1280, 8)
 const config = Buffer.concat([Buffer.from([0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]), Buffer.from('sps')])
 
-const fakeAdb = (refusals: number) => {
+const fakeAdb = (refusals: number, initial = Buffer.concat([codec, session, config])) => {
     const calls = {shell: [] as string[], openLocal: [] as string[], push: [] as string[]}
     const device = {
         push: async(_src: string, dest: string) => {
@@ -41,7 +41,7 @@ const fakeAdb = (refusals: number) => {
             }
             // The server has written everything before anyone listens
             const socket = new PassThrough()
-            socket.end(Buffer.concat([codec, session, config]))
+            socket.end(initial)
             return socket
         }
     }
@@ -71,6 +71,34 @@ describe('scrcpy resource', () => {
 
         expect(items.map(item => item.type)).toEqual(['codec', 'session', 'packet'])
         expect(items[2]).toMatchObject({config: true})
+    })
+
+    it('opens an independent audio-only raw PCM stream', async() => {
+        const rawCodec = Buffer.from([0, 0x72, 0x61, 0x77])
+        const header = Buffer.alloc(12)
+        header.writeUInt32BE(4, 8)
+        const pcm = Buffer.from([0, 0, 255, 127])
+        const {adb, calls} = fakeAdb(0, Buffer.concat([rawCodec, header, pcm]))
+        const resource = await scrcpy.invoke({serial: 'serial'}, adb)
+        const items: any[] = []
+        const started = await resource.startAudio((item: any) => items.push(item))
+        await new Promise(resolve => started.once('end', resolve))
+        expect(calls.shell[0]).toContain('audio=true')
+        expect(calls.shell[0]).toContain('video=false')
+        expect(calls.shell[0]).toContain('audio_codec=raw')
+        expect(calls.shell[0]).not.toContain('undefined')
+        expect(items.map(item => item.type)).toEqual(['codec', 'packet'])
+        expect(items[1].raw.subarray(12)).toEqual(pcm)
+    })
+
+    it('ends cleanly when Android disables audio capture', async() => {
+        const {adb} = fakeAdb(0, Buffer.alloc(4))
+        const resource = await scrcpy.invoke({serial: 'serial'}, adb)
+        const onItem = vi.fn()
+        const started = await resource.startAudio(onItem)
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(started.ended).toBe(true)
+        expect(onItem).not.toHaveBeenCalled()
     })
 
     it('gives up when the server never listens', async() => {

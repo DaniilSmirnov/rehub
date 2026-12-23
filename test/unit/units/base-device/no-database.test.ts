@@ -1,3 +1,4 @@
+import ts from 'typescript'
 import {describe, expect, it} from 'vitest'
 import {readFileSync, existsSync} from 'node:fs'
 import {resolve, dirname, extname} from 'node:path'
@@ -10,7 +11,10 @@ describe('worker architecture', () => {
             const source = queue.shift()!
             if (visited.has(source)) continue
             visited.add(source)
-            const imports = readFileSync(source, 'utf8').matchAll(/(?:\bfrom\s*|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s*)['"]([^'"]+)['"]/g)
+            const text = readFileSync(source, 'utf8')
+            const syntax = ts.createSourceFile(source, text, ts.ScriptTarget.Latest, true)
+            const runtimeText = syntax.statements.filter(node => !ts.isImportDeclaration(node) || !node.importClause?.isTypeOnly).map(node => node.getText(syntax)).join('\n')
+            const imports = runtimeText.matchAll(/(?:\bfrom\s*|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s*)['"]([^'"]+)['"]/g)
             for (const [, name] of imports) {
                 expect(name, `DB dependency from ${source}`).not.toMatch(/^(mongodb|mongoose)$|\/db\//)
                 if (!name.startsWith('.')) continue

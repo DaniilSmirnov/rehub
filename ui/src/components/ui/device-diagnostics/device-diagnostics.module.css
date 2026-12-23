@@ -1,0 +1,61 @@
+.panel {
+  overflow: auto;
+
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: min(640px, 80vh);
+  padding: 20px;
+
+  color: var(--vkui--color_text_primary);
+  text-align: left;
+}
+
+.panel h3 {
+  margin: 0 0 4px;
+}
+
+.panel h4 {
+  margin: 20px 0 6px;
+}
+
+.serial {
+  color: var(--vkui--color_text_secondary);
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 10px 16px;
+}
+
+.summary dt {
+  color: var(--vkui--color_text_secondary);
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--vkui--color_text_secondary);
+}
+
+.history {
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--vkui--color_separator_primary);
+}
+
+.history time {
+  font-size: 12px;
+  color: var(--vkui--color_text_secondary);
+}

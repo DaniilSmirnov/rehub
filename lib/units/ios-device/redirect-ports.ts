@@ -1,6 +1,7 @@
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import * as usbmux from '@irdk/usbmux'
-import logger from '../../util/logger.js'
 import net from 'node:net'
+import logger from '../../util/logger.js'
 
 const log = logger.createLogger('ios:redirect-ports')
 
@@ -57,7 +58,7 @@ export async function openPort(
 
             return async () => {
                 closing = true
-                for (const socket of sockets) socket.destroy()
+                for (const socket of sockets) {socket.destroy()}
                 await new Promise<void>(resolve => server.close(() => resolve()))
             }
         }
@@ -66,7 +67,7 @@ export async function openPort(
             udid: udid
         })
 
-        relay.on('error', (error: any) => {
+        relay.on('error', (error) => {
             log.error(`Relay error: ${error.message} (code: ${error.number || 'unknown'})`)
         })
 
@@ -77,7 +78,7 @@ export async function openPort(
                 resolve()
             }
 
-            const errorHandler = (error: any) => {
+            const errorHandler = (error: Error) => {
                 relay.removeListener('ready', readyHandler)
                 reject(error)
             }
@@ -86,7 +87,7 @@ export async function openPort(
             relay.once('error', errorHandler)
         })
 
-        relay.once('detached', (deviceUdid: string) => {
+        relay.once('detached', (deviceUdid) => {
             log.warn(`Device detached: ${deviceUdid}`)
         })
 
@@ -97,7 +98,7 @@ export async function openPort(
                 resolve()
             })
 
-            relay.once('error', (reason: any) => {
+            relay.once('error', (reason) => {
                 log.error(`Error during relay stop: ${reason.message}`)
                 reject(reason)
             })
@@ -105,8 +106,8 @@ export async function openPort(
             relay.stop()
         })
 
-    } catch (error: any) {
-        log.error(`Failed to create relay: ${error.message}`)
+    } catch (error: unknown) {
+        log.error(`Failed to create relay: ${formatCaughtError(error)}`)
         throw error
     }
 }

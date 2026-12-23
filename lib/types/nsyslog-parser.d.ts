@@ -90,7 +90,7 @@ declare module 'nsyslog-parser' {
         chain?: string[];
 
         /** Free-form array for any extracted fields that did not have a dedicated property. */
-        fields?: any[];
+        fields?: unknown[];
 
         /** Syslog header portion as originally parsed (if separated). */
         header?: string;

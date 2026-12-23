@@ -484,5 +484,8 @@
   "View only": "View only",
   "Automation finished": "Automation finished",
   "This device is not under automation": "This device is not under automation",
-  "Screen disconnected": "Screen disconnected"
+  "Screen disconnected": "Screen disconnected",
+  "Listen to device": "Listen to device",
+  "Mute device audio": "Mute device audio",
+  "Device audio unavailable": "Device audio unavailable"
 }

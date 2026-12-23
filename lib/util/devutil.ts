@@ -1,8 +1,9 @@
-import util from 'util'
-import split from 'split'
+import {errorMessage as formatCaughtError} from './validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import type {Client as AdbClient} from '@u4/adbkit'
-import type {Duplex, Readable} from 'node:stream'
+import type { Client as AdbClient } from '@u4/adbkit'
+import type { Duplex,Readable } from 'node:stream'
+import split from 'split'
+import util from 'util'
 
 import adb from '../units/device/support/adb.js'
 import properties from '../units/device/support/properties.js'
@@ -41,11 +42,7 @@ export interface Identity {
     ram: string | number
 }
 
-interface DevUtilOptions {
-    serial: string
-    deviceCode?: string
-    [key: string]: unknown
-}
+
 
 interface PsResult {
     showTotalPid: boolean
@@ -88,8 +85,8 @@ function parseWmSize(out: string): {physical?: [number, number]; override?: [num
     const result: {physical?: [number, number]; override?: [number, number]} = {}
     const phys = /Physical size:\s*(\d+)x(\d+)/i.exec(out)
     const over = /Override size:\s*(\d+)x(\d+)/i.exec(out)
-    if (phys) result.physical = [parseInt(phys[1], 10), parseInt(phys[2], 10)]
-    if (over) result.override = [parseInt(over[1], 10), parseInt(over[2], 10)]
+    if (phys) {result.physical = [parseInt(phys[1], 10), parseInt(phys[2], 10)]}
+    if (over) {result.override = [parseInt(over[1], 10), parseInt(over[2], 10)]}
     return result
 }
 
@@ -97,8 +94,8 @@ function parseWmDensity(out: string): {physical?: number; override?: number} {
     const result: {physical?: number; override?: number} = {}
     const phys = /Physical density:\s*(\d+)/i.exec(out)
     const over = /Override density:\s*(\d+)/i.exec(out)
-    if (phys) result.physical = parseInt(phys[1], 10)
-    if (over) result.override = parseInt(over[1], 10)
+    if (phys) {result.physical = parseInt(phys[1], 10)}
+    if (over) {result.override = parseInt(over[1], 10)}
     return result
 }
 
@@ -138,20 +135,20 @@ function parseDumpsysDisplay(out: string): {
     }
 
     const density = /density\s+(\d+(?:\.\d+)?)/i.exec(out) ?? /density:\s*(\d+(?:\.\d+)?)/i.exec(out)
-    if (density) r.density = parseFloat(density[1])
+    if (density) {r.density = parseFloat(density[1])}
 
     const rotation = /rotation\s+(\d+)/i.exec(out)
-    if (rotation) r.rotation = parseInt(rotation[1], 10) * 90 // dumpsys reports 0..3
+    if (rotation) {r.rotation = parseInt(rotation[1], 10) * 90} // dumpsys reports 0..3
 
     const fps = /(\d+(?:\.\d+)?)\s*fps/i.exec(out)
-    if (fps) r.fps = parseFloat(fps[1])
+    if (fps) {r.fps = parseFloat(fps[1])}
 
-    if (/FLAG_SECURE/.test(out)) r.secure = true
+    if (/FLAG_SECURE/.test(out)) {r.secure = true}
 
     const xdpi = /xDpi[=:]\s*(\d+(?:\.\d+)?)/i.exec(out)
     const ydpi = /yDpi[=:]\s*(\d+(?:\.\d+)?)/i.exec(out)
-    if (xdpi) r.xdpi = parseFloat(xdpi[1])
-    if (ydpi) r.ydpi = parseFloat(ydpi[1])
+    if (xdpi) {r.xdpi = parseFloat(xdpi[1])}
+    if (ydpi) {r.ydpi = parseFloat(ydpi[1])}
 
     return r
 }
@@ -184,23 +181,22 @@ function buildDisplayInfo(
 export default syrup.serial()
     .dependency(properties)
     .dependency(adb)
-    .define(function(options: DevUtilOptions, properties: Record<string, string>, adb: AdbClient) {
+    .define(function(options, properties, adb) {
         const log = logger.createLogger('util:devutil')
-        const devutil = Object.create(null) as DevUtil
 
-        devutil.executeShellCommand = function(command: string): Promise<void> {
+        const executeShellCommand = function(command: string): Promise<void> {
             return adb.getDevice(options.serial).execOut(command).then((result) => {
                 log.debug(`executing shell command ${command}, %s`, result)
             })
         }
 
-        devutil.ensureUnusedLocalSocket = function(sock: string): Promise<string | undefined> {
+        const ensureUnusedLocalSocket = function(sock: string): Promise<string | undefined> {
             return adb.getDevice(options.serial).openLocal(sock)
                 .then(function(conn): string | undefined {
                     conn.end()
                     throw new Error(util.format('Local socket "%s" should be unused', sock))
                 })
-                .catch((err: Error): string | undefined => {
+                .catch((err): string | undefined => {
                     if (err.message.indexOf('closed') !== -1) {
                         return sock
                     }
@@ -208,7 +204,7 @@ export default syrup.serial()
                 })
         }
 
-        devutil.waitForLocalSocket = (sock: string, timeout = 60 * 1000): Promise<Duplex> =>
+        const waitForLocalSocket = (sock: string, timeout = 60 * 1000): Promise<Duplex> =>
             new Promise<Duplex>(async(resolve, reject) => {
                 const signal = AbortSignal.timeout(timeout)
                 let attempt = 0
@@ -217,18 +213,18 @@ export default syrup.serial()
 
                 while (!signal.aborted) {
                     try {
-                        const conn = await adb.getDevice(options.serial).openLocal(sock) as TaggedSocket
-                        conn.sock = sock
+                        const conn = Object.assign(await adb.getDevice(options.serial).openLocal(sock), {sock})
                         resolve(conn)
                         return
-                    } catch (err: any) {
-                        log.error(`[attempt: ${++attempt}] Error in waitForLocalSocket: ${err?.message}`)
-                        await new Promise((r) => setTimeout(r, 500 + attempt * 300))
+                    } catch (err: unknown) {
+                        log.error(`[attempt: ${++attempt}] Error in waitForLocalSocket: ${formatCaughtError(err)}`)
+                        const retryDelay = 500 + attempt * 300
+                        await new Promise((r) => setTimeout(r, retryDelay))
                     }
                 }
             })
 
-        devutil.listPidsByComm = function(comm: string, bin: string): Promise<number[]> {
+        const listPidsByComm = function(comm: string, bin: string): Promise<number[]> {
             const serial = options.serial
             const users: Record<string, boolean> = {shell: true}
             const findProcess = function(out: Readable): Promise<PsResult> {
@@ -237,7 +233,7 @@ export default syrup.serial()
                     const pids: number[] = []
                     let showTotalPid = false
                     out.pipe(split())
-                        .on('data', function(chunk: Buffer | string) {
+                        .on('data', function(chunk) {
                             if (header) {
                                 header = false
                             } else {
@@ -268,18 +264,21 @@ export default syrup.serial()
                 })
         }
 
-        devutil.waitForProcsToDie = function(comm: string, bin: string): Promise<void> {
-            return devutil.listPidsByComm(comm, bin)
+        const waitForProcsToDie = function(comm: string, bin: string): Promise<void> {
+            const devutil: DevUtil = {executeShellCommand, ensureUnusedLocalSocket, waitForLocalSocket, listPidsByComm, waitForProcsToDie, killProcsByComm, makeIdentity, getDeviceMarketName, getDisplayInfo}
+        return devutil.listPidsByComm(comm, bin)
                 .then(async(pids): Promise<void> => {
                     if (pids.length) {
                         await new Promise((r) => setTimeout(r, 100))
-                        return devutil.waitForProcsToDie(comm, bin)
+                        const devutil: DevUtil = {executeShellCommand, ensureUnusedLocalSocket, waitForLocalSocket, listPidsByComm, waitForProcsToDie, killProcsByComm, makeIdentity, getDeviceMarketName, getDisplayInfo}
+        return devutil.waitForProcsToDie(comm, bin)
                     }
                 })
         }
 
-        devutil.killProcsByComm = function(comm: string, bin: string, mode?: number): Promise<void> {
-            return devutil.listPidsByComm(comm, bin)
+        const killProcsByComm = function(comm: string, bin: string, mode?: number): Promise<void> {
+            const devutil: DevUtil = {executeShellCommand, ensureUnusedLocalSocket, waitForLocalSocket, listPidsByComm, waitForProcsToDie, killProcsByComm, makeIdentity, getDeviceMarketName, getDisplayInfo}
+        return devutil.listPidsByComm(comm, bin)
                 .then(function(pids): Promise<void> {
                     if (!pids.length) {
                         return Promise.resolve()
@@ -293,7 +292,7 @@ export default syrup.serial()
                 })
         }
 
-        devutil.makeIdentity = async function(): Promise<Identity> {
+        const makeIdentity = async function(): Promise<Identity> {
             const serial = options.serial
             let model = properties['ro.product.model']
             const brand = properties['ro.product.brand']
@@ -312,8 +311,8 @@ export default syrup.serial()
                 marketName = 'default'
             }
             const customMarketName = properties['debug.stf.product.device']
-            const macAddress = (properties as Record<string, string>).mac_address
-            const ram = (properties as Record<string, string>).ram
+            const macAddress = properties.mac_address
+            const ram = properties.ram
             let openGLESVersion: string
             const parsedOgl = parseInt(String(openGLESVersionRaw), 10)
             if (isNaN(parsedOgl)) {
@@ -360,7 +359,7 @@ export default syrup.serial()
             }
         }
 
-        devutil.getDeviceMarketName = function(): Promise<string> {
+        const getDeviceMarketName = function(): Promise<string> {
             const serial = options.serial
             const manufacturer = (properties['ro.product.manufacturer'] || '').toUpperCase()
             return adb.getDevice(serial).execOut('settings get global device_name', 'utf-8').then(function(deviceName) {
@@ -394,7 +393,7 @@ export default syrup.serial()
                     })
                 }
                 return String(deviceName)
-            }).catch(function(err: Error): string {
+            }).catch(function(err): string {
                 log.error(util.format(
                     'Can\'t get marketing name for device, will be used: \'default\'.\nUnexpected error: %s',
                     err
@@ -424,7 +423,7 @@ export default syrup.serial()
          *
          * Returns zero dimensions only if every source failed.
          */
-        devutil.getDisplayInfo = async function(id: number = 0): Promise<DisplayInfo> {
+        const getDisplayInfo = async function(id: number = 0): Promise<DisplayInfo> {
             const serial = options.serial
             const manufacturer = (properties['ro.product.manufacturer'] || '').toUpperCase()
 
@@ -494,7 +493,7 @@ export default syrup.serial()
             }
             if (!density) {
                 const lcd = parseInt(properties['ro.sf.lcd_density'] || '', 10)
-                if (!isNaN(lcd)) density = lcd
+                if (!isNaN(lcd)) {density = lcd}
             }
 
             // Convert density (dpi) to a multiplier when buildDisplayInfo expects "scale"-ish.
@@ -511,5 +510,6 @@ export default syrup.serial()
             })
         }
 
+        const devutil: DevUtil = {executeShellCommand, ensureUnusedLocalSocket, waitForLocalSocket, listPidsByComm, waitForProcsToDie, killProcsByComm, makeIdentity, getDeviceMarketName, getDisplayInfo}
         return devutil
     })

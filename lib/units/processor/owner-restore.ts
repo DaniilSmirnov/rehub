@@ -1,11 +1,11 @@
 // Hands a device that only left to reboot back to whoever was using it, by replaying the join its
 // dead worker can no longer do. Settles the claim either way, so it never outlives one boot.
-import {isClaimLive, isRestorable, type OwnerClaim} from '../../util/owner-claim.js'
+import { isClaimLive,isRestorable,type OwnerClaim } from '../../util/owner-claim.js'
 
 interface RestoreUser {
     email: string
     name: string
-    group: string
+    group?: string
     groups?: {subscribed?: string[]}
     adbKeys?: Array<{fingerprint: string, publicKey?: string}>
 }
@@ -15,13 +15,13 @@ export interface OwnerRestoreDeps {
     clearClaim: (serial: string) => Promise<unknown>
     // Sends the device a GroupMessage on behalf of the user
     join: (user: RestoreUser, claim: OwnerClaim) => void
-    log: {info: (...args: any[]) => void, important: (...args: any[]) => void}
+    log: {info: (format: string, ...args: unknown[]) => void, important: (format: string, ...args: unknown[]) => void}
     now?: () => number
 }
 
-export async function restoreDeviceOwner(device: any, deps: OwnerRestoreDeps): Promise<boolean> {
+export async function restoreDeviceOwner(device: {serial: string; owner?: unknown; group?: {id?: string} | null; restoreOwner?: OwnerClaim | null} | null, deps: OwnerRestoreDeps): Promise<boolean> {
     const claim: OwnerClaim | null | undefined = device?.restoreOwner
-    if (!claim) {
+    if (!device || !claim) {
         return false
     }
 

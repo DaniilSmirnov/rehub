@@ -1,24 +1,31 @@
-import util from 'util'
+import {requireOptions} from '../../../types/device-options.js'
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../util/logger.js'
+import { Adb } from '@u4/adbkit'
+import type TcpUsbServer from '@u4/adbkit/dist/adb/tcpusb/server.d.ts'
+import type ExtendedPublicKey from '@u4/adbkit/dist/models/ExtendedPublicKey.d.ts'
+import util from 'util'
+import { encodePublicKey, isAdbPublicKey } from '../../../util/adbkeyutil.js'
 import lifecycle from '../../../util/lifecycle.js'
+import logger from '../../../util/logger.js'
 import * as streamutil from '../../../util/streamutil.js'
-import adb from '../support/adb.js'
-import connector, {DEVICE_TYPE} from '../../base-device/support/connector.js'
+import wireutil from '../../../wire/util.js'
+import { AdbPublicKeyMessage } from '../../../wire/wire.js'
+import connector,{ DEVICE_TYPE } from '../../base-device/support/connector.js'
 import transport from '../../base-device/support/transport.js'
+import urlformat from '../../base-device/support/urlformat.js'
+import minirev from '../resources/minirev.js'
+import adb from '../support/adb.js'
+import { assertReverseHostSocket, attachReverse,type ReverseSession } from './adb-reverse/session.ts'
 import group from './group.js'
 import solo from './solo.js'
-import urlformat from '../../base-device/support/urlformat.js'
-import identity from './util/identity.js'
 import data from './util/data.js'
-import minirev from '../resources/minirev.js'
-import type TcpUsbServer from '@u4/adbkit/dist/adb/tcpusb/server.d.ts'
-import {attachReverse, type ReverseSession} from './adb-reverse/session.ts'
-import {Adb} from '@u4/adbkit'
-import type ExtendedPublicKey from '@u4/adbkit/dist/models/ExtendedPublicKey.d.ts'
-import wireutil from '../../../wire/util.js'
-import {AdbPublicKeyMessage} from '../../../wire/wire.js'
-import {encodePublicKey} from '../../../util/adbkeyutil.js'
+import identity from './util/identity.js'
+
+function isExtendedPublicKey(value: unknown): value is ExtendedPublicKey {
+    return isAdbPublicKey(value) && 'encrypt' in value && typeof value.encrypt === 'function'
+        && 'verify' in value && typeof value.verify === 'function'
+}
 
 interface Key {
     fingerprint: string
@@ -35,7 +42,9 @@ export default syrup.serial()
     .dependency(identity)
     .dependency(data)
     .dependency(minirev)
-    .define(async(options, adb, transport, group, solo, urlformat, connector, identity, data, minirev) => {
+    .define(async(rawOptions, adb, transport, group, solo, urlformat, connector, identity, data, minirev) => {
+        requireOptions(rawOptions, ['connectUrlPattern', 'connectPort'])
+        const options = rawOptions
         const log = logger.createLogger('device:plugins:connect')
         let activeServer: TcpUsbServer | null = null
         const activeSessions = new Set<ReverseSession>()
@@ -66,7 +75,7 @@ export default syrup.serial()
                     lifecycle.fatal()
                 }
             })
-            out.on('error', (err: Error) => {
+            out.on('error', (err) => {
                 if (!stoppingMinirev && !lifecycle.ending) {
                     log.fatal('Minirev shell error: %s', err?.message || err)
                     lifecycle.fatal()
@@ -79,8 +88,8 @@ export default syrup.serial()
             try {
                 const conn = await adb.getDevice(options.serial).openLocal('localabstract:minirev')
                 conn.end()
-            } catch (err: any) {
-                if (/closed/.test(err.message) && times > 1) {
+            } catch (err: unknown) {
+                if (/closed/.test(formatCaughtError(err)) && times > 1) {
                     await new Promise(r => setTimeout(r, delay))
                     return awaitMinirev(times - 1, delay * 2)
                 }
@@ -93,7 +102,7 @@ export default syrup.serial()
             port: options.connectPort,
             url: options.connectUrl ||
                 urlformat(options.connectUrlPattern, options.connectPort, identity.model, data ? data.name.id : ''),
-            auth: (key: Key): boolean => false,
+            auth: (_key: Key): boolean => false,
             start: async() => {
                 log.info('Starting connect plugin')
 
@@ -102,7 +111,7 @@ export default syrup.serial()
 
                 return new Promise((resolve, reject) => {
                     const auth = async(key: Key) => {
-                        if (!plugin.auth(key)) throw new Error('ADB key is not allowed for the current owner')
+                        if (!plugin.auth(key)) {throw new Error('ADB key is not allowed for the current owner')}
                     }
 
                     activeServer = adb.createTcpUsbBridge(plugin.serial, {auth, knownPublicKeys: knownKeys})
@@ -112,8 +121,8 @@ export default syrup.serial()
                             reject(err)
                         })
                         .on('connection', conn => {
-                            // @ts-ignore
-                            log.info('New remote ADB connection from %s', conn.remoteAddress)
+
+                            log.info('New remote ADB connection')
                             conn.on('userActivity', () => group.keepalive())
 
                             const openMinirev = async(devicePort: number) => {
@@ -122,10 +131,12 @@ export default syrup.serial()
                                 header.writeUInt16LE(0, 0)
                                 header.writeUInt16LE(devicePort, 2)
                                 conn.write(header)
-                                return conn as unknown as import('./adb-reverse/session.ts').MinirevStream
+                                return conn
                             }
 
-                            const session: ReverseSession = attachReverse(conn as never, openMinirev, err => {
+                            const reverseSocket: unknown = conn
+                            assertReverseHostSocket(reverseSocket)
+                            const session: ReverseSession = attachReverse(reverseSocket, openMinirev, err => {
                                 log.warn('Closing remote ADB connection: %s', err instanceof Error ? err.message : String(err))
                             })
                             activeSessions.add(session)
@@ -162,7 +173,7 @@ export default syrup.serial()
                 // Kill minirev on device so the next session can bind the
                 // abstract socket without "Address already in use".
                 stoppingMinirev = true
-                await minirev.stop().catch((err: any) => {
+                await minirev.stop().catch((err) => {
                     log.warn('Failed to stop minirev: %s', err?.message || err)
                 })
             },
@@ -196,8 +207,8 @@ export default syrup.serial()
                     })
                 ])
             }
-            catch (err: any) {
-                log.warn('Unable to report ADB public key "%s": %s', key.fingerprint, err?.message)
+            catch (err: unknown) {
+                log.warn('Unable to report ADB public key "%s": %s', key.fingerprint, formatCaughtError(err))
             }
         }
 
@@ -207,8 +218,8 @@ export default syrup.serial()
                 try {
                     return await Adb.util.parsePublicKey(publicKey)
                 }
-                catch (err: any) {
-                    log.warn('Ignoring unparseable ADB public key: %s', err?.message)
+                catch (err: unknown) {
+                    log.warn('Ignoring unparseable ADB public key: %s', formatCaughtError(err))
                     return null
                 }
             }))
@@ -228,8 +239,8 @@ export default syrup.serial()
                     log.warn('Remote ADB key is not allowed for the current owner')
                     return false
                 }
-                const extended = key as ExtendedPublicKey
-                if ('n' in extended && !knownKeys.some(known => known.fingerprint === key.fingerprint)) {
+                const extended: unknown = key
+                if (isExtendedPublicKey(extended) && !knownKeys.some(known => known.fingerprint === key.fingerprint)) {
                     reportPublicKey(extended)
                     // Later connections in this session go through without the round trip
                     addKnownKey(extended)
@@ -257,7 +268,7 @@ export default syrup.serial()
 
         lifecycle.observe(() => connector.stop())
         group.on('leave', () => {
-            plugin.auth = (key) => false
+            plugin.auth = (_key) => false
             owner = null
             knownKeys.length = 0
             return connector.stop()

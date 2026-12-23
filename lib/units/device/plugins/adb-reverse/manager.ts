@@ -8,8 +8,8 @@
  * on *their* machine.
  */
 
-import {ReverseStream, type ReverseSocket, type ReverseDevice} from './stream.ts'
-import type {ReverseForwards} from './forwards.ts'
+import type { ReverseForwards } from './forwards.ts'
+import { ReverseStream,type ReverseDevice,type ReverseSocket } from './stream.ts'
 
 /** minirev's frame header: [uint16LE connId][uint16LE length] (writer.js:3). */
 const FRAME_HEADER_SIZE = 4

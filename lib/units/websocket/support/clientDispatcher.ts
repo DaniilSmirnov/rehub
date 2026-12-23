@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 //
 // The unit-wide broadcast fan-out for the websocket unit.
 //
@@ -13,7 +14,7 @@ const log = logger.createLogger('websocket:clientDispatcher')
 
 // A handler for one decoded broadcast message, scoped to one connection. Mirrors
 // the WireRouter callback shape: (channel, message).
-export type MessageHandler = (channel: string, message: any) => void
+export type MessageHandler = (channel: string, message: unknown) => void
 
 // The per-connection handler map: message type name -> handler.
 export type HandlerMap = Record<string, MessageHandler>
@@ -37,17 +38,17 @@ export class ClientDispatcher {
 
     // Fan a decoded broadcast out to every connection that handles `typeName`.
     // A throwing handler is isolated so it cannot starve the other connections.
-    dispatch(typeName: string, channel: string, message: any): void {
+    dispatch(typeName: string, channel: string, message: unknown): void {
         for (const handlers of this.connections.values()) {
             const handler = handlers[typeName]
             if (!handler) {
                 continue
             }
             try {
-                handler(channel, message)
+                handler(channel, structuredClone(message))
             }
-            catch (err: any) {
-                log.error('Broadcast handler for %s failed: %s', typeName, err?.message || err)
+            catch (err: unknown) {
+                log.error('Broadcast handler for %s failed: %s', typeName, err instanceof Error ? formatCaughtError(err) : String(err))
             }
         }
     }

@@ -1,12 +1,12 @@
-import {Any} from '../../../wire/google/protobuf/any.js'
-import {deviceKey} from '../../../wire/frame.js'
-import type {SilentDeviceState} from '../../../wire/silent-device-state.js'
+import { deviceKey } from '../../../wire/frame.js'
+import { Any } from '../../../wire/google/protobuf/any.js'
+import {parseSilentDeviceState, type SilentDeviceState} from '../../../wire/silent-device-state.js'
 import {
-    DeviceAbsentMessage,
-    DeviceLogcatEntryMessage,
-    SilentDeviceSnapshot,
-    type SilentDeviceEvent,
-    type SilentEventContext
+DeviceAbsentMessage,
+DeviceLogcatEntryMessage,
+SilentDeviceSnapshot,
+type SilentDeviceEvent,
+type SilentEventContext
 } from '../../../wire/wire.js'
 
 export type SilentUpdate = {context: SilentEventContext} & (
@@ -50,13 +50,13 @@ export class SilentDeviceDispatcher {
         let update: SilentUpdate
         try {
             if (Any.contains(event, SilentDeviceSnapshot)) {
-                update = {context, type: 'snapshot', snapshot: JSON.parse(Any.unpack(event, SilentDeviceSnapshot).json)}
+                update = {context, type: 'snapshot', snapshot: parseSilentDeviceState(JSON.parse(Any.unpack(event, SilentDeviceSnapshot).json))}
             }
-            else if (Any.contains(event, DeviceAbsentMessage)) update = {context, type: 'absent'}
+            else if (Any.contains(event, DeviceAbsentMessage)) {update = {context, type: 'absent'}}
             else if (Any.contains(event, DeviceLogcatEntryMessage)) {
                 update = {context, type: 'log', entry: Any.unpack(event, DeviceLogcatEntryMessage)}
             }
-            else return
+            else {return}
         }
         catch (error) {
             this.onError(error); return

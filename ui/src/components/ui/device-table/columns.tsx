@@ -120,7 +120,7 @@ export const DEVICE_COLUMNS = [
     cell: ({ getValue, row }) => {
       const { serial } = row.original
 
-      return <DeviceStatusCell deviceState={getValue()} serial={serial} />
+      return <DeviceStatusCell deviceState={getValue()} platform={row.original.platform} serial={serial} />
     },
   }),
   /* NOTE: OS & Hardware Group */
@@ -407,7 +407,7 @@ export const DEVICE_COLUMNS = [
   ),
   columnHelper.accessor(
     (row) =>
-      row.statusChangedAt && row.bookedBefore
+      row.owner && row.statusChangedAt && row.bookedBefore && row.bookedBefore > 1
         ? dateToFormattedString({ value: getExpireTime(row.statusChangedAt, row.bookedBefore), needTime: true })
         : undefined,
     {

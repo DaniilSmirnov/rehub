@@ -23,3 +23,7 @@ node_modules/
 
 .build
 patches
+
+# iOS simulator E2E artifacts
+/test/e2e/test-results/
+/test/e2e/playwright-report/
