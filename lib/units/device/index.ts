@@ -10,6 +10,7 @@ import capture from './plugins/screen/capture.js'
 import service from './plugins/service.js'
 import browser from './plugins/browser.js'
 import airplane from './plugins/airplane.js'
+import environment from './plugins/environment.js'
 import screenRecord from './plugins/screen/record.js'
 import clipboard from './plugins/clipboard.js'
 import logcat from './plugins/logcat.js'
@@ -106,6 +107,7 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('service', service))
                 .dependency(trackModuleReadyness('browser', browser))
                 .dependency(trackModuleReadyness('airplane', airplane))
+                .dependency(trackModuleReadyness('environment', environment))
                 .dependency(trackModuleReadyness('screenRecord', screenRecord))
                 .dependency(trackModuleReadyness('clipboard', clipboard))
                 .dependency(trackModuleReadyness('logcat', logcat))

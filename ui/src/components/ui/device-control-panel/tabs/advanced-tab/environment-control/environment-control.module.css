@@ -1,0 +1,29 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.label {
+  min-width: 110px;
+}
+
+.input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.hint {
+  color: var(--vkui--color_text_secondary);
+}
+
+.error {
+  color: var(--vkui--color_text_negative);
+}
