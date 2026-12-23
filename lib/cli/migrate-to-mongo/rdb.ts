@@ -1,5 +1,4 @@
 import r from 'rethinkdb'
-import Promise from 'bluebird'
 import logger from '../../util/logger.js'
 import lifecycle from '../../util/lifecycle.js'
 import srv from '../../util/srv.js'
@@ -21,7 +20,7 @@ function connect() {
                 if (!record) {
                     throw new Error('No hosts left to try')
                 }
-                log.info('Connecting to %s:%d', record.name, record.port)
+                log.info('Connecting to %s:%s', record.name, String(record.port))
                 return r.connect({
                     host: record.name,
                     port: record.port,
@@ -29,7 +28,7 @@ function connect() {
                     authKey: options.authKey
                 })
                     .catch(r.Error.RqlDriverError, function() {
-                        log.info('Unable to connect to %s:%d', record.name, record.port)
+                        log.info('Unable to connect to %s:%s', record.name, String(record.port))
                         return next()
                     })
             }
@@ -39,7 +38,7 @@ function connect() {
 // Export connection as a Promise
 db.connect = function() {
     let connection
-    let queue = []
+    const queue: {resolve: (conn: any) => void, reject: (err: unknown) => void}[] = []
     let goingDown = false
     lifecycle.observe(function() {
         goingDown = true
@@ -89,10 +88,9 @@ db.connect = function() {
 // it was actually truly able to save anything to the database. This lead to
 // lost messages in certain situations.
 db.ensureConnectivity = function(fn) {
-    return function() {
-        let args = [].slice.call(arguments)
+    return function(...args) {
         return db.connect().then(function() {
-            return fn.apply(null, args)
+            return fn(...args)
         })
     }
 }

@@ -2,30 +2,32 @@ import cp from 'child_process'
 import os from 'os'
 import util from 'util'
 import semver from 'semver'
-import Promise from 'bluebird'
 import {readFileSync} from 'fs'
-const loadJSON = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)))
+const loadJSON = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const pkg = loadJSON('../../../package.json')
 // import pkg from '../../../package.json'// with { type: 'json'} // eslint doesn't understand this syntax since it's outdated.
 import logger from '../../util/logger.js'
 import * as zmq from 'zeromq'
+/* Runs fn now; a throw becomes a rejection */
+const attempt = <T>(fn: () => T | PromiseLike<T>) => new Promise<T>(resolve => resolve(fn()))
+
 export const command = 'doctor'
 export const describe = 'Diagnose potential issues with your installation.'
 export const builder = function(yargs) {
     return yargs
 }
 export const handler = function() {
-    var log = logger.createLogger('cli:doctor')
-    function CheckError() {
-        Error.captureStackTrace(this, this.constructor)
-        this.name = 'CheckError'
-        this.message = util.format.apply(util, arguments)
+    let log = logger.createLogger('cli:doctor')
+    class CheckError extends Error {
+        constructor(format: string, ...args: unknown[]) {
+            super(util.format(format, ...args))
+            this.name = 'CheckError'
+        }
     }
-    util.inherits(CheckError, Error)
     function call(command, args, options) {
         return new Promise(function(resolve, reject) {
-            var proc = cp.spawn(command, args, options)
-            var stdout = []
+            let proc = cp.spawn(command, args, options)
+            let stdout: Buffer[] = []
             proc.stdout.on('data', function(data) {
                 stdout.push(data)
             })
@@ -56,10 +58,10 @@ export const handler = function() {
         }
         Check.prototype.extract = function(what, re) {
             return function(input) {
-                return Promise.try(function() {
-                    var match = re.exec(input)
+                return attempt(function() {
+                    let match = re.exec(input)
                     if (!match) {
-                        throw new CheckError(util.format('%s %s cannot be detected', label, what))
+                        throw new CheckError('%s %s cannot be detected', label, what)
                     }
                     // version format x.x > x.x.x
                     const version = match[1]
@@ -69,9 +71,9 @@ export const handler = function() {
         }
         Check.prototype.version = function(wantedVersion) {
             return function(currentVersion) {
-                return Promise.try(function() {
+                return attempt(function() {
                     log.info('Using %s %s', label, currentVersion)
-                    var sanitizedVersion = currentVersion.replace(/~.*/, '')
+                    let sanitizedVersion = currentVersion.replace(/~.*/, '')
                     return semver.satisfies(sanitizedVersion, wantedVersion)
                 })
                     .then(function(satisfied) {
@@ -81,14 +83,16 @@ export const handler = function() {
                     })
             }
         }
-        return Promise.try(function() {
+        return attempt(function() {
             return fn(new Check())
         })
-            .catch(CheckError, function(err) {
-                log.error(err.message)
-            })
             .catch(function(err) {
-                log.error('Unexpected error checking %s: %s', label, err)
+                if (err instanceof CheckError) {
+                    log.error(err.message)
+                }
+                else {
+                    log.error('Unexpected error checking %s: %s', label, err)
+                }
             })
     }
     function checkOSArch() {

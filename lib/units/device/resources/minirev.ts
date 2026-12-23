@@ -1,6 +1,5 @@
 import fs from 'fs'
 import util from 'util'
-import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
 import {requiredMatch, vendor} from '../../../util/pathutil.js'
@@ -14,8 +13,8 @@ export default syrup.serial()
     .dependency(abi)
     .dependency(devutil)
     .define(function(options, adb, abi, devutil) {
-        var log = logger.createLogger('device:resources:minirev')
-        var resources = {
+        let log = logger.createLogger('device:resources:minirev')
+        let resources = {
             bin: new Resource({
                 src: requiredMatch(abi.all.map(function(supportedAbi) {
                     return vendor(util.format('minirev/%s/minirev%s', supportedAbi, abi.pie ? '' : '-nopie'))

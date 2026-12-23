@@ -1,4 +1,3 @@
-import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
 import group from './group.js'
@@ -7,7 +6,7 @@ export default syrup.serial()
     .dependency(group)
     .dependency(service)
     .define(function(options, group, service) {
-        var log = logger.createLogger('device:plugins:mute')
+        let log = logger.createLogger('device:plugins:mute')
         switch (options.muteMaster) {
         case 'always':
             log.info('Pre-emptively muting master volume')

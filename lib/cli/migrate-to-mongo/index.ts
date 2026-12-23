@@ -2,7 +2,6 @@ import logger from '../../util/logger.js'
 import rdb from './rdb.js'
 import r from 'rethinkdb'
 import db from '../../db/index.js'
-import Promise from 'bluebird'
 export const command = 'migrate-to-mongo'
 export const describe = 'Migrates the database to mongoDB.'
 export const builder = function(yargs) {
