@@ -38,6 +38,10 @@ import {ProcessorRouting} from './routing.js'
 import {PresenceTracker, type PresenceEvent} from './presence.js'
 import {SilentDevices} from './silent-devices.js'
 import {restoreDeviceOwner} from './owner-restore.js'
+import {DeviceHealth} from './health.js'
+import {Notifier, type NotifyOptions} from '../../util/notify.js'
+import {DEFAULT_HEALTH_POLICY, type HealthPolicy} from '../../util/device-health.js'
+import _ from 'lodash'
 import {storeAdbPublicKey} from './adb-public-key.js'
 import {ownerAdbKeys} from '../../util/adbkeyutil.js'
 import {
@@ -105,6 +109,9 @@ interface Options {
     publicIp: string
     // Hand a device that disappeared while in use back to its owner when it returns
     autoRestoreOwner?: boolean
+    // Automatic quarantine limits; a limit of 0 turns its rule off
+    health?: Partial<HealthPolicy>
+    notify?: NotifyOptions
 }
 
 // wireutil.pack/envelope return a Uint8Array; the ZMQ layer wants Buffer.
@@ -142,6 +149,20 @@ export default db.ensureConnectivity(async(options: Options) => {
     // Fleet-wide policy set per process: a fleet whose processors disagree restores an arbitrary
     // subset of departures, so it is logged where it can be checked
     log.info('Automatic owner restore is %s', options.autoRestoreOwner ? 'on' : 'off')
+
+    const healthPolicy: HealthPolicy = {...DEFAULT_HEALTH_POLICY, ..._.pickBy(options.health, (v) => typeof v === 'number')}
+    const notifier = new Notifier(options.notify ?? {}, async (serial) => {
+        const device: any = await DeviceModel.loadDeviceBySerial(serial)
+        return [device?.manufacturer, device?.marketName || device?.model].filter(Boolean).join(' ') || undefined
+    })
+    if (notifier.enabled) {
+        log.info('Device notifications are on')
+    }
+    const health = new DeviceHealth(healthPolicy, dbapi, (action, serial, reason) => {
+        notifier.notify({type: action === 'device.quarantine' ? 'device.quarantined' : 'device.quarantine_lifted', serial, reason})
+    })
+    log.info('Automatic quarantine: battery below %s%, temperature above %s°C (0 = off)',
+        String(healthPolicy.minBattery), String(healthPolicy.maxTemp))
 
     // Off by default: a device that disappears releases its owner. Turned on, every departure of a
     // device in use is treated as a reboot it will come back from.
@@ -284,6 +305,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             return
         }
         log.info('Reaping device "%s" due to heartbeat timeout', event.serial)
+        notifier.notify({type: 'device.absent', serial: event.serial})
 
         const now = Date.now()
         reserveOwner(event.serial).then(() => dbapi.setDeviceAbsent(event.serial, now))
@@ -453,6 +475,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         sendToApp(ctx.data)
     })
     on(DeviceAbsentMessage, async (ctx, message) => {
+        notifier.notify({type: 'device.absent', serial: message.serial})
         await reserveOwner(message.serial)
         await dbapi.setDeviceAbsent(message.serial, message.presenceChangedAt)
         sendToApp(ctx.data)
@@ -551,6 +574,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         // the owner is cleared
         if (message.reason === 'device_absent') {
             await reserveOwner(message.serial)
+            notifier.notify({type: 'device.lost_in_use', serial: message.serial, user: message.owner})
         }
         await Promise.all([
             dbapi.setDeviceState(message.serial, {owner: null, usage: null, timeout: 0}),
@@ -585,6 +609,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     })
     on(BatteryEvent, (ctx, message) => {
         dbapi.setDeviceBattery(message.serial, message)
+        void health.onBattery(message.serial, message)
         sendToApp(ctx.data)
     })
     on(DeviceBrowserMessage, (ctx, message) => {

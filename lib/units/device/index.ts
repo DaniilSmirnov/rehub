@@ -3,7 +3,8 @@ import syrup from '@devicefarmer/stf-syrup'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
 import heartbeat from '../base-device/plugins/heartbeat.js'
-import solo from './plugins/solo.js'
+import solo from '../base-device/plugins/solo.js'
+import probe from './plugins/probe.js'
 import stream from './plugins/screen/stream.js'
 import capture from './plugins/screen/capture.js'
 import service from './plugins/service.js'
@@ -18,6 +19,7 @@ import install from './plugins/install.js'
 
 import group from './plugins/group.js'
 import cleanup from './plugins/cleanup.js'
+import emulatorReset from './plugins/emulator-reset.js'
 import reboot from './plugins/reboot.js'
 import connect from './plugins/connect.js'
 import ringer from './plugins/ringer.js'
@@ -45,6 +47,7 @@ export default (function(options: any) {
         .dependency(adb)
         .dependency(router)
         .dependency(trackModuleReadyness('solo', solo))
+        .dependency(trackModuleReadyness('probe', probe))
         .define(async(options, transport, adb, router, solo) => {
             logger.setGlobalIdentifier(options.serial)
             const log = logger.createLogger('device')
@@ -109,6 +112,7 @@ export default (function(options: any) {
                 .dependency(trackModuleReadyness('touch', touch))
                 .dependency(trackModuleReadyness('install', install))
                 .dependency(trackModuleReadyness('cleanup', cleanup))
+                .dependency(trackModuleReadyness('emulatorReset', emulatorReset))
                 .dependency(trackModuleReadyness('reboot', reboot))
                 .dependency(trackModuleReadyness('connect', connect))
                 .dependency(trackModuleReadyness('ringer', ringer))

@@ -74,3 +74,25 @@ Error reporting and tracing through Sentry are off unless `SENTRY_DSN` is set.
 | `SENTRY_ENHANCED_DB_REPORTING` | `false` | Adds MongoDB query documents to spans. They can contain tokens and personal data, so enable it only for debugging |
 
 Database spans carry the model method name and the number of arguments, never the argument values.
+
+## OpenTelemetry traces (optional)
+
+Every unit can send traces over OTLP/HTTP to an OpenTelemetry Collector, Jaeger, Grafana Tempo,
+Honeycomb or anything else that speaks OTLP. Off unless an endpoint is set.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | Base URL of the receiver, e.g. `http://otel-collector:4318`; traces go to `/v1/traces` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | unset | Full traces URL, instead of the base one |
+| `OTEL_EXPORTER_OTLP_HEADERS` | unset | e.g. `x-honeycomb-team=...` |
+| `OTEL_SERVICE_NAME` | `rehub-<unit>` | e.g. `rehub-api`, `rehub-processor` |
+| `OTEL_TRACES_SAMPLER_ARG` | `1` | Share of traces kept (parent-based) |
+| `OTEL_SDK_DISABLED` | `false` | `true` turns it off |
+
+Spans: incoming and outgoing HTTP, Express routes and middleware, MongoDB operations (the shape of
+each query, never its values).
+
+With Sentry on as well, Sentry owns the tracer and the OTLP exporter is added to it: every span
+goes to both, sampled by `SENTRY_TRACES_SAMPLE_RATE`.
+
+Both are set up in `lib/util/instrument.mjs`, which `bin/stf.mjs` preloads with `node --import`.
