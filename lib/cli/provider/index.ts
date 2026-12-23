@@ -1,3 +1,4 @@
+import type {Argv} from 'yargs'
 import os from 'os'
 import ip from 'my-local-ip'
 import path from 'path'
@@ -5,7 +6,7 @@ import provider from '../../units/provider/index.js'
 import {fork} from 'child_process'
 export const command = 'provider [serial..]'
 export const describe = 'Start a provider unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('adb-host', {
@@ -65,6 +66,22 @@ export const builder = function(yargs) {
             describe: 'Whether to remove Bluetooth bonds during cleanup.',
             type: 'boolean',
             default: false
+        })
+        .option('cleanup-clear-packages', {
+            describe: 'Packages whose data is cleared (pm clear) during cleanup, ' +
+            'e.g. "--cleanup-clear-packages com.android.chrome". System packages are refused.',
+            type: 'array',
+            default: []
+        })
+        .option('cleanup-reset-settings', {
+            describe: 'Whether to reset font size, animation scales and rotation during cleanup.',
+            type: 'boolean',
+            default: false
+        })
+        .option('cleanup-reboot-every', {
+            describe: 'Reboot the device after every this many sessions as part of cleanup. 0 never.',
+            type: 'number',
+            default: 0
         })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
@@ -289,7 +306,7 @@ export const builder = function(yargs) {
  * Arguments of a forked device worker. Devices connected through the provider
  * API carry their own settings in `overrides`.
  */
-export const deviceArgs = function(argv, serial, ports, processorEndpoint, overrides) {
+export const deviceArgs = function(argv: any, serial: string, ports: number[], processorEndpoint: string, overrides?: any) {
     const silent = overrides?.silent ?? argv.silent
     const silentAllowedEmail = overrides?.silentAllowedEmail ?? argv.silentAllowedEmail
     return [
@@ -327,6 +344,8 @@ export const deviceArgs = function(argv, serial, ports, processorEndpoint, overr
         '--cleanup', argv.cleanup,
         '--cleanup-disable-bluetooth', argv.cleanupDisableBluetooth,
         '--cleanup-bluetooth-bonds', argv.cleanupBluetoothBonds,
+        '--cleanup-reset-settings', argv.cleanupResetSettings,
+        '--cleanup-reboot-every', argv.cleanupRebootEvery,
         '--screen-reset', argv.screenReset,
         '--lock-rotation', argv.lockRotation,
         '--connect-processor', processorEndpoint
@@ -335,12 +354,13 @@ export const deviceArgs = function(argv, serial, ports, processorEndpoint, overr
         .concat(overrides?.connectUrl ? ['--connect-url', overrides.connectUrl] : [])
         .concat(overrides?.hideHeader ? ['--hide-header'] : [])
         .concat(argv.cleanupFolder?.length ? ['--cleanup-folder', ...argv.cleanupFolder] : [])
+        .concat(argv.cleanupClearPackages?.length ? ['--cleanup-clear-packages', ...argv.cleanupClearPackages] : [])
 }
-export const handler = function(argv) {
-    var cli = path.resolve(import.meta.dirname, '..')
+export const handler = function(argv: any) {
+    let cli = path.resolve(import.meta.dirname, '..')
     function range(from, to) {
-        var items = []
-        for (var i = from; i <= to; ++i) {
+        const items: number[] = []
+        for (let i = from; i <= to; ++i) {
             items.push(i)
         }
         return items

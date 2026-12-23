@@ -1,7 +1,8 @@
+import type {Argv} from 'yargs'
 import device from '../../units/device/index.js'
 import ip from 'my-local-ip'
 export const command = 'device'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('adb-host', {
@@ -35,6 +36,22 @@ export const builder = function(yargs) {
             describe: 'Whether to remove Bluetooth bonds during cleanup.',
             type: 'boolean',
             default: false
+        })
+        .option('cleanup-clear-packages', {
+            describe: 'Packages whose data is cleared (pm clear) during cleanup, ' +
+            'e.g. "--cleanup-clear-packages com.android.chrome". System packages are refused.',
+            type: 'array',
+            default: []
+        })
+        .option('cleanup-reset-settings', {
+            describe: 'Whether to reset font size, animation scales and rotation during cleanup.',
+            type: 'boolean',
+            default: false
+        })
+        .option('cleanup-reboot-every', {
+            describe: 'Reboot the device after every this many sessions as part of cleanup. 0 never.',
+            type: 'number',
+            default: 0
         })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
@@ -236,7 +253,7 @@ export const builder = function(yargs) {
             demand: true
         })
 }
-export const handler = function(argv) {
+export const handler = function(argv: any) {
     return device({
         silent: argv.silent,
         groupId: argv.groupId,
@@ -271,6 +288,9 @@ export const handler = function(argv) {
         cleanupDisableBluetooth: argv.cleanupDisableBluetooth,
         cleanupBluetoothBonds: argv.cleanupBluetoothBonds,
         cleanupFolder: argv.cleanupFolder,
+        cleanupClearPackages: argv.cleanupClearPackages,
+        cleanupResetSettings: argv.cleanupResetSettings,
+        cleanupRebootEvery: argv.cleanupRebootEvery,
         screenReset: argv.screenReset,
         needScrcpy: argv.needScrcpy,
         scrcpyBitRate: argv.scrcpyBitRate,
