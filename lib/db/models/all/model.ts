@@ -946,9 +946,9 @@ export const loadBookableDevices = function(groups, fields) {
     }, fields)
 }
 
-export const loadBookableDevicesWithFiltersLock = function(groups, filters, devicesFunc, limit = null) {
+/** The $match of free bookable devices in the given origin groups that pass the filters. */
+export const bookableDevicesMatch = function(groups: string[], filters?: Record<string, unknown> | null) {
     const filterOptions: Record<string, unknown>[] = []
-    let serials: string[] = []
 
     // Process dynamic filters
     if (filters && typeof filters === 'object') {
@@ -967,24 +967,29 @@ export const loadBookableDevicesWithFiltersLock = function(groups, filters, devi
         })
     }
 
-    const pipeline = [
-        {
-            $match: {
-                $and: [
-                    {'group.origin': {$in: groups}},
-                    {'group.class': {$eq: apiutil.BOOKABLE}},
-                    {present: {$eq: true}},
-                    {ready: {$eq: true}},
-                    {status: {$eq: 3}},
-                    {owner: {$eq: null}},
-                    {'group.lock': {$eq: false}},
-                    // Also matches devices that have never had the field
-                    {quarantine: {$eq: null}},
-                    ...filterOptions
-                ]
-            }
-        }
-    ]
+    return {
+        $and: [
+            {'group.origin': {$in: groups}},
+            {'group.class': {$eq: apiutil.BOOKABLE}},
+            {present: {$eq: true}},
+            {ready: {$eq: true}},
+            {status: {$eq: 3}},
+            {owner: {$eq: null}},
+            {'group.lock': {$eq: false}},
+            // Also matches devices that have never had the field
+            {quarantine: {$eq: null}},
+            ...filterOptions
+        ]
+    }
+}
+
+export const countBookableDevicesWithFilters = function(groups: string[], filters?: Record<string, unknown> | null) {
+    return db.devices.countDocuments(bookableDevicesMatch(groups, filters))
+}
+
+export const loadBookableDevicesWithFiltersLock = function(groups, filters, devicesFunc, limit = null) {
+    let serials: string[] = []
+    const pipeline = [{$match: bookableDevicesMatch(groups, filters)}]
     if (limit) {
         // @ts-ignore
         pipeline.push({$sample: {size: limit}})

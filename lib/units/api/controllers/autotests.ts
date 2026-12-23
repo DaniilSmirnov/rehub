@@ -6,10 +6,51 @@ import * as Sentry from '@sentry/node'
 import _ from 'lodash'
 import {useDevice, UseDeviceError} from '../helpers/useDevice.js'
 import {InstallMessage} from '../../../wire/wire.js'
+import {AutotestQueue} from '../helpers/autotest-queue.js'
+import type {Request, Response} from 'express'
 
 const log = logger.createLogger('api:controllers:autotests')
 
-function captureDevices(req, res) {
+/** The longest a run may wait for devices, in seconds. */
+export const MAX_WAIT_SECONDS = 3600
+
+export const autotestQueue = new AutotestQueue((groups, filters) => dbapi.countBookableDevicesWithFilters(groups, filters))
+
+const deviceFilters = (query: Record<string, any>): Record<string, unknown> =>
+    _.pickBy({abi: query.abi, model: query.model, version: query.version, sdk: query.sdk, type: query.type},
+        (value) => value !== undefined && value !== null && value !== '')
+
+const isTrue = (value: unknown) => value === true || value === 'true'
+
+async function captureDevices(req: any, res: Response) {
+    const wait = Number(req.query.wait ?? 0)
+    if (!Number.isFinite(wait) || wait < 0 || wait > MAX_WAIT_SECONDS) {
+        return apiutil.respond(res, 400, `Bad Request: wait must be from 0 to ${MAX_WAIT_SECONDS} seconds`)
+    }
+    if (wait > 0) {
+        const aborted = new AbortController()
+        const onClose = () => aborted.abort()
+        req.once?.('close', onClose)
+        const result = await autotestQueue.wait({
+            email: req.user.email,
+            run: req.query.run,
+            amount: Number(req.query.amount),
+            needAmount: isTrue(req.query.need_amount),
+            groups: req.user.groups.subscribed,
+            filters: deviceFilters(req.query),
+        }, wait * 1000, aborted.signal)
+        req.off?.('close', onClose)
+        if (result === 'cancelled') {
+            return
+        }
+        if (result === 'timeout') {
+            return apiutil.respond(res, 409, `Cant create group. Not enough free devices (waited ${wait} s)`)
+        }
+    }
+    return capture(req, res)
+}
+
+function capture(req, res) {
     const amount = req.query.amount
     const needAmount = req.query.need_amount
     const runId = req.query.run // instead of group name
@@ -21,7 +62,6 @@ function captureDevices(req, res) {
     const email = req.user.email
     const privilege = req.user.privilege
     const username = req.user.name
-    const runUrl = req.query.runUrl
     const timeout = Number(req.query.timeout) * 1000 // because Date use milliseconds
     const now = Date.now()
     const start = new Date(now)
@@ -37,7 +77,7 @@ function captureDevices(req, res) {
     log.info('Need amount - %s', needAmount)
     log.info('Run Id - %s', runId)
     log.info('Timeout - %s', timeout)
-    groups.createGroupFunc(res, apiutil.ONCE, email, 0, runId, username, privilege, false, dates, start, stop, 0, state, runUrl)
+    groups.createGroupFunc(res, apiutil.ONCE, email, 0, runId, username, privilege, false, dates, start, stop, 0, state)
         .then(function(group) {
             if (typeof group !== 'boolean' && group) {
                 const deviceReq = { // fucking hell
@@ -101,6 +141,8 @@ function addDevices(req, res) {
 }
 
 function freeDevices(req, res) {
+    // Devices go back to the pool: let a waiting run look now rather than at the next tick
+    setTimeout(() => autotestQueue.poke(), 1000).unref?.()
     const groupId = req.query.group
     let request = {
         body: {
@@ -159,7 +201,7 @@ function installOnDevice(req, res) {
                 description: result.data
             })
         }
-        catch (/** @type {any} */ err) {
+        catch (err: any) {
             log.info('Installation failed: ' + (err?.data ?? err?.message ?? err))
             return res.status(400).json({
                 success: false,
@@ -188,7 +230,7 @@ async function useAndConnectDevice(req, res) {
             remoteConnectUrl
         })
     }
-    catch (/** @type {any} */err) {
+    catch (err: any) {
         switch (err) {
         case UseDeviceError.NOT_FOUND:
             return res.status(404).json({
@@ -211,17 +253,27 @@ async function useAndConnectDevice(req, res) {
             return apiutil.respond(res, 504, 'Device is not responding (failed to connect to device)')
 
         default:
-            log.error('Failed to load device "%s": ', req.params.serial, err.stack)
+            log.error('Failed to load device "%s": %s', req.params.serial, err.stack)
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: req.params.serial})
         }
     }
 }
+function getAutotestQueue(req: any, res: Response) {
+    const isAdmin = req.user.privilege === apiutil.ADMIN
+    const queue = autotestQueue.list().map((entry) => isAdmin || entry.email === req.user.email
+        ? entry
+        : {...entry, email: undefined, run: undefined})
+    return apiutil.respond(res, 200, 'Autotest queue', {queue})
+}
+
 export {captureDevices}
 export {freeDevices}
 export {installOnDevice}
 export {useAndConnectDevice}
 export {addDevices}
+export {getAutotestQueue}
 export default {
+    getAutotestQueue,
     captureDevices: captureDevices,
     freeDevices: freeDevices,
     installOnDevice: installOnDevice,

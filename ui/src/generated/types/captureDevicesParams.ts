@@ -43,4 +43,8 @@ export type CaptureDevicesParams = {
    * run identificator
    */
   run: string
+  /**
+   * If there are not enough free devices, wait up to this many seconds for them instead of failing at once. Runs that wait are served in arrival order; see GET /autotests/queue. 0 (default) does not wait.
+   */
+  wait?: number
 }
