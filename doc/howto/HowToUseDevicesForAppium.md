@@ -1,5 +1,8 @@
 # Use DeviceHub for Appium Tests
 
+> The simplest way is the [Appium hub](../APPIUM_HUB.md): point the Appium client at it and it takes,
+> connects and releases devices by itself. This page describes doing the same by hand.
+
 DeviceHub provides a unified autotest API that works with both Android and iOS devices for Appium Grid integration. 
 The key difference is that Android devices use ADB connections while iOS devices use WebDriverAgent (WDA) connections, both exposed through the `remoteConnectUrl` field.
 

@@ -3,7 +3,6 @@ import util from 'util'
 import path from 'path'
 import fs from 'fs'
 import express from 'express'
-import validator from 'express-validator'
 import bodyParser from 'body-parser'
 import { v4 as uuidv4 } from 'uuid'
 import { fromIni } from '@aws-sdk/credential-providers'
@@ -63,7 +62,6 @@ export const createApp = (options: S3Options, s3: S3) => {
     })
 
     app.use(bodyParser.json())
-    app.use(validator())
 
     const putObject = async(plugin: string, file: any): Promise<string> => {
         const id = uuidv4()

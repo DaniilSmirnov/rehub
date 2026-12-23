@@ -306,6 +306,14 @@ export const renewAdbPort = async (serial: string): Promise<number> => {
   return data.port
 }
 
+export const setDeviceQuarantine = async ({ serial, quarantined }: { serial: string; quarantined: boolean }): Promise<boolean> => {
+  const { data } = quarantined
+    ? await openstfApiClient.put<DefaultResponse>(OPENSTF_API_ROUTES.quarantine(serial), {})
+    : await openstfApiClient.delete<DefaultResponse>(OPENSTF_API_ROUTES.quarantine(serial))
+
+  return data.success
+}
+
 export const updateDevice = async ({ serial, ...params }: UpdateDeviceArgs): Promise<boolean> => {
   const { data } = await openstfApiClient.put<DefaultResponse>(
     OPENSTF_API_ROUTES.updateStorageInfo(serial),

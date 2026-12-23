@@ -2974,6 +2974,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: devices
+  /devices/{serial}/quarantine:
+    put:
+      tags:
+        - admin
+      summary: Puts a device in quarantine
+      description: "A device in quarantine is not picked by automatic selection\
+        \ (/autotests, booking by amount); it can still be taken by hand. A quarantine\
+        \ set here is never lifted automatically."
+      operationId: quarantineDevice
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: The device is in quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    delete:
+      tags:
+        - admin
+      summary: Takes a device out of quarantine
+      description: Lifts both a quarantine set by hand and an automatic one.
+      operationId: releaseDeviceQuarantine
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The device is out of quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: quarantine
   /devices/{serial}/recording:
     post:
       tags:
@@ -3424,6 +3499,16 @@ paths:
           required: true
           schema:
             type: string
+        - name: wait
+          in: query
+          description: "If there are not enough free devices, wait up to this many\
+            \ seconds for them instead of failing at once. Runs that wait are served\
+            \ in arrival order; see GET /autotests/queue. 0 (default) does not wait."
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3600
+            default: 0
       responses:
         "200":
           description: Group created for run
@@ -3466,6 +3551,32 @@ paths:
             Unexpected Error:
               * 401: Unauthorized => bad credentials
               * 404: Not Found => unknown data
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: autotests
+  /autotests/queue:
+    get:
+      tags:
+        - autotests
+      summary: Runs waiting for devices
+      description: "Runs that called GET /autotests with wait and are still waiting,\
+        \ in the order they will be served. The email and run of other users are hidden\
+        \ unless you are an administrator."
+      operationId: getAutotestQueue
+      responses:
+        "200":
+          description: The queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutotestQueueResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
               * 500: Internal Server Error
           content:
             application/json:
@@ -4138,6 +4249,46 @@ components:
                 description: Path on the storage unit, e.g. /s/blob/<id>/<name>
               name:
                 type: string
+    AutotestQueueEntry:
+      required:
+        - id
+        - position
+        - amount
+        - needAmount
+        - filters
+        - waitingSince
+      type: object
+      properties:
+        id:
+          type: string
+        position:
+          type: integer
+        email:
+          type: string
+        run:
+          type: string
+        amount:
+          type: integer
+        needAmount:
+          type: boolean
+        filters:
+          type: object
+          additionalProperties: true
+        waitingSince:
+          type: integer
+          description: Unix time in milliseconds
+    AutotestQueueResponse:
+      required:
+        - success
+        - queue
+      type: object
+      properties:
+        success:
+          type: boolean
+        queue:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutotestQueueEntry'
     AuditEntry:
       required:
         - id
@@ -4403,6 +4554,25 @@ components:
       properties:
         _id:
           type: string
+        quarantine:
+          type: object
+          nullable: true
+          description: "Set while the device is kept out of automatic selection: on a\
+            \ low or hot battery, or by an administrator"
+          required:
+            - reason
+            - since
+            - manual
+          properties:
+            reason:
+              type: string
+            since:
+              type: string
+              format: date-time
+            manual:
+              type: boolean
+            by:
+              type: string
         present:
           type: boolean
         presenceChangedAt:

@@ -16,6 +16,7 @@ import type { DeviceNetwork } from './deviceNetwork'
 import type { DeviceOwner } from './deviceOwner'
 import type { DevicePhone } from './devicePhone'
 import type { DeviceProvider } from './deviceProvider'
+import type { DeviceQuarantine } from './deviceQuarantine'
 import type { DeviceReverseForwardsItem } from './deviceReverseForwardsItem'
 import type { DeviceService } from './deviceService'
 
@@ -60,6 +61,11 @@ export interface Device {
   present?: boolean
   product?: string
   provider?: DeviceProvider
+  /**
+   * Set while the device is kept out of automatic selection: on a low or hot battery, or by an administrator
+   * @nullable
+   */
+  quarantine?: DeviceQuarantine
   ram?: string
   ready?: boolean
   releasedAt?: string

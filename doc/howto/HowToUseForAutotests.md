@@ -14,6 +14,10 @@ Use `GET /api/v1/autotests` to allocate a group of devices for an automated test
 - `timeout` – timeout in seconds (required, max 3 hours)
 - `run` – test run identifier (required)
 - `need_amount` – strictly enforce the requested device count
+- `wait` – if there are not enough free devices, wait up to this many seconds (max 3600) instead of
+  failing at once with `409`. Waiting runs are served in arrival order; a run whose filters match no
+  free device does not hold up the ones behind it. `GET /api/v1/autotests/queue` shows who is waiting.
+  The connection stays open while the run waits, so give the HTTP client a timeout longer than `wait`.
 
 **Device filters:**
 - `abi` – CPU architecture
