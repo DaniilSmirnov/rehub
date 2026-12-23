@@ -1,5 +1,5 @@
 import syrup from '@devicefarmer/stf-syrup'
-import WebSocket from 'ws'
+import {WebSocket, WebSocketServer} from 'ws'
 import type {MessageType} from '@protobuf-ts/runtime'
 import wireutil from '../../../../wire/util.js'
 import loggerM from '../../../../util/logger.js'
@@ -22,7 +22,7 @@ export default syrup.serial()
     .dependency(group)
     .dependency(info)
     .define(function(options: any, transport: any, router: any, group: any, info: any) {
-        const wss = new WebSocket.Server({port: options.screenPort})
+        const wss = new WebSocketServer({port: options.screenPort})
         const viewers = new Set<WebSocket>()
         let session: any = null
         let stopped = false

@@ -1,7 +1,8 @@
+import type {Argv} from 'yargs'
 import openid from '../../units/auth/openid.js'
 export const command = 'auth-openid'
 export const describe = 'Start an OpenID auth unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -71,18 +72,21 @@ export const builder = function(yargs) {
         'OPENID_IDENTIFIER_URL are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = function(argv) {
-    return openid({
-        port: argv.port,
-        secret: argv.secret,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        openid: {
-            clientId: argv.openidClientId,
-            identifierUrl: argv.openidIdentifierUrl,
-            clientSecret: argv.openidClientSecret,
-            scopes: argv.scopes
-        }
-    })
+// What the auth unit takes, from the command line
+export const options = (argv: any) => ({
+    port: argv.port,
+    secret: argv.secret,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    openid: {
+        clientId: argv.openidClientId,
+        identifierUrl: argv.openidIdentifierUrl,
+        clientSecret: argv.openidClientSecret,
+        scopes: argv.scopes
+    }
+})
+
+export const handler = function(argv: any) {
+    return openid(options(argv))
 }

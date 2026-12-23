@@ -1,7 +1,7 @@
 import util from 'util'
 import Promise from 'bluebird'
 import syrup from '@devicefarmer/stf-syrup'
-import WebSocket from 'ws'
+import {WebSocket, WebSocketServer} from 'ws'
 import {v4 as uuidv4} from 'uuid'
 import EventEmitter from 'eventemitter3'
 import split from 'split'
@@ -25,7 +25,7 @@ import display from '../util/display.js'
 import options from './options.js'
 import group from '../group.js'
 import * as jwtutil from '../../../../util/jwtutil.js'
-import {screenRole} from '../../../../util/watchutil.js'
+import {screenRole, type ScreenRole} from '../../../../util/watchutil.js'
 import {NoGroupError} from '../../../../util/grouputil.js'
 import {ChangeQualityMessage} from '../../../../wire/wire.js'
 export default syrup.serial()
@@ -39,11 +39,11 @@ export default syrup.serial()
     .define(function(options, adb, router, minicap, scrcpy, display, screenOptions, group) {
         let log = logger.createLogger('device:plugins:screen:stream')
         log.info('ScreenGrabber option set to %s', options.screenGrabber)
-        log.info('ScreenFrameRate option set to %d', options.screenFrameRate)
+        log.info('ScreenFrameRate option set to %s', options.screenFrameRate)
         if (options.needScrcpy && !scrcpy.available) {
             log.warn('scrcpy is not available, streaming with minicap')
         }
-        function FrameProducer(config, grabber) {
+        function FrameProducer(this: any, config) {
             EventEmitter.call(this)
             this.actionQueue = []
             this.runningState = FrameProducer.STATE_STOPPED
@@ -74,7 +74,7 @@ export default syrup.serial()
         FrameProducer.STATE_STARTING = 2
         FrameProducer.STATE_STARTED = 3
         FrameProducer.STATE_STOPPING = 4
-        FrameProducer.prototype._ensureState = function() {
+        FrameProducer.prototype._ensureState = function(this: any) {
             if (this.desiredState.empty()) {
                 return
             }
@@ -95,41 +95,41 @@ export default syrup.serial()
                     }
                     else {
                         this._startService().bind(this)
-                            .then(function(out) {
+                            .then(function(this: any, out) {
                                 this.output = new RiskyStream(out)
                                     .on('unexpectedEnd', this._outputEnded.bind(this))
                                 return this._readOutput(this.output.stream)
                             })
-                            .then(function() {
+                            .then(function(this: any) {
                                 return this._waitForPid()
                             })
-                            .then(function() {
+                            .then(function(this: any) {
                                 return this._connectService()
                             })
-                            .then(function(socket) {
+                            .then(function(this: any, socket) {
                                 this.parser = new FrameParser()
                                 this.socket = new RiskyStream(socket)
                                     .on('unexpectedEnd', this._socketEnded.bind(this))
                                 return this._readBanner(this.socket.stream)
                             })
-                            .then(function(banner) {
+                            .then(function(this: any, banner) {
                                 this.banner = banner
                                 return this._readFrames(this.socket.stream)
                             })
-                            .then(function() {
+                            .then(function(this: any) {
                                 this.runningState = FrameProducer.STATE_STARTED
                                 this.emit('start')
                             })
-                            .catch(Promise.CancellationError, function() {
+                            .catch(Promise.CancellationError, function(this: any) {
                                 return this._stop()
                             })
-                            .catch(function(err) {
-                                return this._stop().finally(function() {
+                            .catch(function(this: any, err) {
+                                return this._stop().finally(function(this: any) {
                                     this.failCounter.inc()
                                     this.grabber = 'minicap-apk'
                                 })
                             })
-                            .finally(function() {
+                            .finally(function(this: any) {
                                 this._ensureState()
                             })
                     }
@@ -141,7 +141,7 @@ export default syrup.serial()
             case FrameProducer.STATE_STARTED:
                 if (this.desiredState.next() === FrameProducer.STATE_STOPPED) {
                     this.runningState = FrameProducer.STATE_STOPPING
-                    this._stop().finally(function() {
+                    this._stop().finally(function(this: any) {
                         this._ensureState()
                     })
                 }
@@ -151,17 +151,17 @@ export default syrup.serial()
                 break
             }
         }
-        FrameProducer.prototype.start = function() {
+        FrameProducer.prototype.start = function(this: any) {
             log.info('Requesting frame producer to start')
             this.desiredState.push(FrameProducer.STATE_STARTED)
             this._ensureState()
         }
-        FrameProducer.prototype.stop = function() {
+        FrameProducer.prototype.stop = function(this: any) {
             log.info('Requesting frame producer to stop')
             this.desiredState.push(FrameProducer.STATE_STOPPED)
             this._ensureState()
         }
-        FrameProducer.prototype.restart = function() {
+        FrameProducer.prototype.restart = function(this: any) {
             switch (this.runningState) {
             case FrameProducer.STATE_STARTED:
             case FrameProducer.STATE_STARTING:
@@ -171,12 +171,12 @@ export default syrup.serial()
                 break
             }
         }
-        FrameProducer.prototype.updateRotation = function(rotation) {
+        FrameProducer.prototype.updateRotation = function(this: any, rotation) {
             if (this.frameConfig.rotation === rotation) {
-                log.info('Keeping %d as current frame producer rotation', rotation)
+                log.info('Keeping %s as current frame producer rotation', rotation)
                 return
             }
-            log.info('Setting frame producer rotation to %d', rotation)
+            log.info('Setting frame producer rotation to %s', rotation)
             this.frameConfig.rotation = rotation
             if (this.mode === 'scrcpy') {
                 // scrcpy follows the rotation itself; clients only need the new orientation
@@ -188,14 +188,14 @@ export default syrup.serial()
             }
             this._configChanged()
         }
-        FrameProducer.prototype.changeQuality = function(newQuality) {
+        FrameProducer.prototype.changeQuality = function(this: any, newQuality) {
             if (this.mode === 'scrcpy') {
                 // Clients repeat their quality (auto quality polls it): restarting
                 // the server for nothing would freeze the screen for a second
                 if (this.frameConfig.quality === newQuality) {
                     return
                 }
-                log.info('Setting scrcpy bit rate to %d for quality %d',
+                log.info('Setting scrcpy bit rate to %s for quality %s',
                     scrcpyBitRate(options.scrcpyBitRate, newQuality), newQuality)
                 this.frameConfig.quality = newQuality
                 if (!this.scrcpyPending) {
@@ -203,17 +203,17 @@ export default syrup.serial()
                 }
                 return
             }
-            log.info('Setting frame producer quality to %d', newQuality)
+            log.info('Setting frame producer quality to %s', newQuality)
             this.frameConfig.quality = newQuality
             this._configChanged()
         }
-        FrameProducer.prototype.updateProjection = function(width, height) {
+        FrameProducer.prototype.updateProjection = function(this: any, width, height) {
             if (this.frameConfig.virtualWidth === width &&
             this.frameConfig.virtualHeight === height) {
-                log.info('Keeping %dx%d as current frame producer projection', width, height)
+                log.info('Keeping %sx%s as current frame producer projection', width, height)
                 return
             }
-            log.info('Setting frame producer projection to %dx%d', width, height)
+            log.info('Setting frame producer projection to %sx%s', width, height)
             this.frameConfig.virtualWidth = width
             this.frameConfig.virtualHeight = height
             if (this.scrcpyPending) {
@@ -221,9 +221,9 @@ export default syrup.serial()
             }
             this._configChanged()
         }
-        FrameProducer.prototype.nextFrame = function() {
-            var frame = null
-            var chunk
+        FrameProducer.prototype.nextFrame = function(this: any) {
+            let frame = null
+            let chunk
             if (this.parser) {
                 while ((frame = this.parser.nextFrame()) === null) {
                     chunk = this.socket.stream.read()
@@ -238,34 +238,34 @@ export default syrup.serial()
             }
             return frame
         }
-        FrameProducer.prototype.needFrame = function() {
+        FrameProducer.prototype.needFrame = function(this: any) {
             this.needsReadable = true
             this._maybeEmitReadable()
         }
-        FrameProducer.prototype._configChanged = function() {
+        FrameProducer.prototype._configChanged = function(this: any) {
             this.restart()
         }
-        FrameProducer.prototype._socketEnded = function() {
+        FrameProducer.prototype._socketEnded = function(this: any) {
             log.warn('Connection to minicap ended unexpectedly')
             this.failCounter.inc()
             this.restart()
         }
-        FrameProducer.prototype._outputEnded = function() {
+        FrameProducer.prototype._outputEnded = function(this: any) {
             log.warn('Shell keeping minicap running ended unexpectedly')
             this.failCounter.inc()
             this.restart()
         }
-        FrameProducer.prototype._failLimitExceeded = function(limit, time) {
+        FrameProducer.prototype._failLimitExceeded = function(this: any, limit, time) {
             this._stop()
             this.failed = true
             this.emit('error', new Error(util.format('Failed more than %d times in %dms', limit, time)))
         }
-        FrameProducer.prototype._startScrcpy = function() {
+        FrameProducer.prototype._startScrcpy = function(this: any) {
             // A client sends its size right after subscribing: wait for it rather
             // than restart the server, which takes a second or two to start
             this.scrcpyPending = true
             return Promise.delay(100).bind(this)
-                .then(function() {
+                .then(function(this: any) {
                     this.scrcpyPending = false
                     const generation = this.scrcpyGeneration
                     const banner = {
@@ -279,7 +279,7 @@ export default syrup.serial()
                         orientation: this.frameConfig.rotation,
                         quirks: {dumb: false, alwaysUpright: false, tear: false}
                     }
-                    return Promise.resolve(scrcpy.start({
+                    return Promise.resolve(scrcpy.start!({
                         maxSize: Math.max(this.frameConfig.virtualWidth, this.frameConfig.virtualHeight),
                         maxFps: options.screenFrameRate > 0 ? options.screenFrameRate : 60,
                         bitRate: scrcpyBitRate(options.scrcpyBitRate, this.frameConfig.quality)
@@ -295,7 +295,7 @@ export default syrup.serial()
                         this.emit('scrcpy', item)
                     })).then(session => ({session, banner}))
                 })
-                .then(function({session, banner}) {
+                .then(function(this: any, {session, banner}: any) {
                     this.scrcpySession = session
                     this.banner = banner
                     session.on('end', () => {
@@ -308,7 +308,7 @@ export default syrup.serial()
                     this.runningState = FrameProducer.STATE_STARTED
                     this.emit('start')
                 })
-                .catch(function(err) {
+                .catch(function(this: any, err) {
                     // Starting fails the same way every time (no encoder, old Android…)
                     log.error('Unable to start scrcpy, falling back to minicap: %s', err?.message || err)
                     this.mode = 'minicap'
@@ -317,11 +317,11 @@ export default syrup.serial()
                         this.desiredState.push(FrameProducer.STATE_STARTED)
                     }
                 })
-                .finally(function() {
+                .finally(function(this: any) {
                     this._ensureState()
                 })
         }
-        FrameProducer.prototype._stopScrcpy = function() {
+        FrameProducer.prototype._stopScrcpy = function(this: any) {
             log.info('Stopping scrcpy')
             const session = this.scrcpySession
             this.scrcpySession = null
@@ -332,7 +332,7 @@ export default syrup.serial()
             this.emit('stop')
             return Promise.resolve(true)
         }
-        FrameProducer.prototype._startService = function() {
+        FrameProducer.prototype._startService = function(this: any) {
             log.info('Launching screen service %s', this.grabber)
             if (options.screenFrameRate <= 0.0) {
                 return minicap.run(this.grabber, util.format('-S -Q %d -P %s', this.frameConfig.quality, this.frameConfig.toString()))
@@ -343,9 +343,9 @@ export default syrup.serial()
                     .timeout(10000)
             }
         }
-        FrameProducer.prototype._readOutput = function(out) {
-            out.pipe(split()).on('data', function(line) {
-                var trimmed = line.toString().trim()
+        FrameProducer.prototype._readOutput = function(this: any, out) {
+            out.pipe(split()).on('data', function(this: any, line) {
+                let trimmed = line.toString().trim()
                 if (trimmed === '') {
                     return
                 }
@@ -353,7 +353,7 @@ export default syrup.serial()
                     log.fatal('minicap error: "%s"', line)
                     return lifecycle.fatal()
                 }
-                var match = /^PID: (\d+)$/.exec(line)
+                let match = /^PID: (\d+)$/.exec(line)
                 if (match) {
                     this.pid = Number(match[1])
                     this.emit('pid', this.pid)
@@ -361,29 +361,29 @@ export default syrup.serial()
                 log.debug('minicap says: "%s"', line)
             }.bind(this))
         }
-        FrameProducer.prototype._waitForPid = function() {
+        FrameProducer.prototype._waitForPid = function(this: any) {
             if (this.pid > 0) {
                 return Promise.resolve(this.pid)
             }
-            var pidListener
-            return new Promise(function(resolve) {
+            let pidListener
+            return new Promise(function(this: any, resolve) {
                 this.on('pid', pidListener = resolve)
             }.bind(this)).bind(this)
                 .timeout(5000)
-                .finally(function() {
+                .finally(function(this: any) {
                     this.removeListener('pid', pidListener)
                 })
         }
-        FrameProducer.prototype._connectService = function() {
+        FrameProducer.prototype._connectService = function(this: any) {
             function tryConnect(times, delay) {
                 return adb.getDevice(options.serial).openLocal('localabstract:minicap')
-                    .then(function(out) {
+                    .then(function(this: any, out) {
                         return out
                     })
-                    .catch(function(err) {
+                    .catch(function(this: any, err) {
                         if (/closed/.test(err.message) && times > 1) {
                             return Promise.delay(delay)
-                                .then(function() {
+                                .then(function(this: any) {
                                     log.info('Retrying connect to minicap service')
                                     return tryConnect(times - 1, delay + 100) // non exp, if need exponential use - delay * 2
                                 })
@@ -394,20 +394,20 @@ export default syrup.serial()
             log.info('Connecting to minicap service')
             return tryConnect(10, 100)
         }
-        FrameProducer.prototype._stop = function() {
+        FrameProducer.prototype._stop = function(this: any) {
             if (this.scrcpySession) {
                 return this._stopScrcpy().bind(this)
             }
             return this._disconnectService(this.socket).bind(this)
                 .timeout(2000)
-                .then(function() {
+                .then(function(this: any) {
                     return this._stopService(this.output).timeout(10000)
                 })
-                .then(function() {
+                .then(function(this: any) {
                     this.runningState = FrameProducer.STATE_STOPPED
                     this.emit('stop')
                 })
-                .catch(function(err) {
+                .catch(function(this: any, err) {
                     // In practice we _should_ never get here due to _stopService()
                     // being quite aggressive. But if we do, well... assume it
                     // stopped anyway for now.
@@ -415,7 +415,7 @@ export default syrup.serial()
                     this.emit('error', err)
                     this.emit('stop')
                 })
-                .finally(function() {
+                .finally(function(this: any) {
                     this.output = null
                     this.socket = null
                     this.pid = -1
@@ -423,35 +423,35 @@ export default syrup.serial()
                     this.parser = null
                 })
         }
-        FrameProducer.prototype._disconnectService = function(socket) {
+        FrameProducer.prototype._disconnectService = function(this: any, socket) {
             log.info('Disconnecting from minicap service')
             if (!socket || socket.ended) {
                 return Promise.resolve(true)
             }
             socket.stream.removeListener('readable', this.readableListener)
-            var endListener
-            return new Promise(function(resolve) {
-                socket.on('end', endListener = function() {
+            let endListener
+            return new Promise(function(this: any, resolve) {
+                socket.on('end', endListener = function(this: any) {
                     resolve(true)
                 })
                 socket.stream.resume()
                 socket.end()
             })
-                .finally(function() {
+                .finally(function(this: any) {
                     socket.removeListener('end', endListener)
                 })
         }
-        FrameProducer.prototype._stopService = function(output) {
+        FrameProducer.prototype._stopService = function(this: any, output) {
             log.info('Stopping minicap service')
             if (!output || output.ended) {
                 return Promise.resolve(true)
             }
-            var pid = this.pid
+            let pid = this.pid
             function kill(signal) {
                 if (pid <= 0) {
                     return Promise.reject(new Error('Minicap service pid is unknown'))
                 }
-                var signum = {
+                let signum = {
                     SIGTERM: -15,
                     SIGKILL: -9
                 }[signal]
@@ -478,55 +478,55 @@ export default syrup.serial()
                 .catch(Promise.TimeoutError, forceKill)
                 .catch(forceEnd)
         }
-        FrameProducer.prototype._readBanner = function(socket) {
+        FrameProducer.prototype._readBanner = function(this: any, socket) {
             log.info('Reading minicap banner')
             return bannerutil.read(socket, AbortSignal.timeout(2000))
         }
-        FrameProducer.prototype._readFrames = function(socket) {
+        FrameProducer.prototype._readFrames = function(this: any, socket) {
             this.needsReadable = true
             socket.on('readable', this.readableListener)
             // We may already have data pending. Let the user know they should
             // at least attempt to read frames now.
             this.readableListener()
         }
-        FrameProducer.prototype._maybeEmitReadable = function() {
+        FrameProducer.prototype._maybeEmitReadable = function(this: any) {
             if (this.readable && this.needsReadable) {
                 this.needsReadable = false
                 this.emit('readable')
             }
         }
-        FrameProducer.prototype._readableListener = function() {
+        FrameProducer.prototype._readableListener = function(this: any) {
             this.readable = true
             this._maybeEmitReadable()
         }
         function createServer() {
-            log.info('Starting WebSocket server on port %d', screenOptions.publicPort)
-            var wss = new WebSocket.Server({
+            log.info('Starting WebSocket server on port %s', screenOptions.publicPort)
+            let wss = new WebSocketServer({
                 port: screenOptions.publicPort,
                 perMessageDeflate: false
             })
-            var listeningListener, errorListener
-            return new Promise(function(resolve, reject) {
-                listeningListener = function() {
+            let listeningListener, errorListener
+            return new Promise<WebSocketServer>(function(resolve, reject) {
+                listeningListener = function(this: any) {
                     return resolve(wss)
                 }
-                errorListener = function(err) {
+                errorListener = function(this: any, err) {
                     return reject(err)
                 }
                 wss.on('listening', listeningListener)
                 wss.on('error', errorListener)
             })
-                .finally(function() {
+                .finally(function(this: any) {
                     wss.removeListener('listening', listeningListener)
                     wss.removeListener('error', errorListener)
                 })
         }
         return createServer()
-            .then(function(wss) {
+            .then(function(this: any, wss: WebSocketServer) {
                 log.info('creating FrameProducer: %s', options.screenGrabber)
-                var frameProducer = new FrameProducer(new FrameConfig(display.properties, display.properties, options.screenJpegQuality))
-                var broadcastSet = frameProducer.broadcastSet = new BroadcastSet()
-                var h264Relay = new H264Relay()
+                let frameProducer = new FrameProducer(new FrameConfig(display.properties, display.properties, options.screenJpegQuality))
+                let broadcastSet = frameProducer.broadcastSet = new BroadcastSet()
+                let h264Relay = new H264Relay()
                 frameProducer.on('scrcpy', function(item) {
                     h264Relay.push(item)
                 })
@@ -571,23 +571,21 @@ export default syrup.serial()
                     })
                 })
                 frameProducer.on('readable', function next() {
-                    var frame = frameProducer.nextFrame()
+                    let frame = frameProducer.nextFrame()
                     if (frame) {
                         // Wait for every client to take the frame before reading the next one
-                        Promise.settle(broadcastSet.keys().map(function(id) {
-                            return broadcastSet.get(id).onFrame(frame)
-                        })).then(next)
+                        Promise.resolve(globalThis.Promise.allSettled(broadcastSet.keys().map(id => broadcastSet.get(id).onFrame(frame)))).then(next)
                     }
                     else {
                         frameProducer.needFrame()
                     }
                 })
                 frameProducer.on('error', function(err) {
-                    log.fatal('Frame producer had an error', err.stack)
+                    log.fatal('Frame producer had an error: %s', err.stack)
                     lifecycle.fatal()
                 })
                 // Viewers watch one automation lease; any change of owner ends it for them
-                const watchers = new Set()
+                const watchers = new Set<WebSocket>()
                 const endWatching = () => {
                     for (const client of watchers) {
                         client.close(1008, 'Automation finished')
@@ -622,7 +620,7 @@ export default syrup.serial()
                     }
 
                     /** @type {'owner' | 'watcher' | null} */
-                    let role = null
+                    let role: ScreenRole | null = null
                     const tryCheckDeviceGroup = async(fail = false) => {
                         try {
                             await new Promise(r => setTimeout(r, 200))
@@ -631,7 +629,7 @@ export default syrup.serial()
                             role = screenRole(user, options.serial, group.lease())
                             if (!role) {
                                 const err = 'Device used by another user'
-                                log.warn('WebSocket authentication failed for device %s: $s', options.serial, err)
+                                log.warn('WebSocket authentication failed for device %s: %s', options.serial, err)
                                 ws.send(JSON.stringify({
                                     type: 'auth_error',
                                     message: err
@@ -663,7 +661,7 @@ export default syrup.serial()
                                 return tryCheckDeviceGroup(true)
                             }
 
-                            log.error('WebSocket authentication error for device %s: %s', options.serial, err.message)
+                            log.error('WebSocket authentication error for device %s: %s', options.serial, (err as Error).message)
                             ws.send(JSON.stringify({
                                 type: 'auth_error',
                                 message: 'Authentication error'
@@ -677,12 +675,12 @@ export default syrup.serial()
                         return
                     }
 
-                    function send(message, options) {
-                        return new Promise(function(resolve, reject) {
+                    function send(message, options?) {
+                        return new Promise(function(this: any, resolve, reject) {
                             switch (ws.readyState) {
-                            case WebSocket.OPENING:
+                            case WebSocket.CONNECTING:
                             // This should never happen.
-                                log.warn('Unable to send to OPENING client "%s"', id)
+                                log.warn('Unable to send to CONNECTING client "%s"', id)
                                 break
                             case WebSocket.OPEN:
                             // This is what SHOULD happen.
@@ -725,7 +723,7 @@ export default syrup.serial()
                         })
                     }
                     ws.on('message', function(data) {
-                        var match = /^(on|off|(size) ([0-9]+)x([0-9]+))$/.exec(data)
+                        let match = /^(on|off|(size) ([0-9]+)x([0-9]+))$/.exec(String(data))
                         if (match) {
                             switch (match[2] || match[1]) {
                             case 'on':
@@ -765,6 +763,10 @@ export default syrup.serial()
                     })
                 })
                 lifecycle.observe(function() {
+                    // ws 8 no longer closes open connections on close()
+                    for (const client of wss.clients) {
+                        client.terminate()
+                    }
                     wss.close()
                 })
                 lifecycle.observe(function() {

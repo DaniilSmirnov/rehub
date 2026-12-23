@@ -10,7 +10,7 @@ import type {
 import type { FSListMessage } from '@/types/fs-list-message.type'
 import type { TransactionFactory } from '@/types/transaction-factory.type'
 import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
-import type { TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
+import type { ScreenRecordingResult, TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
 import type { InitializeTransactionReturn, InstallOptions } from '@/services/core/transaction-service/types'
 
 export type DeviceRadio = 'wifi' | 'bluetooth'
@@ -72,6 +72,15 @@ export class DeviceControlService {
     return await this.sendTwoWay('airplane.set', {
       enabled: state,
     })
+  }
+
+  async startScreenRecording(): Promise<InitializeTransactionReturn> {
+    return await this.sendTwoWay('screen.record.start', {})
+  }
+
+  // Uploading a long recording takes a while: wait as long as the backend does
+  async stopScreenRecording(): Promise<InitializeTransactionReturn<ScreenRecordingResult>> {
+    return await this.sendTwoWay('screen.record.stop', undefined, 10 * 60 * 1000)
   }
 
   // NOTE: I have no idea where this method used
@@ -311,10 +320,14 @@ export class DeviceControlService {
     session.socket.emit(action, device?.serial, data)
   }
 
-  private async sendTwoWay<T, R>(action: string, data?: T): Promise<InitializeTransactionReturn<R>> {
+  private async sendTwoWay<T, R>(
+    action: string,
+    data?: T,
+    timeoutDelay?: number
+  ): Promise<InitializeTransactionReturn<R>> {
     await this.deviceBySerialStore.session.waitUntilReady()
     const transaction = this.transactionServiceFactory<R>()
-    const initializeTransaction = transaction.initializeTransaction()
+    const initializeTransaction = transaction.initializeTransaction(timeoutDelay)
 
     const device = await this.deviceBySerialStore.fetch()
 

@@ -36,6 +36,7 @@ import { globalToast } from '@/store/global-toast'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { ButtonControl } from './button-control'
+import { ScreenRecordingControl } from './screen-recording-control'
 import { RadioSwitch } from './radio-switch'
 
 import styles from './device-buttons-control.module.css'
@@ -195,6 +196,9 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
                 <RadioSwitch label={t('WiFi')} radio='wifi' />
                 <RadioSwitch label={t('Bluetooth')} radio='bluetooth' />
               </div>
+            </FormItem>
+            <FormItem top={t('Screen recording')}>
+              <ScreenRecordingControl />
             </FormItem>
             <FormItem top={t('Font size')}>
               <div className={styles.buttonsContainer}>

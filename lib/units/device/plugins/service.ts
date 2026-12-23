@@ -13,6 +13,61 @@ import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
 import sdk from '../support/sdk.js'
 import service from '../resources/service.js'
+import {
+    AirplaneModeEvent,
+    BatteryEvent,
+    BrowserPackageEvent,
+    ClipboardType,
+    ConnectivityEvent,
+    DoCleanBluetoothBondedDevicesRequest,
+    DoCleanBluetoothBondedDevicesResponse,
+    DoIdentifyRequest,
+    DoIdentifyResponse,
+    DoWakeRequest,
+    Envelope,
+    GetBluetoothStatusRequest,
+    GetBluetoothStatusResponse,
+    GetBrowsersRequest,
+    GetBrowsersResponse,
+    GetClipboardRequest,
+    GetClipboardResponse,
+    GetDisplayRequest,
+    GetDisplayResponse,
+    GetPropertiesRequest,
+    GetPropertiesResponse,
+    GetRingerModeRequest,
+    GetRingerModeResponse,
+    GetSdStatusRequest,
+    GetSdStatusResponse,
+    GetServicesAvailabilityRequest,
+    GetServicesAvailabilityResponse,
+    GetVersionRequest,
+    GetVersionResponse,
+    GetWifiStatusRequest,
+    GetWifiStatusResponse,
+    KeyEvent,
+    KeyEventRequest,
+    PhoneStateEvent,
+    RingerMode,
+    RotationEvent,
+    SetBluetoothEnabledRequest,
+    SetBluetoothEnabledResponse,
+    SetClipboardRequest,
+    SetClipboardResponse,
+    SetKeyguardStateRequest,
+    SetKeyguardStateResponse,
+    SetMasterMuteRequest,
+    SetMasterMuteResponse,
+    SetRingerModeRequest,
+    SetRingerModeResponse,
+    SetRotationRequest,
+    SetWakeLockRequest,
+    SetWakeLockResponse,
+    SetWifiEnabledRequest,
+    SetWifiEnabledResponse,
+    MessageType as STFMessage,
+} from '../resources/stfservice/wire.js'
+import type {MessageType as ProtoType, PartialMessage} from '@protobuf-ts/runtime'
 import {Duplex} from 'node:stream'
 import EventEmitter from 'events'
 import {GRPC_WAIT_TIMEOUT} from '../../../util/apiutil.js'
@@ -32,6 +87,10 @@ interface Service {
     reader?: ms.DelimitedStream | null
     sock: string
 }
+
+// A request to STFService, as its wire bytes
+const encode = <T extends object>(type: ProtoType<T>, message: PartialMessage<T>): Uint8Array =>
+    type.toBinary(type.create(message))
 
 class Deferred<T = any> {
     promise: Promise<T>
@@ -154,7 +213,7 @@ export default syrup.serial()
         }
 
         const handleEnvelope = (data: Buffer<ArrayBuffer>) => {
-            const envelope = apk.wire.Envelope.decode(data) as any
+            const envelope = Envelope.fromBinary(data)
             if (envelope.id) {
                 messageResolver.resolve(envelope.id, envelope.message)
                 return
@@ -162,44 +221,44 @@ export default syrup.serial()
 
             let message
             switch (envelope.type) {
-            case apk.wire.MessageType.EVENT_AIRPLANE_MODE:
-                message = apk.wire.AirplaneModeEvent.decode(envelope.message) as any
+            case STFMessage.EVENT_AIRPLANE_MODE:
+                message = AirplaneModeEvent.fromBinary(envelope.message) as any
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.AirplaneModeEvent(options.serial, message.enabled))
                 ])
                 plugin.emit('airplaneModeChange', message)
                 break
-            case apk.wire.MessageType.EVENT_BATTERY:
-                message = apk.wire.BatteryEvent.decode(envelope.message)
+            case STFMessage.EVENT_BATTERY:
+                message = BatteryEvent.fromBinary(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.BatteryEvent(options.serial, message.status, message.health, message.source, message.level, message.scale, message.temp, message.voltage))
                 ])
                 plugin.emit('batteryChange', message)
                 break
-            case apk.wire.MessageType.EVENT_BROWSER_PACKAGE:
-                message = apk.wire.BrowserPackageEvent.decode(envelope.message)
+            case STFMessage.EVENT_BROWSER_PACKAGE:
+                message = BrowserPackageEvent.fromBinary(envelope.message)
                 plugin.emit('browserPackageChange', message)
                 break
-            case apk.wire.MessageType.EVENT_CONNECTIVITY:
-                message = apk.wire.ConnectivityEvent.decode(envelope.message)
+            case STFMessage.EVENT_CONNECTIVITY:
+                message = ConnectivityEvent.fromBinary(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.ConnectivityEvent(options.serial, message.connected, message.type, message.subtype, message.failover, message.roaming))
                 ])
                 plugin.emit('connectivityChange', message)
                 break
-            case apk.wire.MessageType.EVENT_PHONE_STATE:
-                message = apk.wire.PhoneStateEvent.decode(envelope.message)
+            case STFMessage.EVENT_PHONE_STATE:
+                message = PhoneStateEvent.fromBinary(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.PhoneStateEvent(options.serial, message.state, message.manual, message.operator))
                 ])
                 plugin.emit('phoneStateChange', message)
                 break
-            case apk.wire.MessageType.EVENT_ROTATION:
-                message = apk.wire.RotationEvent.decode(envelope.message)
+            case STFMessage.EVENT_ROTATION:
+                message = RotationEvent.fromBinary(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.RotationEvent(options.serial, message.rotation))
@@ -209,20 +268,20 @@ export default syrup.serial()
             }
         }
 
-        const runAgentCommand = (type: string, cmd: any) =>
-            agent.writer?.write(new apk.wire.Envelope(null, type, cmd.encodeNB()).encodeNB())
+        const runAgentCommand = (type: STFMessage, message: Uint8Array) =>
+            agent.writer?.write(Buffer.from(Envelope.toBinary({type, message})))
 
-        const runServiceCommand = (type: string, cmd: any) => {
-            const resolver = new Deferred()
+        const runServiceCommand = (type: STFMessage, message: Uint8Array): Promise<Uint8Array> => {
+            const resolver = new Deferred<Uint8Array>()
             const id = Math.floor(Math.random() * 0xFFFFFF)
 
-            service.writer?.write(new apk.wire.Envelope(id, type, cmd.encodeNB()).encodeNB())
+            service.writer?.write(Buffer.from(Envelope.toBinary({id, type, message})))
 
             return messageResolver.await(id, resolver)
         }
 
-        const keyEvent = (data: any) =>
-            runAgentCommand(apk.wire.MessageType.DO_KEYEVENT, new apk.wire.KeyEventRequest(data))
+        const keyEvent = (data: PartialMessage<KeyEventRequest>) =>
+            runAgentCommand(STFMessage.DO_KEYEVENT, encode(KeyEventRequest, data))
 
         const plugin = new class extends EventEmitter {
             type = (text: string) =>
@@ -234,7 +293,7 @@ export default syrup.serial()
                 // Give it a little bit of time to settle.
                 await new Promise(r => setTimeout(r, 500))
                 keyEvent({
-                    event: apk.wire.KeyEvent.PRESS, // @ts-ignore
+                    event: KeyEvent.PRESS, // @ts-ignore
                     keyCode: adb.Keycode.KEYCODE_V,
                     ctrlKey: true
                 })
@@ -243,43 +302,44 @@ export default syrup.serial()
             copy = () => this.getClipboard()
 
             getDisplay = (id: number) =>
-                runServiceCommand(apk.wire.MessageType.GET_DISPLAY, new apk.wire.GetDisplayRequest(id))
+                runServiceCommand(STFMessage.GET_DISPLAY, encode(GetDisplayRequest, {id}))
                     .then((data) => {
-                        const response = apk.wire.GetDisplayResponse.decode(data)
+                        const response = GetDisplayResponse.fromBinary(data)
                         if (response.success) {
+                            // STFService fills every field on success; the defaults only satisfy the types
+                            const {width = 0, height = 0, xdpi = 0, ydpi = 0} = response
                             return {
                                 id: id,
-                                width: response.width,
-                                height: response.height,
-                                xdpi: response.xdpi,
-                                ydpi: response.ydpi,
-                                fps: response.fps,
-                                density: response.density,
-                                rotation: response.rotation,
-                                secure: response.secure,
-                                size: Math.sqrt(Math.pow(response.width / response.xdpi, 2) +
-                                    Math.pow(response.height / response.ydpi, 2))
+                                width,
+                                height,
+                                xdpi,
+                                ydpi,
+                                fps: response.fps ?? 0,
+                                density: response.density ?? 0,
+                                rotation: response.rotation ?? 0,
+                                secure: response.secure ?? false,
+                                size: Math.sqrt(Math.pow(width / xdpi, 2) + Math.pow(height / ydpi, 2))
                             }
                         }
                         throw new Error('Unable to retrieve display information')
                     })
 
             wake = () =>
-                runAgentCommand(apk.wire.MessageType.DO_WAKE, new apk.wire.DoWakeRequest())
+                runAgentCommand(STFMessage.DO_WAKE, encode(DoWakeRequest, {}))
 
             rotate = (rotation: number) =>
-                runAgentCommand(apk.wire.MessageType.SET_ROTATION, new apk.wire.SetRotationRequest(rotation, true))
+                runAgentCommand(STFMessage.SET_ROTATION, encode(SetRotationRequest, {rotation, lock: true}))
 
             freezeRotation = (rotation: number) =>
-                runAgentCommand(apk.wire.MessageType.SET_ROTATION, new apk.wire.SetRotationRequest(rotation, true))
+                runAgentCommand(STFMessage.SET_ROTATION, encode(SetRotationRequest, {rotation, lock: true}))
 
             thawRotation = () =>
-                runAgentCommand(apk.wire.MessageType.SET_ROTATION, new apk.wire.SetRotationRequest(0, false))
+                runAgentCommand(STFMessage.SET_ROTATION, encode(SetRotationRequest, {rotation: 0, lock: false}))
 
             version = () =>
-                runServiceCommand(apk.wire.MessageType.GET_VERSION, new apk.wire.GetVersionRequest())
+                runServiceCommand(STFMessage.GET_VERSION, encode(GetVersionRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetVersionResponse.decode(data)
+                        const response = GetVersionResponse.fromBinary(data)
                         if (response.success) {
                             return response.version
                         }
@@ -287,36 +347,36 @@ export default syrup.serial()
                     })
 
             unlock = () =>
-                runServiceCommand(apk.wire.MessageType.SET_KEYGUARD_STATE, new apk.wire.SetKeyguardStateRequest(false))
+                runServiceCommand(STFMessage.SET_KEYGUARD_STATE, encode(SetKeyguardStateRequest, {enabled: false}))
                     .then((data) => {
-                        const response = apk.wire.SetKeyguardStateResponse.decode(data)
+                        const response = SetKeyguardStateResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to unlock device')
                         }
                     })
 
             lock = () =>
-                runServiceCommand(apk.wire.MessageType.SET_KEYGUARD_STATE, new apk.wire.SetKeyguardStateRequest(true))
+                runServiceCommand(STFMessage.SET_KEYGUARD_STATE, encode(SetKeyguardStateRequest, {enabled: true}))
                     .then((data) => {
-                        const response = apk.wire.SetKeyguardStateResponse.decode(data)
+                        const response = SetKeyguardStateResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to lock device')
                         }
                     })
 
             acquireWakeLock = () =>
-                runServiceCommand(apk.wire.MessageType.SET_WAKE_LOCK, new apk.wire.SetWakeLockRequest(true))
+                runServiceCommand(STFMessage.SET_WAKE_LOCK, encode(SetWakeLockRequest, {enabled: true}))
                     .then((data) => {
-                        const response = apk.wire.SetWakeLockResponse.decode(data)
+                        const response = SetWakeLockResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to acquire WakeLock')
                         }
                     })
 
             releaseWakeLock = () =>
-                runServiceCommand(apk.wire.MessageType.SET_WAKE_LOCK, new apk.wire.SetWakeLockRequest(false))
+                runServiceCommand(STFMessage.SET_WAKE_LOCK, encode(SetWakeLockRequest, {enabled: false}))
                     .then((data) => {
-                        const response = apk.wire.SetWakeLockResponse.decode(data)
+                        const response = SetWakeLockResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to release WakeLock')
                         }
@@ -324,58 +384,58 @@ export default syrup.serial()
 
             identity = async() => {
                 log.info('Calling Do Identify gRPC')
-                const data = await runServiceCommand(apk.wire.MessageType.DO_IDENTIFY, new apk.wire.DoIdentifyRequest(options.serial))
-                const response = apk.wire.DoIdentifyResponse.decode(data)
+                const data = await runServiceCommand(STFMessage.DO_IDENTIFY, encode(DoIdentifyRequest, {serial: options.serial}))
+                const response = DoIdentifyResponse.fromBinary(data)
                 if (!response.success) {
                     throw new Error('Unable to identify device')
                 }
             }
 
             setClipboard = (text: string) =>
-                runServiceCommand(apk.wire.MessageType.SET_CLIPBOARD, new apk.wire.SetClipboardRequest(apk.wire.ClipboardType.TEXT, text))
+                runServiceCommand(STFMessage.SET_CLIPBOARD, encode(SetClipboardRequest, {type: ClipboardType.TEXT, text}))
                     .then((data) => {
-                        const response = apk.wire.SetClipboardResponse.decode(data)
+                        const response = SetClipboardResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to set clipboard')
                         }
                     })
 
             getClipboard = () =>
-                runServiceCommand(apk.wire.MessageType.GET_CLIPBOARD, new apk.wire.GetClipboardRequest(apk.wire.ClipboardType.TEXT))
+                runServiceCommand(STFMessage.GET_CLIPBOARD, encode(GetClipboardRequest, {type: ClipboardType.TEXT}))
                     .then((data) => {
-                        const response = apk.wire.GetClipboardResponse.decode(data)
-                        if (response.success && response.type === apk.wire.ClipboardType.TEXT) {
+                        const response = GetClipboardResponse.fromBinary(data)
+                        if (response.success && response.type === ClipboardType.TEXT) {
                             return response.text
                         }
                         throw new Error('Unable to get clipboard')
                     })
 
             getBrowsers = () =>
-                runServiceCommand(apk.wire.MessageType.GET_BROWSERS, new apk.wire.GetBrowsersRequest())
+                runServiceCommand(STFMessage.GET_BROWSERS, encode(GetBrowsersRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetBrowsersResponse.decode(data)
+                        const response = GetBrowsersResponse.fromBinary(data)
                         if (response.success) {
-                            delete response.success
-                            return response
+                            const {success: _success, ...browsers} = response
+                            return browsers
                         }
                         throw new Error('Unable to get browser list')
                     })
 
             getMobileServices = () =>
-                runServiceCommand(apk.wire.MessageType.GET_SERVICES, new apk.wire.GetServicesAvailabilityRequest())
+                runServiceCommand(STFMessage.GET_SERVICES, encode(GetServicesAvailabilityRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetServicesAvailabilityResponse.decode(data)
+                        const response = GetServicesAvailabilityResponse.fromBinary(data)
                         if (response.success) {
-                            delete response.success
-                            return response
+                            const {success: _success, ...services} = response
+                            return services
                         }
                         throw new Error('Unable to get mobile services')
                     })
 
             getProperties = (properties: any) =>
-                runServiceCommand(apk.wire.MessageType.GET_PROPERTIES, new apk.wire.GetPropertiesRequest(properties))
+                runServiceCommand(STFMessage.GET_PROPERTIES, encode(GetPropertiesRequest, {properties}))
                     .then(async(data) => {
-                        const response = apk.wire.GetPropertiesResponse.decode(data)
+                        const response = GetPropertiesResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to get properties')
                         }
@@ -423,9 +483,9 @@ export default syrup.serial()
                     })
 
             cleanupBondedBluetoothDevices = () =>
-                runServiceCommand(apk.wire.MessageType.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, new apk.wire.DoCleanBluetoothBondedDevicesRequest())
+                runServiceCommand(STFMessage.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, encode(DoCleanBluetoothBondedDevicesRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.DoCleanBluetoothBondedDevicesResponse.decode(data)
+                        const response = DoCleanBluetoothBondedDevicesResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to clean bluetooth bonded devices')
                         }
@@ -433,24 +493,22 @@ export default syrup.serial()
                     })
 
             setRingerMode = (mode: number) =>
-                runServiceCommand(apk.wire.MessageType.SET_RINGER_MODE, new apk.wire.SetRingerModeRequest(mode))
+                runServiceCommand(STFMessage.SET_RINGER_MODE, encode(SetRingerModeRequest, {mode}))
                     .then((data) => {
-                        const response = apk.wire.SetRingerModeResponse.decode(data)
+                        const response = SetRingerModeResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to set ringer mode')
                         }
                     })
 
             getRingerMode = () =>
-                runServiceCommand(apk.wire.MessageType.GET_RINGER_MODE, new apk.wire.GetRingerModeRequest())
+                runServiceCommand(STFMessage.GET_RINGER_MODE, encode(GetRingerModeRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetRingerModeResponse.decode(data)
+                        const response = GetRingerModeResponse.fromBinary(data)
 
                         // Reflection to decode enums to their string values, otherwise
                         // we only get an integer
-                        const ringerMode = apk.builder
-                            .lookup('jp.co.cyberagent.stf.proto.RingerMode')
-                            .children[response.mode].name
+                        const ringerMode = RingerMode[response.mode]
 
                         if (!response.success) {
                             throw new Error('Unable to get ringer mode')
@@ -460,18 +518,18 @@ export default syrup.serial()
                     })
 
             setWifiEnabled = (enabled: boolean) =>
-                runServiceCommand(apk.wire.MessageType.SET_WIFI_ENABLED, new apk.wire.SetWifiEnabledRequest(enabled))
+                runServiceCommand(STFMessage.SET_WIFI_ENABLED, encode(SetWifiEnabledRequest, {enabled}))
                     .then((data) => {
-                        const response = apk.wire.SetWifiEnabledResponse.decode(data)
+                        const response = SetWifiEnabledResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to set Wifi')
                         }
                     })
 
             getWifiStatus = () =>
-                runServiceCommand(apk.wire.MessageType.GET_WIFI_STATUS, new apk.wire.GetWifiStatusRequest())
+                runServiceCommand(STFMessage.GET_WIFI_STATUS, encode(GetWifiStatusRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetWifiStatusResponse.decode(data)
+                        const response = GetWifiStatusResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to get Wifi status')
                         }
@@ -484,27 +542,27 @@ export default syrup.serial()
             }
 
             setBluetoothEnabled = (enabled: boolean) =>
-                runServiceCommand(apk.wire.MessageType.SET_BLUETOOTH_ENABLED, new apk.wire.SetBluetoothEnabledRequest(enabled))
+                runServiceCommand(STFMessage.SET_BLUETOOTH_ENABLED, encode(SetBluetoothEnabledRequest, {enabled}))
                     .then((data) => {
-                        const response = apk.wire.SetBluetoothEnabledResponse.decode(data)
+                        const response = SetBluetoothEnabledResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to set Bluetooth')
                         }
                     })
 
             cleanBluetoothBonds = () =>
-                runServiceCommand(apk.wire.MessageType.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, new apk.wire.DoCleanBluetoothBondedDevicesRequest())
+                runServiceCommand(STFMessage.DO_CLEAN_BLUETOOTH_BONDED_DEVICES, encode(DoCleanBluetoothBondedDevicesRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.DoCleanBluetoothBondedDevicesResponse.decode(data)
+                        const response = DoCleanBluetoothBondedDevicesResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to clean Bluetooth bonded devices')
                         }
                     })
 
             getBluetoothStatus = () =>
-                runServiceCommand(apk.wire.MessageType.GET_BLUETOOTH_STATUS, new apk.wire.GetBluetoothStatusRequest())
+                runServiceCommand(STFMessage.GET_BLUETOOTH_STATUS, encode(GetBluetoothStatusRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetBluetoothStatusResponse.decode(data)
+                        const response = GetBluetoothStatusResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to get Bluetooth status')
                         }
@@ -512,9 +570,9 @@ export default syrup.serial()
                     })
 
             getSdStatus = () =>
-                runServiceCommand(apk.wire.MessageType.GET_SD_STATUS, new apk.wire.GetSdStatusRequest())
+                runServiceCommand(STFMessage.GET_SD_STATUS, encode(GetSdStatusRequest, {}))
                     .then((data) => {
-                        const response = apk.wire.GetSdStatusResponse.decode(data)
+                        const response = GetSdStatusResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to get SD card status')
                         }
@@ -522,14 +580,14 @@ export default syrup.serial()
                     })
 
             pressKey = (key: string) => {
-                keyEvent({event: apk.wire.KeyEvent.PRESS, keyCode: keyutil.namedKey(key)})
+                keyEvent({event: KeyEvent.PRESS, keyCode: keyutil.namedKey(key)})
                 return true
             }
 
             setMasterMute = (enabled: boolean) =>
-                runServiceCommand(apk.wire.MessageType.SET_MASTER_MUTE, new apk.wire.SetMasterMuteRequest(enabled))
+                runServiceCommand(STFMessage.SET_MASTER_MUTE, encode(SetMasterMuteRequest, {enabled}))
                     .then((data) => {
-                        const response = apk.wire.SetMasterMuteResponse.decode(data)
+                        const response = SetMasterMuteResponse.fromBinary(data)
                         if (!response.success) {
                             throw new Error('Unable to set master mute')
                         }
@@ -634,7 +692,7 @@ export default syrup.serial()
             .on(KeyDownMessage, (channel, message) => {
                 try {
                     keyEvent({
-                        event: apk.wire.KeyEvent.DOWN,
+                        event: KeyEvent.DOWN,
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
@@ -645,7 +703,7 @@ export default syrup.serial()
             .on(KeyUpMessage, (channel, message) => {
                 try {
                     keyEvent({
-                        event: apk.wire.KeyEvent.UP,
+                        event: KeyEvent.UP,
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
@@ -656,7 +714,7 @@ export default syrup.serial()
             .on(KeyPressMessage, (channel, message) => {
                 try {
                     keyEvent({
-                        event: apk.wire.KeyEvent.PRESS,
+                        event: KeyEvent.PRESS,
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }

@@ -23,6 +23,8 @@ import {
     UnlockDeviceMessage,
     DashboardOpenMessage,
     AirplaneSetMessage,
+    ScreenRecordStartMessage,
+    ScreenRecordStopMessage,
     PasteMessage,
     CopyMessage,
     PhysicalIdentifyMessage,
@@ -159,6 +161,14 @@ export function registerDeviceCommands(socket: Socket, commands: DeviceCommands,
     })
 
     // Transactions. Each takes (serial, responseChannel, [data]).
+    on('screen.record.start', (serial: string, rc: string, data: any) =>
+        runTx(serial, rc, ScreenRecordStartMessage, {
+            bitRate: Number(data?.bitRate) || undefined,
+            maxDuration: Number(data?.maxDuration) || undefined,
+        }))
+    // Uploading the segments takes a while: up to 40 of them for a two-hour recording
+    on('screen.record.stop', (serial: string, rc: string) =>
+        runTx(serial, rc, ScreenRecordStopMessage, {jwt}, {timeout: 10 * 60 * 1000}))
     on('airplane.set', (serial: string, rc: string, data: any) =>
         runTx(serial, rc, AirplaneSetMessage, {enabled: data.enabled}))
     on('clipboard.paste', (serial: string, rc: string, data: any) =>

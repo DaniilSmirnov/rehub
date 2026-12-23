@@ -1,7 +1,8 @@
+import type {Argv} from 'yargs'
 import oauth2 from '../../units/auth/oauth2/index.js'
 export const command = 'auth-oauth2'
 export const describe = 'Start an OAuth 2.0 auth unit.'
-export const builder = function(yargs) {
+export const builder = function(yargs: Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -104,24 +105,27 @@ export const builder = function(yargs) {
         'OAUTH_SCOPE are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = function(argv) {
-    return oauth2({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        domain: argv.oauthDomain,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        oauth: {
-            authorizationURL: argv.oauthAuthorizationUrl,
-            tokenURL: argv.oauthTokenUrl,
-            userinfoURL: argv.oauthUserinfoUrl,
-            clientID: argv.oauthClientId,
-            clientSecret: argv.oauthClientSecret,
-            callbackURL: argv.oauthCallbackUrl,
-            scope: argv.oauthScope.split(/\s+/),
-            state: argv.oauthState
-        }
-    })
+// What the auth unit takes, from the command line
+export const options = (argv: any) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    domain: argv.oauthDomain,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    oauth: {
+        authorizationURL: argv.oauthAuthorizationUrl,
+        tokenURL: argv.oauthTokenUrl,
+        userinfoURL: argv.oauthUserinfoUrl,
+        clientID: argv.oauthClientId,
+        clientSecret: argv.oauthClientSecret,
+        callbackURL: argv.oauthCallbackUrl,
+        scope: argv.oauthScope.split(/\s+/),
+        state: argv.oauthState
+    }
+})
+
+export const handler = function(argv: any) {
+    return oauth2(options(argv))
 }

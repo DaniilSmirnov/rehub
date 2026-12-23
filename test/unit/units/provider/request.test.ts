@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {parseConnectRequest} from '../../../../lib/units/provider/remote-devices/request.ts'
+import {parseConnectRequest, parseWorkerConnectRequest, requestType, ValidationError} from '../../../../lib/units/provider/remote-devices/request.ts'
 
 describe('parseConnectRequest', () => {
     it('needs nothing but host and port', () => {
@@ -79,5 +79,38 @@ describe('parseConnectRequest', () => {
         [undefined, /host/]
     ])('rejects %j', (body, error) => {
         expect(() => parseConnectRequest(body)).toThrow(error)
+    })
+})
+
+describe('parseWorkerConnectRequest', () => {
+    it('reads a VNC device', () => {
+        expect(parseWorkerConnectRequest({
+            type: 'VNC', host: ' 10.0.0.7 ', port: '5900', password: ' secret ', name: 'Kiosk', os: 'Linux', model: 'Panel',
+            idleTtl: 60, webhook: 'http://hook', serial: 'kiosk-1'
+        })).toEqual({
+            type: 'vnc', host: '10.0.0.7', port: 5900, password: ' secret ', name: 'Kiosk', os: 'Linux', model: 'Panel',
+            idleTtl: 60, webhook: 'http://hook', serial: 'kiosk-1'
+        })
+    })
+
+    it('treats a missing type as adb', () => {
+        expect(requestType({})).toBe('adb')
+        expect(requestType({type: null})).toBe('adb')
+        expect(() => requestType({type: 'ios'})).toThrow(ValidationError)
+    })
+
+    it('refuses fields only adb devices have, and VNC fields on Tizen', () => {
+        expect(() => parseWorkerConnectRequest({type: 'vnc', host: 'h', port: 1, groupId: 'g'})).toThrow(/groupId/)
+        expect(() => parseWorkerConnectRequest({type: 'tizen', host: 'h', port: 1, password: 'x'})).toThrow(/only supported for "vnc"/)
+        expect(parseWorkerConnectRequest({type: 'vnc', host: 'h', port: 1, silent: false})).toMatchObject({type: 'vnc'})
+    })
+
+    it('refuses a serial unsafe in a URL', () => {
+        expect(() => parseWorkerConnectRequest({type: 'vnc', host: 'h', port: 1, serial: 'a/b'})).toThrow(/serial/)
+    })
+
+    it('requires host and port', () => {
+        expect(() => parseWorkerConnectRequest({type: 'vnc', port: 1})).toThrow(/host/)
+        expect(() => parseWorkerConnectRequest({type: 'vnc', host: 'h'})).toThrow(/port/)
     })
 })

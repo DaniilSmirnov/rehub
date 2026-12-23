@@ -1,6 +1,6 @@
 // @ts-nocheck
 import syrup from '@devicefarmer/stf-syrup'
-import webSocketServer from 'ws'
+import {WebSocketServer} from 'ws'
 import {Writable} from 'stream'
 import MjpegConsumer from 'mjpeg-consumer'
 import http from 'node:http'
@@ -20,7 +20,7 @@ export default syrup.serial()
     .dependency(group)
     .define(function(options, solo, WdaClient, transport, group) {
         const log = logger.createLogger('device:plugins:screen:stream')
-        const wss = new webSocketServer.Server({port: options.screenPort})
+        const wss = new WebSocketServer({port: options.screenPort})
         // Viewers watch one automation lease; any change of owner ends it for them
         const watchers = new Set()
         const endWatching = () => {
