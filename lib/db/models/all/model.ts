@@ -2,7 +2,6 @@
  * Copyright 2025 contains code contributed by V Kontakte LLC - Licensed under the Apache license 2.0
  * */
 
-import util from 'util'
 import db from '../../index.js'
 import {v4 as uuidv4} from 'uuid'
 import * as apiutil from '../../../util/apiutil.js'
@@ -12,6 +11,7 @@ import DeviceModel from '../device/index.js'
 import logger from '../../../util/logger.js'
 import {getRootGroup, getGroup} from '../group/model.js'
 import {OWNER_CLAIM_TIMEOUT} from '../../../util/owner-claim.js'
+import type {Quarantine} from '../../../util/device-health.js'
 
 const log = logger.createLogger('dbapi')
 
@@ -26,14 +26,6 @@ const DEFAULT_IOS_DEVICE_ARGS = {
     YDPI: 295.56298828125
 }
 
-// dbapi.DuplicateSecondaryIndexError = function DuplicateSecondaryIndexError() {
-export const DuplicateSecondaryIndexError = function DuplicateSecondaryIndexError() {
-    Error.call(this)
-    this.name = 'DuplicateSecondaryIndexError'
-    Error.captureStackTrace(this, DuplicateSecondaryIndexError)
-}
-
-util.inherits(DuplicateSecondaryIndexError, Error)
 
 /**
  * @deprecated Do not use locks in database.
@@ -396,7 +388,7 @@ export const saveDeviceLog = function(serial, entry) {
 }
 
 export const saveIosDeviceInitialState = function(publicIp, message) {
-    const data = {
+    const data: Record<string, any> = {
         present: false,
         presenceChangedAt: getNow(),
         provider: message.provider,
@@ -625,7 +617,7 @@ export const setDevicePresent = function(serial, presenceChangedAt) {
 }
 
 // dbapi.setDeviceAbsent = function(serial) {
-export const setDeviceAbsent = function(serial, presenceChangedAt) {
+export const setDeviceAbsent = function(serial, presenceChangedAt?) {
     const timestamp = presenceChangedAt ? new Date(presenceChangedAt) : getNow()
     const filter = presenceChangedAt ?
         {serial, $or: [{presenceChangedAt: {$lte: timestamp}}, {presenceChangedAt: {$exists: false}}]} :
@@ -699,6 +691,28 @@ export const setDeviceBattery = function(serial, battery) {
             $set: {battery: batteryData}
         }
     )
+}
+
+export const getDeviceQuarantine = async function(serial: string): Promise<Quarantine | null> {
+    const device = await db.devices.findOne({serial}, {projection: {_id: 0, quarantine: 1}})
+    return device?.quarantine ?? null
+}
+
+/** null takes the device out of quarantine. */
+export const setDeviceQuarantine = function(serial: string, quarantine: Quarantine | null) {
+    return db.devices.updateOne({serial}, {$set: {quarantine}})
+}
+
+/** Sets an automatic quarantine unless the device is already in one. */
+export const quarantineDevice = async function(serial: string, quarantine: Quarantine): Promise<boolean> {
+    const result = await db.devices.updateOne({serial, quarantine: {$eq: null}}, {$set: {quarantine}})
+    return result.modifiedCount > 0
+}
+
+/** Lifts an automatic quarantine; one set by hand stays. */
+export const releaseAutoQuarantine = async function(serial: string): Promise<boolean> {
+    const result = await db.devices.updateOne({serial, 'quarantine.manual': false}, {$set: {quarantine: null}})
+    return result.modifiedCount > 0
 }
 
 // dbapi.setDeviceBrowser = function(serial, browser) {
@@ -818,7 +832,7 @@ export const setDeviceReverseForwards = function(serial, forwards) {
 // dbapi.setDeviceReady = function(serial, channel) {
 // Resolves with the row it wrote, so the caller can settle a pending owner claim without reading it back
 export const setDeviceReady = function(serial, channel) {
-    const data = {
+    const data: Record<string, any> = {
         channel: channel,
         ready: true,
         owner: null,
@@ -898,7 +912,7 @@ const findOneWithFields = function(collection, condition) {
     return collection.findOne(condition)
 }
 
-const findDevice = function(condition, fields) {
+const findDevice = function(condition, fields?) {
     if (Object.keys(condition).includes('serial')) {
         return findOneWithFields(db.devices, condition)
     }
@@ -906,7 +920,7 @@ const findDevice = function(condition, fields) {
 }
 
 // dbapi.loadDevices = function(groups) {
-export const loadDevices = function(groups, fields) {
+export const loadDevices = function(groups?, fields?) {
     if (groups && groups.length > 0) {
         return findDevice({'group.id': {$in: groups}}, fields)
     }
@@ -916,7 +930,7 @@ export const loadDevices = function(groups, fields) {
 }
 
 // dbapi.loadDevicesByOrigin = function(groups) {
-export const loadDevicesByOrigin = function(groups, fields) {
+export const loadDevicesByOrigin = function(groups, fields?) {
     return findDevice({'group.origin': {$in: groups}}, fields)
 }
 
@@ -933,8 +947,8 @@ export const loadBookableDevices = function(groups, fields) {
 }
 
 export const loadBookableDevicesWithFiltersLock = function(groups, filters, devicesFunc, limit = null) {
-    const filterOptions = []
-    let serials = []
+    const filterOptions: Record<string, unknown>[] = []
+    let serials: string[] = []
 
     // Process dynamic filters
     if (filters && typeof filters === 'object') {
@@ -964,6 +978,8 @@ export const loadBookableDevicesWithFiltersLock = function(groups, filters, devi
                     {status: {$eq: 3}},
                     {owner: {$eq: null}},
                     {'group.lock': {$eq: false}},
+                    // Also matches devices that have never had the field
+                    {quarantine: {$eq: null}},
                     ...filterOptions
                 ]
             }
@@ -1218,9 +1234,7 @@ export const setDeviceSocketPorts = function(data, publicIp) {
                 'display.connectPort': data.connectPort
             }
         }
-    ).then(() => {
-        loadDeviceBySerial(data.serial)
-    })
+    )
 }
 
 // dbapi.updateIosDevice = function(message) {
@@ -1246,7 +1260,7 @@ export const updateIosDevice = function(message) {
 
 // dbapi.setDeviceIosVersion = function(message) {
 export const setDeviceIosVersion = function(message) {
-    const data = {
+    const data: Record<string, any> = {
         version: message.sdkVersion
     }
     return db.devices.updateOne(
@@ -1308,7 +1322,7 @@ export const setDeviceType = function(serial, type) {
 
 // dbapi.initializeIosDeviceState = function(publicIp, message) {
 export const initializeIosDeviceState = function(publicIp, message) {
-    const data = {
+    const data: Record<string, any> = {
         present: true,
         presenceChangedAt: getNow(),
         owner: null,
