@@ -46,3 +46,4 @@ work and are the same as `stf auth --strategy <method>`.
 
 - The unit logs a warning at every start.
 - With `NODE_ENV=production` it refuses to start unless it is protected with `--use-basic-auth` (and `--basic-auth-username`, `--basic-auth-password`).
+- `stf auth --strategy mock` (alone or with other methods) runs the same checks.

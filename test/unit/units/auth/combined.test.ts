@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import type {AddressInfo} from 'node:net'
 import type {Server} from 'node:http'
 import yargs from 'yargs'
@@ -92,5 +92,22 @@ describe('stf auth', () => {
         await expect(parse(['--strategy', 'mock', '--app-url', 'http://app', '--secret', 's'])).resolves.toBeTruthy()
         await expect(parse(['--strategy', 'kerberos', '--app-url', 'http://app', '--secret', 's']))
             .rejects.toThrow(/Unknown login method/)
+    })
+
+    it('refuses an open mock method in production, as auth-mock does', async() => {
+        const argv = await parse(['--strategy', 'mock,ldap', '--app-url', 'http://app', '--secret', 's',
+            '--ldap-url', 'ldap://x', '--ldap-search-dn', 'dc=x', '--ldap-search-field', 'uid', '--ldap-username-field', 'cn'])
+        const env = process.env.NODE_ENV
+        process.env.NODE_ENV = 'production'
+        const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+            throw new Error(`exit ${code}`)
+        }) as any)
+        try {
+            expect(() => authCli.handler(argv)).toThrow('exit 1')
+        }
+        finally {
+            exit.mockRestore()
+            process.env.NODE_ENV = env
+        }
     })
 })
