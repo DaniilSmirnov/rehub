@@ -1,11 +1,12 @@
 import syrup from '@devicefarmer/stf-syrup'
 import WebSocket from 'ws'
+import type {MessageType} from '@protobuf-ts/runtime'
 import wireutil from '../../../../wire/util.js'
 import loggerM from '../../../../util/logger.js'
 import lifecycle from '../../../../util/lifecycle.js'
 import transport from '../../../base-device/support/transport.js'
 import router from '../../../base-device/support/router.js'
-import group from '../group.js'
+import group from '../../../base-device/plugins/group.js'
 import info from '../info/index.js'
 import VncSession from '../../support/session.js'
 import {decode} from '../../../../util/jwtutil.js'
@@ -20,10 +21,10 @@ export default syrup.serial()
     .dependency(router)
     .dependency(group)
     .dependency(info)
-    .define(function(options, transport, router, group, info) {
+    .define(function(options: any, transport: any, router: any, group: any, info: any) {
         const wss = new WebSocket.Server({port: options.screenPort})
-        const viewers = new Set()
-        let session = null
+        const viewers = new Set<WebSocket>()
+        let session: any = null
         let stopped = false
 
         function stopSession() {
@@ -42,7 +43,7 @@ export default syrup.serial()
 
         function startSession() {
             session = new VncSession(options)
-            session.on('size', ({width, height}) => {
+            session.on('size', ({width, height}: {width: number, height: number}) => {
                 Object.assign(info.display, {width, height})
                 transport.send([
                     wireutil.global,
@@ -51,11 +52,11 @@ export default syrup.serial()
                     })
                 ])
             })
-            session.on('frame', data => {
+            session.on('frame', (data: Buffer) => {
                 for (const ws of viewers) {
                     // Drop stale frames for slow viewers rather than growing a queue.
                     if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 1024 * 1024) {
-                        ws.send(data, err => {
+                        ws.send(data, (err?: Error) => {
                             if (err) {
                                 ws.terminate()
                             }
@@ -63,7 +64,7 @@ export default syrup.serial()
                     }
                 }
             })
-            session.on('failure', err => {
+            session.on('failure', (err: Error) => {
                 logger.warn('VNC session ended for %s: %s', options.serial, err.message)
                 for (const ws of viewers) {
                     ws.close(1011, 'VNC connection failed; reconnect to retry')
@@ -74,7 +75,7 @@ export default syrup.serial()
             session.start()
         }
 
-        wss.on('connection', async ws => {
+        wss.on('connection', async(ws: WebSocket) => {
             let alive = true
             ws.on('pong', () => {
                 alive = true
@@ -133,40 +134,40 @@ export default syrup.serial()
                         session.framebuffer.width, session.framebuffer.height)
                 }
             }
-            catch (err) {
+            catch (err: any) {
                 if (ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify({type: 'auth_error', message: 'Authentication failed'}))
                     ws.close(1008, 'Authentication failed')
                 }
-                logger.warn('Screen connection rejected for %s: %s', options.serial, err.message)
+                logger.warn('Screen connection rejected for %s: %s', options.serial, err?.message)
             }
         })
 
         // Register exactly once per provider, independent of viewer reconnects.
-        const handlers = [
-            [TouchDownMessage, message => {
+        const handlers = ([
+            [TouchDownMessage, (message: any) => {
                 if (!message.contact) {
                     session?.pointer(message.x, message.y, 1)
                 }
             }],
-            [TouchMoveMessage, message => {
+            [TouchMoveMessage, (message: any) => {
                 if (!message.contact) {
                     session?.pointer(message.x, message.y)
                 }
             }],
-            [TouchUpMessage, message => {
+            [TouchUpMessage, (message: any) => {
                 if (!message.contact) {
                     session?.releasePointer()
                 }
             }],
             [TouchResetMessage, () => session?.reset()],
-            [TypeMessage, message => session?.type(message.text)],
-            [KeyDownMessage, message => session?.key(message.key, true)],
-            [KeyUpMessage, message => session?.key(message.key, false)]
-        ].map(([type, handler]) => {
-            const listener = (channel, message) => handler(message)
+            [TypeMessage, (message: any) => session?.type(message.text)],
+            [KeyDownMessage, (message: any) => session?.key(message.key, true)],
+            [KeyUpMessage, (message: any) => session?.key(message.key, false)]
+        ] as Array<[MessageType<any>, (message: any) => void]>).map(([type, handler]) => {
+            const listener = (_channel: unknown, message: any) => handler(message)
             router.on(type, listener)
-            return [type, listener]
+            return [type, listener] as const
         })
 
         function close() {
@@ -180,11 +181,11 @@ export default syrup.serial()
             }
             viewers.clear()
             stopSession()
-            return new Promise(resolve => wss.close(resolve))
+            return new Promise<void>(resolve => wss.close(() => resolve()))
         }
         lifecycle.observe(close)
         lifecycle.observeFatal(close)
-        wss.on('error', err => {
+        wss.on('error', (err: Error) => {
             logger.error('VNC screen server failed: %s', err.message)
             lifecycle.fatal(err)
         })
