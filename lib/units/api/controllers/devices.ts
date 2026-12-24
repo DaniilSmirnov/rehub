@@ -364,7 +364,7 @@ function getDeviceBookings(req: ApiRequest, res: Response) {
 }
 function addOriginGroupDevices(req: ApiRequest, res: Response) {
     const serials = apiutil.getBodyParameter(req.body, 'serials')
-    const fields = apiutil.getQueryParameter(req.query.fields)
+    const fields = req.query.fields
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'device' : 'devices'
 
     async function askUpdateDeviceOriginGroup(group: GroupDocument, serial: string) {

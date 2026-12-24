@@ -889,7 +889,8 @@ export const clearDeviceRestoreOwner = function(serial: string) {
 }
 
 // dbapi.saveDeviceIdentity = function(serial, identity) {
-export const saveDeviceIdentity = function(serial: string, identity: import('../../../wire/wire.js').DeviceIdentityMessage) {
+// RAM is a string from a device and a number from a generated fake device
+export const saveDeviceIdentity = function(serial: string, identity: Omit<import('../../../wire/wire.js').DeviceIdentityMessage, 'ram'> & {ram?: string | number}) {
     const identityData = {
         platform: identity.platform,
         manufacturer: identity.manufacturer,

@@ -47,7 +47,7 @@ export const generate = function(wantedModel?: string) {
                 openGLESVersion: '3.1',
                 marketName: 'Bar F9+',
                 macAddress: '123abc',
-                ram: '0'
+                ram: 0
             })
         }).then(() => serial)
 }

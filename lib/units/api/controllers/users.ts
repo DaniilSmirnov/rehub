@@ -46,6 +46,7 @@ async function removeUser(email: string, req: ApiRequest, res: Response) {
     const groupOwnerState = req.query.groupOwner
     const anyGroupOwnerState = typeof groupOwnerState === 'undefined'
     const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
+    let deleted = false
     const user = await UserModel.loadUser(email)
     if (!user) {
         return 'not found'
@@ -66,6 +67,7 @@ async function removeUser(email: string, req: ApiRequest, res: Response) {
             return UserModel.deleteUser(email).then(function() {
                 // Broadcast the deletion; the websocket unit disconnects the
                 // affected user's sockets (it filters by email client-side).
+                deleted = true
                 req.options.transport.sendBroadcast(wireutil.pack(DeleteUserMessage, {email}))
                 return 'deleted'
             })
@@ -116,7 +118,8 @@ async function removeUser(email: string, req: ApiRequest, res: Response) {
         })
     })
         .finally(function() {
-            if (lock) {
+            // A deleted user has no lock left to release, and no document to release it on
+            if (lock.user && !deleted) {
                 return lockutil.unlockUser(lock)
             }
         })
@@ -421,7 +424,7 @@ function deleteUsers(req: ApiRequest, res: Response) {
         }
     })()
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to delete ${target}: ', err.stack)
+            apiutil.internalError(res, `Failed to delete ${target}: `, err instanceof Error ? err.stack : err)
         })
 }
 function deleteUser(req: ApiRequest, res: Response) {

@@ -296,12 +296,13 @@ export function getBodyParameter(body: unknown, parameter: string): unknown {
     return value
 }
 
-export const checkQueryParameter = (parameter: unknown): boolean => parameter !== undefined
-export function getQueryParameter<T>(parameter: {value: T} | undefined): T | undefined
-export function getQueryParameter<T>(parameter: T): T
+// Only a parameter wrapped as {value} counts, as in develop: express gives plain strings and
+// redirectApiWrapper a plain `true`, so `redirected` keeps plural answers ("Added (group users)")
+// that API clients match on
+export const checkQueryParameter = (parameter: unknown): parameter is {value: unknown} =>
+    parameter !== null && typeof parameter === 'object' && 'value' in parameter && parameter.value !== undefined
 export function getQueryParameter(parameter: unknown): unknown {
-    if (parameter !== null && typeof parameter === 'object' && 'value' in parameter) {return parameter.value}
-    return parameter
+    return checkQueryParameter(parameter) ? parameter.value : undefined
 }
 
 export const prepareFieldsForMongoDb = function(fields?: string) {
