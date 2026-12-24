@@ -10,11 +10,17 @@ interface CookieSessionOptions {
 
 export default (options: CookieSessionOptions) => {
     const app = express()
-    const pending = new WeakMap<IncomingMessage, (error?: Error) => void>()
+    const pending = new WeakMap<IncomingMessage, {next: (error?: Error) => void, prototype: object | null}>()
     const complete = (request: IncomingMessage, error?: Error) => {
-        const next = pending.get(request)
+        const entry = pending.get(request)
+        if (!entry) {return}
         pending.delete(request)
-        next?.(error)
+        // Express gives the request its own prototype, whose getters (ip, ...) make the
+        // next socket.io middleware fail to set them; and a middleware that throws inside
+        // this express app would be swallowed by its error handler. So hand back a plain
+        // request, outside express.
+        Object.setPrototypeOf(request, entry.prototype)
+        queueMicrotask(() => entry.next(error))
     }
     app.use(cookieSession(options))
     app.use((req, _res) => complete(req))
@@ -23,7 +29,7 @@ export default (options: CookieSessionOptions) => {
     })
     return (socket: Socket, next: (err?: Error) => void) => {
         const req = socket.request
-        pending.set(req, next)
+        pending.set(req, {next, prototype: Object.getPrototypeOf(req)})
         app(req, new ServerResponse(req))
     }
 }
