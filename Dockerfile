@@ -10,11 +10,11 @@ RUN apt-get update && apt-get install -y \
 
 COPY . .
 
+# The scrcpy screen stream server (--need-scrcpy), checked against its SHA-256, is fetched
+# before the prune: the script runs through tsx, a dev dependency
 RUN npm ci --python="/usr/bin/python3" --loglevel http && \
+    node --import tsx scripts/fetch-scrcpy-server.mts && \
     npm prune --production
-
-# Server of the scrcpy screen stream (--need-scrcpy), checked against its SHA-256
-RUN node --import tsx scripts/fetch-scrcpy-server.mts
 
 # -------- RUNTIME --------
 FROM --platform=linux/amd64 node:22-bookworm-slim
