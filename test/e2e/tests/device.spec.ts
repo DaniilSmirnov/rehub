@@ -10,7 +10,7 @@ const deviceSerial = 'emulator-5554'
 test.describe('Device control tests', () => {
 
     test.beforeEach('Use device by direct link', async ({ page }) => {
-        let devicePage = new DeviceHubDevicePage(page, deviceSerial)
+        const devicePage = new DeviceHubDevicePage(page, deviceSerial)
         await devicePage.gotoDevice(deviceSerial)
         await devicePage.isPageDisplayed()
     })
@@ -20,7 +20,7 @@ test.describe('Device control tests', () => {
     })
 
     test('Device screen changing when swiping', async ({ page }) => {
-        let devicePage = new DeviceHubDevicePage(page, deviceSerial)
+        const devicePage = new DeviceHubDevicePage(page, deviceSerial)
         await devicePage.deviceScreen.waitForFirstFrame()
         const firstScreen = await devicePage.deviceScreen.getDeviceScreen()
         await devicePage.deviceScreen.swipeOnDeviceScreen()
@@ -28,7 +28,7 @@ test.describe('Device control tests', () => {
     })
 
     test('Free device by button', async ({ page }) => {
-        let devicePage = new DeviceHubDevicePage(page, deviceSerial)
+        const devicePage = new DeviceHubDevicePage(page, deviceSerial)
         expect(await isDeviceInUse(deviceSerial)).toBeTruthy()
         const deviceHubMainPage = await devicePage.stopUse()
         await deviceHubMainPage.isPageDisplayed()
@@ -36,10 +36,10 @@ test.describe('Device control tests', () => {
     })
 
     test('Device remote connect', async ({ page }) => {
-        let remoteConnectCard = new DeviceHubRemoteConnectCard(page)
+        const remoteConnectCard = new DeviceHubRemoteConnectCard(page)
         await remoteConnectCard.isPageDisplayed()
-        let adbLink = await remoteConnectCard.getAdbLink()
-        let adbHostAndPort = adbLink.split('adb connect')[1].split(':')
+        const adbLink = await remoteConnectCard.getAdbLink()
+        const adbHostAndPort = adbLink.split('adb connect')[1].split(':')
         const isOpen = await isTcpPortOpen(adbHostAndPort[0].trim(), adbHostAndPort[1].trim())
         expect(isOpen).toBe(true)
     })

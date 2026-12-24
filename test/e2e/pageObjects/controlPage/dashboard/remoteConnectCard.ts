@@ -1,6 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test'
 import { DeviceHubContentCard } from '../../common/contentCard'
-import { notEqual } from 'node:assert'
 
 export class DeviceHubRemoteConnectCard {
     readonly page: Page

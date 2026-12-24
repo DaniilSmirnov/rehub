@@ -18,7 +18,7 @@ let mongoData: PathLike
 const env: NodeJS.ProcessEnv = { ...process.env, MONGODB_PORT_27017_TCP: 'mongodb://127.0.0.1:27028/?replicaSet=iosE2E',
     MONGODB_DB_NAME: 'rehub_ios_e2e', IOS_E2E_BASE_URL: 'http://localhost:17100', STF_ADMIN_EMAIL: 'ios-e2e@example.com', STF_ADMIN_NAME: 'iOS E2E', SECRET: 'rehub-ios-e2e-local',
     XCODE_XCCONFIG_FILE: resolve(root, 'test/e2e/ios/wda.xcconfig') }
-const run = (command: string, args: any[]|readonly string[]) => execFileSync(command, args, { cwd: root, env, encoding: 'utf8' }).trim()
+const run = (command: string, args: readonly string[]) => execFileSync(command, args, { cwd: root, env, encoding: 'utf8' }).trim()
 const delay = (ms: number|undefined ) => new Promise(resolve => setTimeout(resolve, ms))
 
 function start(name: string, command: string, args: string[], stdio?: import("node:child_process").StdioOptions) {
@@ -33,7 +33,7 @@ async function complete(child: ChildProcess&{ standName: string }) {
     const code = await new Promise((resolve, reject) => { child.once('error', reject); child.once('exit', resolve) })
     if (code !== 0) throw new Error(`Command failed (${code}); see ${results}`)
 }
-async function waitFor(label: string, check: { (): Promise<boolean>; (): Promise<boolean>; (): Promise<boolean>; (): Promise<boolean>; (): any }, timeout = 120_000) {
+async function waitFor(label: string, check: () => Promise<unknown>, timeout = 120_000) {
     const end = Date.now() + timeout
     while (Date.now() < end) {
         const exited = children.find(child => child.exitCode !== null || child.signalCode !== null)

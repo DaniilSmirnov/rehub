@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test'
 import { DeviceHubMockLoginPage } from '../pageObjects/mockLogin'
 import { DeviceHubDeviceScreenPage } from '../pageObjects/controlPage/DeviceScreen'
 import { countCanvasColors } from '../helpers/utils/canvas'
+import { readJson, type DeviceResponse, type MockLoginResponse } from '../helpers/api'
 
 const serial = process.env.IOS_E2E_UDID
 if (!serial) throw new Error('IOS_E2E_UDID is required. Use npm run test:e2e:ios from the repository root.')
@@ -13,7 +14,7 @@ const headers = (request: APIRequestContext) => ({ Authorization: `Bearer ${toke
 async function device(request: APIRequestContext) {
     const response = await request.get(devicePath, { headers: headers(request) })
     expect(response.ok(), await response.text()).toBe(true)
-    return (await response.json()).device
+    return (await readJson<DeviceResponse>(response)).device
 }
 
 test.beforeEach(async ({ page }) => {
@@ -24,14 +25,14 @@ test.beforeEach(async ({ page }) => {
     await page.goto('/#/devices')
     const response = await page.request.post('/auth/api/v1/mock', { data: { name: 'iOS E2E', email } })
     expect(response.ok()).toBe(true)
-    tokens.set(page.request, (await response.json()).jwt)
+    tokens.set(page.request, (await readJson<MockLoginResponse>(response)).jwt)
     await expect.poll(async () => {
         const response = await page.request.get(devicePath, { headers: headers(page.request) })
         if (response.status() === 404) return false
         expect(response.ok()).toBe(true)
-        const current = (await response.json()).device
+        const current = (await readJson<DeviceResponse>(response)).device
         return Boolean(current.present && current.ready && !current.using
-            && current.provider?.name && current.channel && current.display?.width > 0 && current.display?.height > 0)
+            && current.provider?.name && current.channel && (current.display?.width ?? 0) > 0 && (current.display?.height ?? 0) > 0)
     }, { timeout: 120_000, message: 'Simulator did not become available in ReHub' }).toBe(true)
 })
 
@@ -41,7 +42,7 @@ test.afterEach(async ({ page }) => {
     const current = await page.request.get(devicePath, { headers: headers(page.request) })
     if (current.status() === 404) return
     expect(current.ok()).toBe(true)
-    if ((await current.json()).device.owner?.email !== email) return
+    if ((await readJson<DeviceResponse>(current)).device.owner?.email !== email) return
     const response = await page.request.delete(`/api/v1/user/devices/${serial}`, { headers: headers(page.request) })
     expect([200, 404]).toContain(response.status())
 })
@@ -59,8 +60,8 @@ test('Simulator is registered as an iOS device and renders live JPEG frames', as
     const current = await device(page.request)
     expect(current.platform).toBe('iOS')
     expect(current.serial).toBe(serial)
-    expect(current.display.width).toBeGreaterThan(0)
-    expect(current.display.height).toBeGreaterThan(0)
+    expect(current.display?.width).toBeGreaterThan(0)
+    expect(current.display?.height).toBeGreaterThan(0)
 
     let jpegFrames = 0
     page.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
@@ -76,7 +77,7 @@ test('Home button controls the simulator through ReHub', async ({ page, request 
     const wda = process.env.IOS_E2E_WDA_URL || 'http://127.0.0.1:18100'
     const status = await request.get(`${wda}/status`)
     expect(status.ok()).toBe(true)
-    const sessionId = (await status.json()).sessionId
+    const {sessionId} = await readJson<{sessionId: string}>(status)
     expect(sessionId).toBeTruthy()
     const activated = await request.post(`${wda}/session/${sessionId}/wda/apps/activate`, {
         data: { bundleId: 'com.apple.Preferences' }
@@ -85,7 +86,7 @@ test('Home button controls the simulator through ReHub', async ({ page, request 
     const activeApp = async () => {
         const response = await request.get(`${wda}/session/${sessionId}/wda/activeAppInfo`)
         expect(response.ok()).toBe(true)
-        return (await response.json()).value.bundleId
+        return (await readJson<{value: {bundleId: string}}>(response)).value.bundleId
     }
     await expect.poll(activeApp).toBe('com.apple.Preferences')
     await screen.homeButton.click()
