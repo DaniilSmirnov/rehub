@@ -40,7 +40,7 @@ export type ApiRequest = Omit<Request<Record<string, string>>, 'query' | 'user'>
     internalJwt: string
     serial?: string
     isInternal?: boolean
-    options: {secret: string; transport: AppTransport; txmanager: TransactionManager}
+    options: {secret: string; transport: AppTransport; txmanager: TransactionManager; allowFakeDevices?: boolean}
 }
 export type ApiHandler = (req: ApiRequest, res: Response) => unknown
 

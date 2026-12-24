@@ -1,12 +1,12 @@
 import {asError} from '../../../util/validation.js'
-import jpeg from 'jpeg-js'
+import jpegTurbo from '@julusian/jpeg-turbo'
 import { EventEmitter } from 'node:events'
 import net from 'node:net'
 import keyNameToX11KeyCode,{ characterKeysym } from '../plugins/util.js'
 import Framebuffer from './framebuffer.js'
 import { createRfbConnection,type RfbClient,type RfbStream } from './rfb-client.js'
 
-interface VncSessionOptions {
+export interface VncSessionOptions {
     deviceUrl: string
     devicePassword?: string
     vncPort?: number
@@ -15,6 +15,17 @@ interface VncSessionOptions {
     vncConnectTimeout?: number
     vncMaxFps?: number
 }
+// The framebuffer as a JPEG. libjpeg-turbo takes a few milliseconds for a full HD frame,
+// where the pure JS encoder took over a hundred and blocked the device process meanwhile
+export const encodeFrame = (framebuffer: Framebuffer, quality: number): Buffer =>
+    jpegTurbo.compressSync(framebuffer.data, {
+        format: jpegTurbo.FORMAT_BGRX,
+        width: framebuffer.width,
+        height: framebuffer.height,
+        quality,
+        subsampling: jpegTurbo.SAMP_420,
+    })
+
 class InjectedStream extends EventEmitter implements RfbStream {
     constructor(readonly write: (data: Buffer | string) => boolean, readonly end: () => unknown) {super()}
 }
@@ -127,8 +138,7 @@ export default class VncSession extends EventEmitter {
                 this.frameTimer = setTimeout(() => {
                     this.frameTimer = null
                     try {
-                        this.emit('frame', jpeg.encode(this.framebuffer,
-                            this.options.screenJpegQuality ?? 80).data)
+                        this.emit('frame', encodeFrame(this.framebuffer, this.options.screenJpegQuality ?? 80))
                     }
                     catch (err: unknown) {
                         this.fail(asError(err))

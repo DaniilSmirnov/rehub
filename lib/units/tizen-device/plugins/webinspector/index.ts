@@ -9,7 +9,7 @@ import cdp,{ CDPClient } from '../cdp/index.js'
 
 import syrup from '@devicefarmer/stf-syrup'
 import _ from 'lodash'
-import webSocketServer from 'ws'
+import {WebSocketServer} from 'ws'
 import { GetAppAsset,GetAppAssetsList,GetAppHTML,GetAppInspectServerUrl } from "../../../../wire/wire.js"
 import urlformat from '../../../base-device/support/urlformat.js'
 import MyReplicator from './Replicator.js'
@@ -20,7 +20,7 @@ const replicator = new MyReplicator()
 replicator.addTransforms(Object.values(transform))
 
 const inspectServer = (port: number, cdp: CDPClient, log: import('../../../../util/logger.js').Log) =>
-    new webSocketServer.Server({port})
+    new WebSocketServer({port})
         .on('connection', async(ws, req) => {
             try {
                 const {remoteAddress} = req.socket
@@ -117,7 +117,7 @@ export default syrup.serial()
         }
 
         const wsUrl = urlformat(options.updWsUrlPattern, options.publicPort)
-        let inspServer: webSocketServer.Server | null = null
+        let inspServer: WebSocketServer | null = null
 
         router
             // TODO: Create download endpoint

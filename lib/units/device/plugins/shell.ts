@@ -1,5 +1,6 @@
 import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
+import type {Duplex} from 'node:stream'
 import Promise from 'bluebird'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
@@ -12,23 +13,28 @@ export default syrup.serial()
     .dependency(router)
     .dependency(transport)
     .define(function(options, adb, router, transport) {
-        let log = logger.createLogger('device:plugins:shell')
+        const log = logger.createLogger('device:plugins:shell')
         router.on(ShellCommandMessage, async function(channel, message) {
-            let reply = wireutil.reply(options.serial)
+            const reply = wireutil.reply(options.serial)
             log.info('Running shell command "%s"', message.command)
-            const stream = await adb.getDevice(options.serial).shell(message.command)
-            let resolver = Promise.defer()
-            let timer: string|number|NodeJS.Timeout|undefined
+            let stream: Duplex | undefined
+            let timer: NodeJS.Timeout | undefined
+            let resolveStream: () => void = () => {}
+            let rejectStream: (err: Error) => void = () => {}
+            const streamDone = new Promise<void>((resolve, reject) => {
+                resolveStream = resolve
+                rejectStream = reject
+            })
             function forceStop() {
-                stream.end()
+                stream?.end()
             }
-            function keepAliveListener(channel: string, message: { timeout: number|undefined }) {
+            function keepAliveListener(_channel: unknown, keepAlive: {timeout?: number}) {
                 clearTimeout(timer)
-                timer = setTimeout(forceStop, message.timeout)
+                timer = setTimeout(forceStop, keepAlive.timeout)
             }
             function readableListener() {
                 let chunk
-                while ((chunk = stream.read())) {
+                while ((chunk = stream?.read())) {
                     transport.send([
                         channel,
                         reply.progress(chunk)
@@ -40,12 +46,13 @@ export default syrup.serial()
                     channel,
                     reply.okay()
                 ])
-                resolver.resolve()
+                resolveStream()
             }
-            function errorListener(err: unknown) {
-                resolver.reject(err)
+            function errorListener(err: Error) {
+                rejectStream(err)
             }
             try {
+                stream = await adb.getDevice(options.serial).shell(message.command)
                 stream.setEncoding('utf8')
                 stream.on('readable', readableListener)
                 stream.on('end', endListener)
@@ -55,20 +62,22 @@ export default syrup.serial()
                 // channel subscription is needed — routing is by deviceKey now.
                 router.on(ShellKeepAliveMessage, keepAliveListener)
                 timer = setTimeout(forceStop, message.timeout)
-                return resolver.promise.finally(function() {
-                    stream.removeListener('readable', readableListener)
-                    stream.removeListener('end', endListener)
-                    stream.removeListener('error', errorListener)
-                    router.removeListener(ShellKeepAliveMessage, keepAliveListener)
-                    clearTimeout(timer)
-                })
+                await streamDone
             }
-            catch(err: unknown) {
-                log.error('Shell command "%s" failed', message.command, caughtErrorStack(err))
+            catch (err: unknown) {
+                // Nobody awaits this handler: a rejection escaping it would end the process
+                log.error('Shell command "%s" failed: %s', message.command, caughtErrorStack(err))
                 transport.send([
                     channel,
                     reply.fail(formatCaughtError(err))
                 ])
+            }
+            finally {
+                stream?.removeListener('readable', readableListener)
+                stream?.removeListener('end', endListener)
+                stream?.removeListener('error', errorListener)
+                router.removeListener(ShellKeepAliveMessage, keepAliveListener)
+                clearTimeout(timer)
             }
         })
     })

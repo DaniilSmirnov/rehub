@@ -111,34 +111,37 @@ export const builder = function(yargs: import("yargs").Argv) {
         'LDAP_USERNAME_FIELD are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-     await (ldap({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        ldap: {
-            url: argv.ldapUrl,
-            timeout: argv.ldapTimeout,
-            bind: {
-                dn: argv.ldapBindDn,
-                credentials: argv.ldapBindCredentials
-            },
-            search: {
-                dn: argv.ldapSearchDn,
-                scope: ldapSearchScope(argv.ldapSearchScope),
-                objectClass: argv.ldapSearchClass,
-                field: argv.ldapSearchField,
-                filter: argv.ldapSearchFilter
-            },
-            username: {
-                field: argv.ldapUsernameField
-            },
-            privilegeMapping: argv.ldapPrivilegeMapping ? JSON.parse(argv.ldapPrivilegeMapping) : {}
-        }
-    })); return
+// What the auth unit takes, from the command line
+export const options = (argv: CommandArguments<typeof builder>) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    ldap: {
+        url: argv.ldapUrl,
+        timeout: argv.ldapTimeout,
+        bind: {
+            dn: argv.ldapBindDn,
+            credentials: argv.ldapBindCredentials
+        },
+        search: {
+            dn: argv.ldapSearchDn,
+            scope: ldapSearchScope(argv.ldapSearchScope),
+            objectClass: argv.ldapSearchClass,
+            field: argv.ldapSearchField,
+            filter: argv.ldapSearchFilter
+        },
+        username: {
+            field: argv.ldapUsernameField
+        },
+        privilegeMapping: argv.ldapPrivilegeMapping ? JSON.parse(argv.ldapPrivilegeMapping) : {}
+    }
+})
+
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await ldap(options(argv))
 }
 
 function ldapSearchScope(value: string): 'sub' | 'base' | 'one' {

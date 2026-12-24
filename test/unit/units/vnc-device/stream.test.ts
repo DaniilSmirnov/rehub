@@ -6,7 +6,7 @@ import {TouchUpMessage} from '../../../../lib/wire/wire.js'
 vi.mock('../../../../lib/units/base-device/support/transport.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/router.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/vnc-device/plugins/info/index.js', () => ({default: {consume() {}}}))
-vi.mock('../../../../lib/units/vnc-device/plugins/group.js', () => ({default: {consume() {}}}))
+vi.mock('../../../../lib/units/base-device/plugins/group.js', () => ({default: {consume() {}}}))
 /** A viewer's WebSocket, as the screen server sees it. */
 type FakeViewer = EventEmitter & {
     protocol: string
@@ -40,7 +40,7 @@ vi.mock('ws', async() => {
         close = vi.fn((callback: () => void) => callback())
         constructor() { super(); servers.push(this) }
     }
-    return {default: {Server, OPEN: 1}}
+    return {WebSocketServer: Server, WebSocket: {OPEN: 1}}
 })
 vi.mock('../../../../lib/util/lifecycle.js', () => ({
     default: {observe: (fn: () => unknown) => shutdown.push(fn), observeFatal: vi.fn(), fatal: vi.fn()}

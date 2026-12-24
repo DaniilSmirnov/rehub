@@ -14,7 +14,7 @@ export class DeviceHubRemoteConnectCard {
 
     async isPageDisplayed() {
         await this.contentCard.isPageDisplayed()
-        expect(this.adbLink.isVisible())
+        await expect(this.adbLink).toBeVisible()
     }
 
     async getAdbLink() {

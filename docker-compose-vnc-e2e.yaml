@@ -1,0 +1,82 @@
+# Isolated full-stack VNC tests. No emulator, physical device or external account.
+services:
+  mongo1:
+    image: mongo:6.0.10
+    command: mongod --replSet vncE2E --bind_ip_all
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "if (!db.hello().isWritablePrimary) { try { rs.initiate({_id: 'vncE2E', members: [{_id: 0, host: 'mongo1:27017'}]}) } catch (e) {} quit(1) }"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  devicehub:
+    image: rehub-vnc-e2e
+    build: .
+    depends_on:
+      mongo1:
+        condition: service_healthy
+    environment:
+      MONGODB_PORT_27017_TCP: mongodb://mongo1:27017
+      MONGODB_DB_NAME: vnc_e2e
+      SECRET: vnc-e2e-secret
+      ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
+    command: stf local --without-provider --public-ip 127.0.0.1
+    ports:
+      - '7100:7100'
+      - '7409:7409'
+    healthcheck:
+      test: [CMD, curl, -f, http://127.0.0.1:7100/auth/contact]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+  vnc-fixture:
+    image: rehub-vnc-e2e
+    depends_on:
+      devicehub:
+        condition: service_healthy
+    environment:
+      VNC_FIXTURE_HOST: 0.0.0.0
+    command: node /app/vnc-fixture.ts
+    volumes:
+      - ./test/e2e/vnc/fake-rfb.ts:/app/vnc-fixture.ts:ro
+    ports:
+      - '5911:5911'
+    healthcheck:
+      test: [CMD, curl, -f, http://127.0.0.1:5911/health]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  vnc-device:
+    image: rehub-vnc-e2e
+    network_mode: service:devicehub
+    depends_on:
+      vnc-fixture:
+        condition: service_healthy
+    environment:
+      MONGODB_PORT_27017_TCP: mongodb://mongo1:27017
+      MONGODB_DB_NAME: vnc_e2e
+      SECRET: vnc-e2e-secret
+      ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
+    command: >-
+      stf vnc-device --serial vnc-e2e --device-name 'VNC E2E Desktop'
+      --device-os Linux --vnc-host vnc-fixture --vnc-port 5905
+      --screen-port 7409 --provider vnc-e2e-lab --public-ip 127.0.0.1
+      --storage-url http://127.0.0.1:7100/ --connect-processor tcp://127.0.0.1:7160
+    healthcheck:
+      test: [CMD, node, -e, "const s=require('net').connect(7409,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  tests:
+    build: ./test/e2e
+    network_mode: host
+    depends_on:
+      vnc-device:
+        condition: service_healthy
+    command: npx playwright test --config playwright.vnc.config.ts
+    environment:
+      CI: '1'
+    volumes:
+      - ./test/e2e/test-results:/tests/test-results

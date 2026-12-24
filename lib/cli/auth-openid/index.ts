@@ -72,18 +72,21 @@ export const builder = function(yargs: import("yargs").Argv) {
         'OPENID_IDENTIFIER_URL are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-     await (openid({
-        port: argv.port,
-        secret: argv.secret,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        openid: {
-            clientId: argv.openidClientId,
-            identifierUrl: argv.openidIdentifierUrl,
-            clientSecret: argv.openidClientSecret,
-            scopes: argv.scopes
-        }
-    })); return
+// What the auth unit takes, from the command line
+export const options = (argv: CommandArguments<typeof builder>) => ({
+    port: argv.port,
+    secret: argv.secret,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    openid: {
+        clientId: argv.openidClientId,
+        identifierUrl: argv.openidIdentifierUrl,
+        clientSecret: argv.openidClientSecret,
+        scopes: argv.scopes
+    }
+})
+
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await openid(options(argv))
 }

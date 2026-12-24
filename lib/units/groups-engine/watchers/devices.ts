@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import dbapi from '../../../db/api.js'
+import GroupModel from '../../../db/models/group/index.js'
 import type { GroupDocument } from '../../../db/documents.js'
 import db from '../../../db/index.js'
 import { compactId } from '../../../util/id.js'
@@ -121,7 +121,7 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
             if (change.operationType === 'delete') {
                 if (!previous?.group) {return}
                 sendDeviceChange(previous, previous, 'deleted')
-                const group = await dbapi.getGroup(previous.group.id)
+                const group = await GroupModel.getGroup(previous.group.id)
                 if (!group) {return}
                 if (previous.owner) {await releaseControl(previous)}
                 sendGroupChange(group.id, {...group, id: compactId(), name: 'none'}, previous)
@@ -132,7 +132,7 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
             // MongoDB's whenAvailable mode may omit the pre-image. A diff cannot
             // be reconstructed from the current snapshot alone.
             if (!previous?.group) {return}
-            const group = await dbapi.getGroup(current.group.id)
+            const group = await GroupModel.getGroup(current.group.id)
             if (!group) {return}
             const changedCurrent = current.group.id !== previous.group.id
             const changedOrigin = current.group.origin !== previous.group.origin
@@ -146,10 +146,10 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
                 sendGroupChange(previous.group.id, group, current)
             }
             if (changedOrigin) {
-                const oldOrigin = previous.group.origin && await dbapi.getGroup(previous.group.origin)
-                if (oldOrigin) {await dbapi.removeOriginGroupDevice(oldOrigin, current.serial)}
-                const newOrigin = current.group.origin && await dbapi.getGroup(current.group.origin)
-                if (newOrigin) {await dbapi.addOriginGroupDevice(newOrigin, current.serial)}
+                const oldOrigin = previous.group.origin && await GroupModel.getGroup(previous.group.origin)
+                if (oldOrigin) {await GroupModel.removeOriginGroupDevice(oldOrigin, current.serial)}
+                const newOrigin = current.group.origin && await GroupModel.getGroup(current.group.origin)
+                if (newOrigin) {await GroupModel.addOriginGroupDevice(newOrigin, current.serial)}
                 if (!changedCurrent) {sendGroupChange(current.group.id, group, current)}
             }
         } catch (error) {log.error('Unable to process device change: %s', error)}

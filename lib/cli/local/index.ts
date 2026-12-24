@@ -1,3 +1,4 @@
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import Promise from 'bluebird'
 import os from 'os'
 import path from 'path'
@@ -269,6 +270,11 @@ export const builder = function(yargs: import("yargs").Argv) {
             type: 'number',
             default: 7110
         })
+        .option('allow-fake-devices', {
+            describe: 'Enable GET /api/v1/devices/fake in the api unit. For test environments only.',
+            type: 'boolean',
+            default: false
+        })
         .option('need-scrcpy', {
             describe: 'Stream Android screens as H.264 with scrcpy instead of JPEG frames with minicap.',
             type: 'boolean',
@@ -315,8 +321,8 @@ export const builder = function(yargs: import("yargs").Argv) {
         })
         .epilog('Each option can be be overwritten with an environment variable ' +
         'by converting the option to uppercase, replacing dashes with ' +
-        'underscores and prefixing it with `STF_LOCAL_` (e.g. ' +
-        '`STF_LOCAL_ALLOW_REMOTE`).')
+        'underscores and prefixing it with `DH_` (e.g. ' +
+        '`DH_ALLOW_REMOTE`).')
 }
 export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
     let log = logger.createLogger('cli:local')
@@ -371,7 +377,8 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
                 '--secret', argv.authSecret,
                 '--connect-proxy', argv.bindProxyRouter,
                 '--storage-url',
-                util.format('http://localhost:%d', argv.port)
+                util.format('http://localhost:%d', argv.port),
+                '--allow-fake-devices', argv.allowFakeDevices
             ],
             [ // groups engine: single DEALER -> proxy
                 'groups-engine',
@@ -470,7 +477,7 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
     }
 
     async function run() {
-        let procs: ReturnType<typeof procutil.fork>[] = []
+        const procs: ReturnType<typeof procutil.fork>[] = []
         function shutdown() {
             log.info('Shutting down all child processes')
             return Promise.all(
@@ -482,8 +489,8 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
             procs.push(...forks)
             await Promise.all(forks).timeout(5000).catch(Promise.TimeoutError, () => {
                 log.info('Timeout exceded, moving on to next stage')
-            }).catch((err) => {
-                log.fatal('Child process had an error', err.stack)
+            }).catch((err: unknown) => {
+                log.fatal('Child process had an error: %s', caughtErrorStack(err))
                 return shutdown()
                     .then(function() {
                         process.exit(1)
@@ -500,8 +507,8 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
             .then(function() {
                 process.exit(0)
             })
-            .catch(function(err) {
-                log.fatal('Child process had an error', err.stack)
+            .catch(function(err: unknown) {
+                log.fatal('Child process had an error: %s', caughtErrorStack(err))
                 return shutdown()
                     .then(function() {
                         process.exit(1)

@@ -1,38 +1,29 @@
 import * as Sentry from '@sentry/node'
 
-// ----------------------------------Proxy all methods for Sentry error tracing---------------------------------------//
-
-const STRIP_COMMENTS = /((\/\/.*$)|(\/\*[\s\S]*?\*\/))/mg
-const ARGUMENT_NAMES = /([^\s,]+)/g
-
-// TODO: argument names can be simplified after build
-function getArgumentsNames(fn: Function) {
-    const fnStr = fn.toString().replace(STRIP_COMMENTS, '')
-    let result = fnStr.slice(fnStr.indexOf('(') + 1, fnStr.indexOf(')')).match(ARGUMENT_NAMES)
-    return result || []
-}
-
-function getAddedAttributes(fn: Function, args: unknown[]): Record<string, string | number | boolean> {
-    const attributes: Record<string, string | number | boolean> = {}
-    getArgumentsNames(fn).forEach((name, index) => {
-        const value = args[index]
-        if (value === undefined) {return}
-        attributes[`dbapi.${name}`] = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-            ? value : String(value)
-    })
-    return attributes
-}
-
-export default <T extends object>(model: T): T => new Proxy(model, {
-    get(target, property, receiver) {
-        const method: unknown = Reflect.get(target, property, receiver)
-        if (typeof method !== 'function') {return method}
-        return new Proxy(method, {
-            apply(fn, _thisArg, args: unknown[]) {
-                return Sentry.startSpan({
-                    op: 'dbapi', name: String(property), attributes: getAddedAttributes(fn, args)
-                }, () => Reflect.apply(fn, target, args))
-            }
-        })
+// Wraps every model method in a Sentry span named after the method.
+//
+// Arguments are deliberately left out of the span: DB methods receive access
+// tokens, e-mails, ADB keys and other user data that must not leave the
+// installation. When Sentry is not initialised (no SENTRY_DSN), the model is
+// returned unchanged so the wrapper costs nothing.
+export default <T extends object>(model: T): T => {
+    if (!Sentry.getClient()) {
+        return model
     }
-})
+
+    const proxiedModel: Record<string, unknown> = {}
+    for (const [method, value] of Object.entries(model)) {
+        proxiedModel[method] = typeof value !== 'function'
+            ? value
+            : (...args: unknown[]) => Sentry.startSpan(
+                {
+                    op: 'dbapi',
+                    name: method,
+                    attributes: {'dbapi.args.count': args.length}
+                },
+                () => Reflect.apply(value, model, args)
+            )
+    }
+    // Same keys, and each method keeps its signature: only the span is added
+    return proxiedModel as T
+}

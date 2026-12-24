@@ -22,6 +22,13 @@ export interface DeviceOptions {
     cleanupFolder?: string[]
     cleanupDisableBluetooth?: boolean
     cleanupBluetoothBonds?: boolean
+    // Packages whose data is cleared when the device is released
+    cleanupClearPackages?: string[]
+    cleanupResetSettings?: boolean
+    // Reboot after this many sessions; 0 never
+    cleanupRebootEvery?: number
+    // An emulator is reset to its snapshot when it is released
+    emulatorResetOnRelease?: boolean
     urlWithoutAdbPort?: boolean
     screenReset?: boolean
     muteMaster?: string

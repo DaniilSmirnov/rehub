@@ -2,7 +2,8 @@ import { memo } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
-import { Button } from '@vkontakte/vkui'
+import { Button, Tooltip } from '@vkontakte/vkui'
+import { Icon16WarningTriangle } from '@vkontakte/icons'
 
 import { DeviceDiagnosticsButton } from '@/components/ui/device-diagnostics/device-diagnostics'
 import { ConditionalRender } from '@/components/lib/conditional-render'
@@ -18,9 +19,10 @@ type DeviceStatusCellProps = {
   serial: ListDevice['serial']
   platform?: string
   deviceState: DeviceState
+  quarantineReason?: string
 }
 
-export const DeviceStatusCell = memo(({ serial, deviceState, platform }: DeviceStatusCellProps) => {
+export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantineReason }: DeviceStatusCellProps) => {
   const { t } = useTranslation()
 
   const deviceDisconnection = useInjection(CONTAINER_IDS.deviceDisconnection)
@@ -95,6 +97,18 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform }: DeviceS
         <Button appearance='negative' mode='outline' title={deviceState} disabled>
           {t('Unhealthy')}
         </Button>
+      </ConditionalRender>
+      <ConditionalRender conditions={[!!quarantineReason]}>
+        <Tooltip
+          appearance='accent'
+          description={`${t('Not picked for autotests (quarantine)')}: ${quarantineReason}`}
+        >
+          <Icon16WarningTriangle
+            aria-label={t('Not picked for autotests (quarantine)')}
+            color='var(--vkui--color_icon_negative)'
+            style={{ display: 'inline-block', marginLeft: 6, verticalAlign: 'middle' }}
+          />
+        </Tooltip>
       </ConditionalRender>
       {(platform === 'Android' || platform === 'iOS') && <DeviceDiagnosticsButton serial={serial} />}
     </>

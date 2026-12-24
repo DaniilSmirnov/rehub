@@ -9,6 +9,8 @@ export function builder(yargs: import("yargs").Argv) {
     return yargs
         .option('cleanup', {type: 'boolean', default: false})
         .option('screen-reset', {type: 'boolean', default: false})
+        // A provider passes the VNC password as DH_DEVICE_PASSWORD: argv is visible to every local user
+        .env('DH')
         .option('connect-processor', {type: 'string',
             alias: 'p',
             describe: 'Processor ZeroMQ ROUTER endpoint to connect to.',
@@ -176,7 +178,7 @@ export function handler(argv: CommandArguments<typeof builder>) {
         secret: argv.secret,
         deviceUrl: argv.deviceUrl,
         deviceOs: argv.deviceOs,
-        devicePassword: argv.devicePassword ?? '',
+        devicePassword: argv.devicePassword,
         deviceType: argv.deviceType,
         heartbeatInterval: argv.heartbeatInterval,
         lockRotation: argv.lockRotation,

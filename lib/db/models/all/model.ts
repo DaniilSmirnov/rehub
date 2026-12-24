@@ -1,3 +1,4 @@
+import type {Quarantine} from '../../../util/device-health.js'
 import type { Collection } from 'mongodb'
 import { NamedError } from '../../../util/named-error.js'
 import type { DeviceDocument,GroupDocument } from '../../documents.js'
@@ -704,6 +705,28 @@ export const setDeviceBattery = function(serial: string, battery: import('../../
     )
 }
 
+export const getDeviceQuarantine = async function(serial: string): Promise<Quarantine | null> {
+    const device = await db.devices.findOne({serial}, {projection: {_id: 0, quarantine: 1}})
+    return device?.quarantine ?? null
+}
+
+/** null takes the device out of quarantine. */
+export const setDeviceQuarantine = function(serial: string, quarantine: Quarantine | null) {
+    return db.devices.updateOne({serial}, {$set: {quarantine}})
+}
+
+/** Sets an automatic quarantine unless the device is already in one. */
+export const quarantineDevice = async function(serial: string, quarantine: Quarantine): Promise<boolean> {
+    const result = await db.devices.updateOne({serial, quarantine: {$eq: null}}, {$set: {quarantine}})
+    return result.modifiedCount > 0
+}
+
+/** Lifts an automatic quarantine; one set by hand stays. */
+export const releaseAutoQuarantine = async function(serial: string): Promise<boolean> {
+    const result = await db.devices.updateOne({serial, 'quarantine.manual': false}, {$set: {quarantine: null}})
+    return result.modifiedCount > 0
+}
+
 // dbapi.setDeviceBrowser = function(serial, browser) {
 export const setDeviceBrowser = function(serial: string, browser: Omit<import('../../../wire/wire.js').DeviceBrowserMessage, 'serial'>) {
     const browserData = {
@@ -935,9 +958,9 @@ export const loadBookableDevices = function(groups: string[], fields?: Record<st
     }, fields)
 }
 
-export const loadBookableDevicesWithFiltersLock = function(groups: string[], filters: { [s: string]: unknown }|ArrayLike<unknown>, devicesFunc: (devices: DeviceDocument[]) => unknown, limit: number | null | undefined = null) {
-    const filterOptions: import('mongodb').Filter<DeviceDocument>[] = []
-    let serials: string[] = []
+/** The $match of free bookable devices in the given origin groups that pass the filters. */
+export const bookableDevicesMatch = function(groups: string[], filters?: Record<string, unknown> | null) {
+    const filterOptions: Record<string, unknown>[] = []
 
     // Process dynamic filters
     if (filters && typeof filters === 'object') {
@@ -956,22 +979,29 @@ export const loadBookableDevicesWithFiltersLock = function(groups: string[], fil
         })
     }
 
-    const pipeline: import('mongodb').Document[] = [
-        {
-            $match: {
-                $and: [
-                    {'group.origin': {$in: groups}},
-                    {'group.class': {$eq: apiutil.BOOKABLE}},
-                    {present: {$eq: true}},
-                    {ready: {$eq: true}},
-                    {status: {$eq: 3}},
-                    {owner: {$eq: null}},
-                    {'group.lock': {$eq: false}},
-                    ...filterOptions
-                ]
-            }
-        }
-    ]
+    return {
+        $and: [
+            {'group.origin': {$in: groups}},
+            {'group.class': {$eq: apiutil.BOOKABLE}},
+            {present: {$eq: true}},
+            {ready: {$eq: true}},
+            {status: {$eq: 3}},
+            {owner: {$eq: null}},
+            {'group.lock': {$eq: false}},
+            // Also matches devices that have never had the field
+            {quarantine: {$eq: null}},
+            ...filterOptions
+        ]
+    }
+}
+
+export const countBookableDevicesWithFilters = function(groups: string[], filters?: Record<string, unknown> | null) {
+    return db.devices.countDocuments(bookableDevicesMatch(groups, filters))
+}
+
+export const loadBookableDevicesWithFiltersLock = function(groups: string[], filters: Record<string, unknown> | null | undefined, devicesFunc: (devices: DeviceDocument[]) => unknown, limit: number | null | undefined = null) {
+    let serials: string[] = []
+    const pipeline: import('mongodb').Document[] = [{$match: bookableDevicesMatch(groups, filters)}]
     if (limit) {
 
         pipeline.push({$sample: {size: limit}})

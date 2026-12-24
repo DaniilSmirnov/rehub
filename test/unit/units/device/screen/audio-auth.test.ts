@@ -12,15 +12,16 @@ vi.mock('../../../../../lib/units/device/plugins/group.js', () => ({default: {co
 const {servers} = vi.hoisted(() => ({servers: [] as any[]}))
 vi.mock('ws', async() => {
     const {EventEmitter} = await import('node:events')
-    class Server extends EventEmitter {
+    class WebSocketServer extends EventEmitter {
         close = vi.fn()
+        clients = new Set()
         constructor() {
             super()
             servers.push(this)
             queueMicrotask(() => this.emit('listening'))
         }
     }
-    return {default: {Server, OPEN: 1}}
+    return {WebSocketServer, WebSocket: {CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3}}
 })
 const shutdown: Array<() => unknown> = []
 vi.mock('../../../../../lib/util/lifecycle.js', () => ({

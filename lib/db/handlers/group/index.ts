@@ -5,7 +5,8 @@ import timeutil from '../../../util/timeutil.js'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
 import { GroupChangeMessage,GroupField,UngroupMessage } from '../../../wire/wire.js'
-import dbapi from '../../api.js'
+import AllModel from '../../models/all/index.js'
+import DeviceModel from '../../models/device/index.js'
 import { GroupDocument } from '../../documents.ts'
 import GroupsScheduler from './scheduler.js'
 
@@ -41,7 +42,7 @@ class GroupChangeHandler {
     // Device is addressed by (provider.name, serial); transaction resolution confirms release.
     sendReleaseDeviceControl = async(serial: string) => {
         this.scheduler?.scheduleAllGroupsTasks()
-        const device = await dbapi.loadDeviceBySerial(serial)
+        const device = await DeviceModel.loadDeviceBySerial(serial)
         if (!device?.provider?.name) {
             this.log.warn('Cannot release control of %s: no provider', serial)
             return
@@ -118,7 +119,7 @@ class GroupChangeHandler {
     doUpdateDeviceOriginGroup = async(group: GroupDocument, serial: string, signature: string) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
-        const result = await dbapi.updateDevicesOriginGroup(serial, group)
+        const result = await AllModel.updateDevicesOriginGroup(serial, group)
         if (result) {
             this.transport.sendBroadcast(
                 wireutil.envelope(new wire.DeviceOriginGroupMessage(signature))
@@ -129,15 +130,15 @@ class GroupChangeHandler {
     }
 
     doUpdateDevicesCurrentGroup = (group: GroupDocument, devices: string[] = []) =>
-        dbapi.updateDevicesCurrentGroup(devices, group)
+        AllModel.updateDevicesCurrentGroup(devices, group)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesCurrentGroupFromOrigin = (devices: string[] = []) =>
-        dbapi.updateDevicesCurrentGroupFromOrigin(devices)
+        AllModel.updateDevicesCurrentGroupFromOrigin(devices)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesGroupName = (group: GroupDocument) =>
-        Promise.all(group?.devices?.map((serial ) => dbapi.updateDeviceGroupName(serial, group)))
+        Promise.all(group?.devices?.map((serial ) => AllModel.updateDeviceGroupName(serial, group)))
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
     doUpdateDevicesCurrentGroupDates = (group: GroupDocument) => {
@@ -147,7 +148,7 @@ class GroupChangeHandler {
 
         if (apiutil.isOriginGroup(group.class)) {
             return Promise.all(group?.devices?.map((serial ) =>
-                dbapi.loadDeviceBySerial(serial).then(async device =>
+                DeviceModel.loadDeviceBySerial(serial).then(async device =>
                     device?.group.id === group?.id && group && this.doUpdateDevicesCurrentGroup(group, [serial])
                 )
             ))
@@ -169,7 +170,7 @@ class GroupChangeHandler {
         return Promise.all(users?.map(async(email) => {
             const devices = await Promise.all(group?.devices?.map(
                 async(serial) => {
-                    const device = await dbapi.loadDeviceBySerial(serial)
+                    const device = await DeviceModel.loadDeviceBySerial(serial)
                     if (!device || device.group.id !== group.id) {
                         return null
                     }
@@ -217,7 +218,7 @@ class GroupChangeHandler {
             return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeleted')
         }
 
-        dbapi.updateDevicesCurrentGroupFromOrigin(group.devices)
+        AllModel.updateDevicesCurrentGroupFromOrigin(group.devices)
         return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeletedLater')
     }
 }

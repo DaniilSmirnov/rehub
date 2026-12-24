@@ -1,3 +1,4 @@
+import {isRecord} from '../../util/validation.js'
 import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import bodyParser from 'body-parser'
 import express from 'express'
@@ -15,6 +16,7 @@ import { TransactionManager } from '../../wire/transmanager.js'
 import rateLimitConfig from '../ratelimit/index.js'
 import { auth } from './auth.js'
 import { accessTokenAuth } from './helpers/securityHandlers.js'
+import { auditApiRequest } from './helpers/audit.js'
 
 const basePath = '/api/v1'
 const expressOpenapiUse = (app: Express, handler: express.RequestHandler) => (['get', 'post', 'put', 'delete', 'patch', 'options', 'head'] as const).forEach(method => {
@@ -28,7 +30,22 @@ const expressOpenapiUse = (app: Express, handler: express.RequestHandler) => (['
     })
 })
 
-export default (async function(options: {endpoints: {proxy: string[]}; secret: string; authUrl?: string; port: number; ssid: string; storageUrl: string}) {
+// The HTTP status an error carries (express-openapi and http-errors set one), or 500
+const statusOf = (err: unknown): number =>
+    isRecord(err) && typeof err.status === 'number' ? err.status : 500
+
+export interface ApiOptions {
+    endpoints: {proxy: string[]}
+    secret: string
+    authUrl?: string
+    port: number
+    ssid: string
+    storageUrl?: string
+    // GET /api/v1/devices/fake creates fake devices; test environments only
+    allowFakeDevices?: boolean
+}
+
+export default (async function(options: ApiOptions) {
     const log = logger.createLogger('api')
     const app = express()
     app.use(function(req, res, next) {
@@ -39,20 +56,6 @@ export default (async function(options: {endpoints: {proxy: string[]}; secret: s
         const Sentry = await import('@sentry/node')
 
         Sentry.setupExpressErrorHandler(app)
-        app.get('/debug-sentry', function mainHandler(_req, _res) {
-            Sentry.startSpan({
-                op: 'test',
-                name: 'My First Test Span',
-            }, () => {
-                try {
-                    throw new Error('Span error.')
-                }
-                catch (e: unknown) {
-                    Sentry.captureException(e)
-                }
-            })
-            throw new Error('My first Sentry error!')
-        })
     }
     catch {
         log.error('Could not add sentry error handler')
@@ -60,9 +63,9 @@ export default (async function(options: {endpoints: {proxy: string[]}; secret: s
 
     const dealer = new DealerSocket({probeRouter: true})
     try {
-        await Promise.all(options.endpoints.proxy.map((endpoint) =>
+        await Promise.all(options.endpoints.proxy.map((endpoint: string) =>
             srv.resolve(endpoint).then((records) =>
-                srv.attempt(records, (record) => {
+                srv.attempt(records, (record: {url: string}) => {
                     log.info('Sending commands to proxy "%s"', record.url)
                     dealer.connect(record.url)
                     return Promise.resolve(true)
@@ -100,17 +103,18 @@ export default (async function(options: {endpoints: {proxy: string[]}; secret: s
         }
         accessTokenAuth(req)
             .then(() => {
+                auditApiRequest(req, res)
                 next()
             })
-            .catch(err => {
+            .catch((err: unknown) => {
                 if (options.authUrl) {
                     res.status(303)
                     res.setHeader('Location', options.authUrl)
                 }
                 else {
-                    res.status(err.status || 500)
+                    res.status(statusOf(err))
                 }
-                res.json({message: err.message})
+                res.json({message: formatCaughtError(err)})
             })
     })
 
@@ -122,9 +126,9 @@ export default (async function(options: {endpoints: {proxy: string[]}; secret: s
         apiDoc: path.resolve(import.meta.dirname, 'swagger', 'api_v1.yaml'),
         paths: path.resolve(import.meta.dirname, 'paths'),
         docsPath: '/scheme',
-        errorMiddleware: function(err, req, res, next) { // only handles errors for /v3/*
-            if (err instanceof Object) {
-                return res.status(err.status || 500).json(err.errors || err.description || {message: 'Unhandled server error'})
+        errorMiddleware: function(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) { // only handles errors for /v3/*
+            if (isRecord(err)) {
+                return res.status(statusOf(err)).json(err.errors || err.description || {message: 'Unhandled server error'})
             }
             next(err)
         }
@@ -139,5 +143,5 @@ export default (async function(options: {endpoints: {proxy: string[]}; secret: s
         }
     })
     app.listen(options.port)
-    log.info('Listening on port %d', options.port)
+    log.info('Listening on port %s', options.port)
 })

@@ -1754,6 +1754,19 @@ paths:
             type: integer
             enum: [0, 1, 2, 3]
             default: 0
+        - name: scope
+          in: query
+          description: |
+            What the token may do:
+              * full: everything its owner may do
+              * devices: use devices (device lists, booking, autotests, the device WebSocket); no admin operations
+              * read: GET requests only; no WebSocket
+            Only full tokens can read or manage access tokens.
+          required: false
+          schema:
+            type: string
+            enum: [full, devices, read]
+            default: full
       responses:
         "200":
           description: Access token information
@@ -2213,6 +2226,19 @@ paths:
             type: integer
             enum: [0, 1, 2, 3]
             default: 0
+        - name: scope
+          in: query
+          description: |
+            What the token may do:
+              * full: everything its owner may do
+              * devices: use devices (device lists, booking, autotests, the device WebSocket); no admin operations
+              * read: GET requests only; no WebSocket
+            Only full tokens can read or manage access tokens.
+          required: false
+          schema:
+            type: string
+            enum: [full, devices, read]
+            default: full
       responses:
         "201":
           description: Access token information
@@ -2992,6 +3018,163 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: devices
+  /devices/{serial}/quarantine:
+    put:
+      tags:
+        - admin
+      summary: Puts a device in quarantine
+      description: "A device in quarantine is not picked by automatic selection\
+        \ (/autotests, booking by amount); it can still be taken by hand. A quarantine\
+        \ set here is never lifted automatically."
+      operationId: quarantineDevice
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 200
+      responses:
+        "200":
+          description: The device is in quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    delete:
+      tags:
+        - admin
+      summary: Takes a device out of quarantine
+      description: Lifts both a quarantine set by hand and an automatic one.
+      operationId: releaseDeviceQuarantine
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The device is out of quarantine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: quarantine
+  /devices/{serial}/recording:
+    post:
+      tags:
+        - devices
+      summary: Starts recording the screen
+      description: "Android only. Records with the device's own screenrecord, in MP4\
+        \ segments of up to 3 minutes. Take the device first. A recording still running\
+        \ when the device is released is discarded."
+      operationId: startScreenRecording
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bitRate:
+                  type: integer
+                  description: Bits per second, default 4000000, at most 20000000
+                maxDuration:
+                  type: integer
+                  description: Seconds, default 1800, at most 7200; the recording stops by itself
+      responses:
+        "200":
+          description: Recording
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DefaultResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => the device could not record (e.g. protected screen)
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => the device is not yours
+              * 404: Not Found => unknown device
+              * 409: Conflict => the device is not connected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    delete:
+      tags:
+        - devices
+      summary: Stops recording and returns the video
+      description: "Uploads the segments to storage and returns their links, oldest\
+        \ first. With the temporary storage a file is removed 10 minutes after it was\
+        \ last downloaded."
+      operationId: stopScreenRecording
+      parameters:
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The recorded segments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenRecordingResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => the device could not record (e.g. protected screen)
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => the device is not yours
+              * 404: Not Found => unknown device
+              * 409: Conflict => the device is not connected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: recording
   /devices/{serial}/watch:
     get:
       tags:
@@ -3267,7 +3450,7 @@ paths:
         - devices
         - admin
       summary: Device List
-      description: Method generates fake devices ame as stf generate-fake-device
+      description: Generates fake devices, same as `stf generate-fake-device`. Disabled (404) unless the api unit runs with `--allow-fake-devices`.
       operationId: generateFakeDevice
       parameters:
         - name: number
@@ -3360,6 +3543,16 @@ paths:
           required: true
           schema:
             type: string
+        - name: wait
+          in: query
+          description: "If there are not enough free devices, wait up to this many\
+            \ seconds for them instead of failing at once. Runs that wait are served\
+            \ in arrival order; see GET /autotests/queue. 0 (default) does not wait."
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3600
+            default: 0
       responses:
         "200":
           description: Group created for run
@@ -3402,6 +3595,32 @@ paths:
             Unexpected Error:
               * 401: Unauthorized => bad credentials
               * 404: Not Found => unknown data
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: autotests
+  /autotests/queue:
+    get:
+      tags:
+        - autotests
+      summary: Runs waiting for devices
+      description: "Runs that called GET /autotests with wait and are still waiting,\
+        \ in the order they will be served. The email and run of other users are hidden\
+        \ unless you are an administrator."
+      operationId: getAutotestQueue
+      responses:
+        "200":
+          description: The queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutotestQueueResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
               * 500: Internal Server Error
           content:
             application/json:
@@ -3646,6 +3865,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnexpectedErrorResponse'
     x-swagger-router-controller: stats
+  /stats/usage:
+    get:
+      tags:
+        - stats
+        - admin
+      summary: Device usage over a period
+      description: "Sessions, busy time and utilization per device and per user,\
+        \ from device take and release events. Devices that nobody used in the period\
+        \ are listed with zero sessions. The period defaults to the last 30 days."
+      operationId: getUsageStats
+      parameters:
+        - name: from
+          in: query
+          description: Start of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: End of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Usage report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageStatsResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => invalid parameters
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: stats
+  /audit:
+    get:
+      tags:
+        - admin
+      summary: Audit log
+      description: "Who did what and when: device take and release, device commands\
+        \ (shell, install, reboot, file access, remote debug), REST calls that change\
+        \ data, access token and ADB key changes. Newest first. Entries are kept for\
+        \ 365 days."
+      operationId: getAuditLog
+      parameters:
+        - name: email
+          in: query
+          description: Only entries of this user
+          schema:
+            type: string
+        - name: serial
+          in: query
+          description: Only entries of this device
+          schema:
+            type: string
+        - name: action
+          in: query
+          description: Only actions that start with this text, e.g. "device." or "api."
+          schema:
+            type: string
+        - name: from
+          in: query
+          description: Start of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: End of the period (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogResponse'
+        default:
+          description: |
+            Unexpected Error:
+              * 400: Bad Request => invalid parameters
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not an administrator
+              * 500: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnexpectedErrorResponse'
+    x-swagger-router-controller: audit
   /swagger.json:
     x-swagger-pipe: swagger_raw
   /teams:
@@ -3939,6 +4270,201 @@ paths:
     x-swagger-router-controller: teams
 components:
   schemas:
+    ScreenRecordingResponse:
+      required:
+        - success
+        - files
+      type: object
+      properties:
+        success:
+          type: boolean
+        description:
+          type: string
+        files:
+          type: array
+          items:
+            type: object
+            required:
+              - href
+              - name
+            properties:
+              href:
+                type: string
+                description: Path on the storage unit, e.g. /s/blob/<id>/<name>
+              name:
+                type: string
+    AutotestQueueEntry:
+      required:
+        - id
+        - position
+        - amount
+        - needAmount
+        - filters
+        - waitingSince
+      type: object
+      properties:
+        id:
+          type: string
+        position:
+          type: integer
+        email:
+          type: string
+        run:
+          type: string
+        amount:
+          type: integer
+        needAmount:
+          type: boolean
+        filters:
+          type: object
+          additionalProperties: true
+        waitingSince:
+          type: integer
+          description: Unix time in milliseconds
+    AutotestQueueResponse:
+      required:
+        - success
+        - queue
+      type: object
+      properties:
+        success:
+          type: boolean
+        queue:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutotestQueueEntry'
+    AuditEntry:
+      required:
+        - id
+        - action
+        - source
+        - timestamp
+      type: object
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+          description: "e.g. device.take, device.release, shell.command, api.deleteUser"
+        source:
+          type: string
+          enum:
+            - api
+            - websocket
+            - processor
+        timestamp:
+          type: string
+          format: date-time
+        actor:
+          type: object
+          required:
+            - email
+          properties:
+            email:
+              type: string
+            name:
+              type: string
+            privilege:
+              type: string
+        deviceSerial:
+          type: string
+        groupId:
+          type: string
+        target:
+          type: string
+          description: The user, group or token the action was about
+        success:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    AuditLogResponse:
+      required:
+        - success
+        - total
+        - entries
+      type: object
+      properties:
+        success:
+          type: boolean
+        total:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+    DeviceUsage:
+      required:
+        - serial
+        - sessions
+        - busyMs
+        - utilization
+        - users
+      type: object
+      properties:
+        serial:
+          type: string
+        model:
+          type: string
+        marketName:
+          type: string
+        present:
+          type: boolean
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        utilization:
+          type: number
+          description: Share of the period the device was in use, from 0 to 1
+        users:
+          type: integer
+          description: Number of different users
+        lastUsedAt:
+          type: integer
+          description: Unix time in milliseconds
+    UserUsage:
+      required:
+        - email
+        - sessions
+        - busyMs
+        - devices
+      type: object
+      properties:
+        email:
+          type: string
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        devices:
+          type: integer
+          description: Number of different devices
+    UsageStatsResponse:
+      required:
+        - success
+        - from
+        - to
+        - devices
+        - users
+      type: object
+      properties:
+        success:
+          type: boolean
+        from:
+          type: integer
+          description: Unix time in milliseconds
+        to:
+          type: integer
+          description: Unix time in milliseconds
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeviceUsage'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserUsage'
     SilentDevice:
       allOf:
         - $ref: '#/components/schemas/Device'
@@ -4072,6 +4598,25 @@ components:
       properties:
         _id:
           type: string
+        quarantine:
+          type: object
+          nullable: true
+          description: "Set while the device is kept out of automatic selection: on a\
+            \ low or hot battery, or by an administrator"
+          required:
+            - reason
+            - since
+            - manual
+          properties:
+            reason:
+              type: string
+            since:
+              type: string
+              format: date-time
+            manual:
+              type: boolean
+            by:
+              type: string
         present:
           type: boolean
         presenceChangedAt:
@@ -4789,6 +5334,10 @@ components:
           type: number
           nullable: true
           description: Expiration time (ms since epoch), null if the token never expires
+        scope:
+          type: string
+          enum: [full, devices, read]
+          description: What the token may do; tokens made before scopes existed are full
     UserAccessTokenResponse:
       required:
       - description

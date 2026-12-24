@@ -1,9 +1,12 @@
-import { fork } from 'child_process'
+import { fork, spawn } from 'child_process'
 import ip from 'my-local-ip'
 import os from 'os'
 import path from 'path'
 import provider from '../../units/provider/index.js'
-import { DeviceForkOverrides } from '../../units/provider/remote-devices/manager.ts'
+import logger from '../../util/logger.js'
+import {EmulatorPool, emulatorSerial, FIRST_CONSOLE_PORT} from '../../units/provider/emulator-pool.js'
+import type {WorkerConnectRequest} from '../../units/provider/remote-devices/request.js'
+import type { DeviceForkOverrides } from '../../units/provider/remote-devices/manager.js'
 import type { CommandArguments } from '../types.js'
 export const command = 'provider [serial..]'
 export const describe = 'Start a provider unit.'
@@ -69,6 +72,45 @@ export const builder = function(yargs: import("yargs").Argv) {
             describe: 'Whether to remove Bluetooth bonds during cleanup.',
             type: 'boolean',
             default: false
+        })
+        .option('cleanup-clear-packages', {
+            describe: 'Packages whose data is cleared (pm clear) during cleanup, ' +
+            'e.g. "--cleanup-clear-packages com.android.chrome". System packages are refused.',
+            type: 'array',
+            default: []
+        })
+        .option('cleanup-reset-settings', {
+            describe: 'Whether to reset font size, animation scales and rotation during cleanup.',
+            type: 'boolean',
+            default: false
+        })
+        .option('cleanup-reboot-every', {
+            describe: 'Reboot the device after every this many sessions as part of cleanup. 0 never.',
+            type: 'number',
+            default: 0
+        })
+        .option('emulator-avd', {
+            describe: 'Android emulator (AVD name) to start and keep running; give it several ' +
+            'times for several emulators. Each runs headless and read-only on its own console port ' +
+            'from 5554 on, so it shows up as emulator-5554, emulator-5556 and so on.',
+            type: 'string',
+            array: true,
+            default: [] as string[]
+        })
+        .option('emulator-binary', {
+            describe: 'The emulator binary.',
+            type: 'string',
+            default: process.env.ANDROID_HOME ? path.join(process.env.ANDROID_HOME, 'emulator', 'emulator') : 'emulator'
+        })
+        .option('emulator-args', {
+            describe: 'More arguments for every emulator, e.g. "-gpu swiftshader_indirect -memory 2048".',
+            type: 'string',
+            default: ''
+        })
+        .option('emulator-reset-on-release', {
+            describe: 'Restart an emulator from its clean state each time a user releases it.',
+            type: 'boolean',
+            default: true
         })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
@@ -259,7 +301,7 @@ export const builder = function(yargs: import("yargs").Argv) {
             default: false
         })
         .option('enable-api', {
-            describe: 'Start the HTTP API for connecting remote ADB devices on demand.',
+            describe: 'Start the HTTP API for connecting remote ADB, VNC and Tizen devices on demand.',
             type: 'boolean',
             default: false
         })
@@ -293,7 +335,7 @@ export const builder = function(yargs: import("yargs").Argv) {
  * Arguments of a forked device worker. Devices connected through the provider
  * API carry their own settings in `overrides`.
  */
-export const deviceArgs = function(argv: CommandArguments<typeof builder>, serial: string, ports: number[], processorEndpoint: string, overrides: DeviceForkOverrides|undefined) {
+export const deviceArgs = function(argv: CommandArguments<typeof builder>, serial: string, ports: number[], processorEndpoint: string, overrides?: DeviceForkOverrides) {
     const silent = overrides?.silent ?? argv.silent
     const silentAllowedEmail = overrides?.silentAllowedEmail ?? argv.silentAllowedEmail
     return [
@@ -331,6 +373,9 @@ export const deviceArgs = function(argv: CommandArguments<typeof builder>, seria
         '--cleanup', argv.cleanup,
         '--cleanup-disable-bluetooth', argv.cleanupDisableBluetooth,
         '--cleanup-bluetooth-bonds', argv.cleanupBluetoothBonds,
+        '--cleanup-reset-settings', argv.cleanupResetSettings,
+        '--cleanup-reboot-every', argv.cleanupRebootEvery,
+        '--emulator-reset-on-release', !!argv.emulatorResetOnRelease && emulatorSerials(argv).includes(serial),
         '--screen-reset', argv.screenReset,
         '--lock-rotation', argv.lockRotation,
         '--connect-processor', processorEndpoint
@@ -339,11 +384,66 @@ export const deviceArgs = function(argv: CommandArguments<typeof builder>, seria
         .concat(overrides?.connectUrl ? ['--connect-url', overrides.connectUrl] : [])
         .concat(overrides?.hideHeader ? ['--hide-header'] : [])
         .concat(argv.cleanupFolder?.length ? ['--cleanup-folder', ...argv.cleanupFolder] : [])
+        .concat(argv.cleanupClearPackages?.length ? ['--cleanup-clear-packages', ...argv.cleanupClearPackages] : [])
 }
+/*
+ * Command line of the worker of a VNC or Tizen device connected through the
+ * provider API. A VNC password goes through the environment, never argv.
+ */
+export const workerCommand = function(argv: CommandArguments<typeof builder>, serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) {
+    const common = [
+        '--serial', serial,
+        '--provider', argv.name,
+        '--public-ip', argv.publicIp,
+        '--storage-url', argv.storageUrl,
+        '--connect-processor', processorEndpoint,
+        '--group-timeout', request.idleTtl ?? argv.groupTimeout,
+        '--heartbeat-interval', argv.heartbeatInterval
+    ].concat(request.name ? ['--device-name', request.name] : [])
+
+    if (request.type === 'tizen') {
+        return {
+            args: [
+                'tizen-device', ...common,
+                '--device-host', request.host,
+                '--device-port', request.port,
+                '--public-port', ports[0],
+                '--connect-port', ports[1],
+                '--app-inspect-port', ports[2],
+                '--connect-url-pattern', argv.connectUrlPattern,
+                '--update-ws-url-pattern', argv.screenWsUrlPattern
+            ],
+            env: {}
+        }
+    }
+
+    return {
+        args: [
+            'vnc-device', ...common,
+            '--device-url', request.host,
+            '--vnc-port', request.port,
+            '--screen-port', ports[0],
+            '--screen-ws-url-pattern', argv.screenWsUrlPattern,
+            '--screen-jpeg-quality', argv.screenJpegQuality,
+            '--screen-ping-interval', argv.screenPingInterval,
+            '--lock-rotation', argv.lockRotation,
+            '--secret', argv.secret,
+            '--host', argv.host
+        ]
+            .concat(request.os ? ['--device-os', request.os] : [])
+            .concat(request.model ? ['--device-type', request.model] : []),
+        env: request.password !== undefined ? {DH_DEVICE_PASSWORD: request.password} : {}
+    }
+}
+
+// The serials of the emulators the provider runs, in the order of --emulator-avd
+export const emulatorSerials = (argv: {emulatorAvd?: string[]}): string[] =>
+    (argv.emulatorAvd ?? []).map((_avd: string, index: number) => emulatorSerial(FIRST_CONSOLE_PORT + index * 2))
+
 export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-    let cli = path.resolve(import.meta.dirname, '..')
+    const cli = path.resolve(import.meta.dirname, '..')
     function range(from: number, to: number) {
-        let items: number[] = []
+        const items: number[] = []
         for (let i = from; i <= to; ++i) {
             items.push(i)
         }
@@ -353,12 +453,27 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
         name: argv.name,
         killTimeout: 30000,
         ports: range(argv.minPort, argv.maxPort),
+        emulators: argv.emulatorAvd?.length ? new EmulatorPool({
+            binary: argv.emulatorBinary,
+            avds: argv.emulatorAvd.map(String),
+            extraArgs: String(argv.emulatorArgs ?? '').split(/\s+/).filter(Boolean),
+        }, {
+            spawn: (binary, args) => spawn(binary, args, {stdio: 'ignore'}),
+            now: () => Date.now(),
+            setTimeout: (fn, ms) => setTimeout(fn, ms),
+            clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+            log: logger.createLogger('provider:emulators'),
+        }) : null,
         filter: function(serial) {
             return argv.serial === undefined || argv.serial.length === 0 || argv.serial.indexOf(serial) !== -1
         },
         allowRemote: argv.allowRemote ?? false,
         fork: function(serial, ports, processorEndpoint, overrides) {
             return fork(cli, deviceArgs(argv, serial, ports, processorEndpoint, overrides).map(String))
+        },
+        forkWorker: function(serial, request, ports, processorEndpoint) {
+            const {args, env} = workerCommand(argv, serial, request, ports, processorEndpoint)
+            return fork(cli, args.map(String), {env: {...process.env, ...env}})
         },
         endpoints: {
             processor: argv.connectProcessor

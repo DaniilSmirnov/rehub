@@ -1,6 +1,5 @@
 import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import Promise from 'bluebird'
 import { execFile } from 'child_process'
 import { v4 as uuidv4 } from 'uuid'
 import deviceutil from '../../../util/deviceutil.js'
@@ -44,13 +43,16 @@ export const installApp = (udid: string, filepath: string, goIosPath?: string) =
     runGoIos(goIosPath, goIos.installArgs(udid, filepath)) :
     runIdb(['install', filepath, `--udid=${udid}`])
 
+/* Runs fn now; a throw becomes a rejection */
+const attempt = <T>(fn: () => T | PromiseLike<T>) => new Promise<T>(resolve => resolve(fn()))
+
 export const launchApp = (udid: string, bundleId: string, goIosPath?: string) =>
-    Promise.try(() => goIosPath ?
+    attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.launchArgs(udid, checkBundleId(bundleId))) :
         runIdb(['launch', checkBundleId(bundleId), `--udid=${udid}`]))
 
 export const uninstallApp = (udid: string, bundleId: string, goIosPath?: string) =>
-    Promise.try(() => goIosPath ?
+    attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.uninstallArgs(udid, checkBundleId(bundleId))) :
         runIdb(['uninstall', checkBundleId(bundleId), `--udid=${udid}`]))
 

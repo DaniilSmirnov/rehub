@@ -1,16 +1,15 @@
 import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import Promise from 'bluebird'
 import { spawn } from 'child_process'
 import nsyslogParser from 'nsyslog-parser'
-import split from 'split'
-import logger from '../../../util/logger.js'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
+import logger from '../../../util/logger.js'
+import transport from '../../base-device/support/transport.js'
+import router from '../../base-device/support/router.js'
+import split from 'split'
 import { GroupMessage,LogcatStartMessage,LogcatStopMessage } from '../../../wire/wire.js'
 import group from '../../base-device/plugins/group.js'
-import router from '../../base-device/support/router.js'
-import transport from '../../base-device/support/transport.js'
 import { syslogArgs } from '../support/go-ios.js'
 
 export default syrup.serial()
@@ -43,7 +42,7 @@ export default syrup.serial()
                     this.stream = stream
 
 
-                    this.stream.stdout.pipe(split(/\r*\n\x00*/)).on('data', line => {
+                    stream.stdout.pipe(split(/\r*\n\x00*/)).on('data', line => {
                         if (!line || this.stream !== stream) {
                             return
                         }
@@ -75,11 +74,11 @@ export default syrup.serial()
                         }
                     })
 
-                    this.stream.stderr.on('data', data => {
-                        log.error('stderr from the log stream', data.toString())
+                    stream.stderr.on('data', data => {
+                        log.error('stderr from the log stream: %s', data.toString())
                     })
 
-                    this.stream.on('close', err => {
+                    stream.on('close', err => {
                         log.warn('Stream is closed %s', err)
                         if (this.stream === stream) {
                             this.killLoggingProcess()
@@ -94,7 +93,7 @@ export default syrup.serial()
 
             killLoggingProcess() {
                 if (this.stream) {
-                    this.stream.kill()
+                    this.stream?.kill()
                     this.stream = null
                     this.channel = ''
                 }

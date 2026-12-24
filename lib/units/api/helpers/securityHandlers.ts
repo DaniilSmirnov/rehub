@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 
 import { WithId } from 'mongodb'
 import dbapi from '../../../db/api.js'
@@ -6,6 +7,7 @@ import { createAccessTokenCheck } from '../../../util/access-token-check.js'
 import * as apiutil from '../../../util/apiutil.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import logger from '../../../util/logger.js'
+import {isOperationAllowed, scopeOf, userForScope} from '../../../util/token-scope.js'
 
 const log = logger.createLogger('api:helpers:securityHandlers')
 let upsertQueue: Promise<unknown> | undefined
@@ -13,7 +15,7 @@ let upsertQueue: Promise<unknown> | undefined
 const accessTokenExists = createAccessTokenCheck(id => dbapi.loadAccessTokenById(id).then(Boolean))
 
 // Specifications: https://tools.ietf.org/html/rfc6750#section-2.1
-async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeaders; options?: {secret: string}; path?: string; operationDoc?: {tags?: string[]}; user?: unknown; internalJwt?: string; ip?: string }) {
+async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeaders; method?: string; options?: {secret: string}; path?: string; operationDoc?: {tags?: string[]}; user?: unknown; internalJwt?: string; ip?: string }) {
     if (!req.options) {
         throw new Error('Authentication options are missing')
     }
@@ -82,6 +84,19 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
             }
         }
 
+        const scope = scopeOf(data)
+        const operation = {
+            method: req.method ?? 'GET',
+            path: String(req.path ?? '').replace(/^\/api\/v1/, ''),
+            tags: Array.isArray(operationTag) ? operationTag : []
+        }
+        if (!isOperationAllowed(scope, operation)) {
+            throw {
+                status: 403,
+                message: `Forbidden: the token scope "${scope}" does not allow this operation`
+            }
+        }
+
         await upsertQueue
         const email = data.email
         const user = await dbapi.loadUser(email)
@@ -90,7 +105,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
             if (isNotAllowed(user)) {
                 throw forbidden
             }
-            req.user = user
+            req.user = userForScope(user!, scope)
             req.internalJwt = internalJwt
             return true
         }
@@ -102,8 +117,8 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
                 email,
                 ip: req.ip,
                 ...(data.privilege && {privilege: data.privilege})
-            })).catch((/** @type {Error} */ err) => {
-                if (err?.message && !err?.message?.includes('duplicate')) {
+            })).catch((err: unknown) => {
+                if (formatCaughtError(err) && !formatCaughtError(err)?.includes('duplicate')) {
                     throw err
                 }
             })
@@ -115,7 +130,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
                 throw forbidden
             }
 
-            req.user = user
+            req.user = userForScope(user!, scope)
             req.internalJwt = internalJwt
             return true
         }
@@ -165,7 +180,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
             }
         }
         catch (err: unknown) {
-            log.error('Could. not load user', err)
+            log.error('Could not load user: %s', formatCaughtError(err))
             throw {
                 status: 401,
                 message: 'Could not load user'

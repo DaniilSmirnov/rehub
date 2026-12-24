@@ -1,16 +1,24 @@
-import syrup from '@devicefarmer/stf-syrup'
-import { Adb } from '@u4/adbkit'
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../../util/validation.js'
 import util from 'util'
-import { createDictionary } from '../../../../util/dictionary.js'
+import syrup from '@devicefarmer/stf-syrup'
+import {Utils} from '@u4/adbkit'
 import logger from '../../../../util/logger.js'
 import wireutil from '../../../../wire/util.js'
-import { ScreenCaptureMessage } from '../../../../wire/wire.js'
-import router from '../../../base-device/support/router.js'
-import storage from '../../../base-device/support/storage.js'
-import transport from '../../../base-device/support/transport.js'
-import minicap from '../../resources/minicap.js'
 import adb from '../../support/adb.js'
+import router from '../../../base-device/support/router.js'
+import transport from '../../../base-device/support/transport.js'
+import storage from '../../../base-device/support/storage.js'
+import minicap from '../../resources/minicap.js'
 import display from '../util/display.js'
+import {ScreenCaptureMessage} from '../../../../wire/wire.js'
+
+
+interface Screenshot {
+    file: string
+    contentType: string
+    extension: string
+}
+
 export default syrup.serial()
     .dependency(adb)
     .dependency(router)
@@ -18,56 +26,70 @@ export default syrup.serial()
     .dependency(storage)
     .dependency(minicap)
     .dependency(display)
-    .define(function(options, adb, router, transport, storage, minicap, display) {
-        let log = logger.createLogger('device:plugins:screen:capture')
-        let plugin = createDictionary({
-capture: function(jwt: string) {
-            let file = util.format('/data/local/tmp/minicap_%d.jpg', Date.now())
-            return minicap.run('minicap-apk', util.format('-P %s -s >%s', projectionFormat(), file))
-                .then(Adb.util.readAll)
-                .then(function() {
-                    return adb.getDevice(options.serial).stat(file)
-                })
-                .then(function(stats) {
-                    if (stats.size === 0) {
-                        throw new Error('Empty screenshot; possibly secure screen?')
-                    }
-                    return adb.getDevice(options.serial).pull(file)
-                        .then(function(transfer) {
-                            return storage.store('image', transfer, {
-                                jwt,
-                                filename: util.format('%s.jpg', options.serial),
-                                contentType: 'image/jpeg',
-                                knownLength: stats.size
-                            })
-                        })
-                })
-                .finally(function() {
-                    return adb.getDevice(options.serial).shell(['rm', '-f', file])
-                        .then(Adb.util.readAll)
-                })
-        }
-})
-        function projectionFormat() {
-            return util.format('%dx%d@%dx%d/%d', display.properties.width, display.properties.height, display.properties.width, display.properties.height, display.properties.rotation)
+    .define((options, adb, router, transport, storage, minicap, display) => {
+        const log = logger.createLogger('device:plugins:screen:capture')
+        const device = () => adb.getDevice(options.serial)
+
+        const projectionFormat = () => {
+            const {width, height, rotation} = display.properties
+            return util.format('%dx%d@%dx%d/%d', width, height, width, height, rotation)
         }
 
-        router.on(ScreenCaptureMessage, function(channel, message) {
-            let reply = wireutil.reply(options.serial)
-            plugin.capture(message.jwt)
-                .then(function(file) {
-                    transport.send([
-                        channel,
-                        reply.okay('success', file)
-                    ])
+        // screencap ships with Android 4.0+ and works whatever streams the
+        // screen (minicap or scrcpy). minicap covers older devices.
+        const screencap = async(): Promise<Screenshot> => {
+            const file = `/data/local/tmp/rehub-screenshot-${Date.now()}.png`
+            await device().shell(['screencap', '-p', file]).then(Utils.readAll)
+            return {file, contentType: 'image/png', extension: 'png'}
+        }
+
+        const minicapCapture = async(): Promise<Screenshot> => {
+            const file = `/data/local/tmp/minicap_${Date.now()}.jpg`
+            await minicap.run('minicap-apk', util.format('-P %s -s >%s', projectionFormat(), file))
+                .then(Utils.readAll)
+            return {file, contentType: 'image/jpeg', extension: 'jpg'}
+        }
+
+        const pullAndStore = async(shot: Screenshot, jwt: string) => {
+            try {
+                const stats = await device().stat(shot.file)
+                if (!stats.size) {
+                    throw new Error('Empty screenshot; possibly secure screen?')
+                }
+                const transfer = await device().pull(shot.file)
+                return await storage.store('image', transfer, {
+                    filename: `${options.serial}_${Date.now()}.${shot.extension}`,
+                    contentType: shot.contentType,
+                    knownLength: stats.size,
+                    jwt
                 })
-                .catch(function(err) {
-                    log.error('Screen capture failed', err.stack)
-                    transport.send([
-                        channel,
-                        reply.fail(err.message)
-                    ])
+            }
+            finally {
+                await device().shell(['rm', '-f', shot.file]).then(Utils.readAll).catch(() => {})
+            }
+        }
+
+        const capture = async(jwt: string) => {
+            try {
+                return await pullAndStore(await screencap(), jwt)
+            }
+            catch (err: unknown) {
+                log.warn('screencap failed, falling back to minicap: %s', formatCaughtError(err))
+                return pullAndStore(await minicapCapture(), jwt)
+            }
+        }
+
+        router.on(ScreenCaptureMessage, (channel: string, message: ScreenCaptureMessage) => {
+            const reply = wireutil.reply(options.serial)
+            capture(message.jwt)
+                .then((file) => {
+                    transport.send([channel, reply.okay('success', file)])
+                })
+                .catch((err: unknown) => {
+                    log.error('Screen capture failed: %s', caughtErrorStack(err))
+                    transport.send([channel, reply.fail(formatCaughtError(err))])
                 })
         })
-        return plugin
+
+        return {capture}
     })

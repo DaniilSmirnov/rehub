@@ -4,7 +4,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 const state = vi.hoisted(() => ({io: null as any, transport: null as any, run: vi.fn(),
     db: {connect: vi.fn(), loadDevices: vi.fn(), loadUserDevices: vi.fn(), loadDevice: vi.fn(), loadDeviceBySerial: vi.fn()},
     all: {setDeviceNote: vi.fn(), loadDevice: vi.fn(), getInstalledApplications: vi.fn()},
-    users: {updateUserSettings: vi.fn(), getUserAdbKeys: vi.fn()}}))
+    users: {updateUserSettings: vi.fn(), getUserAdbKeys: vi.fn()},
+    recordAudit: vi.fn(async () => undefined)}))
 vi.mock('socket.io', () => ({Server: class extends EventEmitter {
     constructor() {super(); state.io = this}
     use() {}
@@ -14,6 +15,7 @@ vi.mock('../../../../lib/db/index.js', () => ({default: {connect: state.db.conne
 vi.mock('../../../../lib/db/api.js', () => ({default: state.db}))
 vi.mock('../../../../lib/db/models/all/index.js', () => ({default: state.all}))
 vi.mock('../../../../lib/db/models/user/index.js', () => ({default: state.users}))
+vi.mock('../../../../lib/db/audit.js', () => ({recordAudit: state.recordAudit}))
 vi.mock('../../../../lib/util/lifecycle.js', () => ({default: {observe: vi.fn()}}))
 vi.mock('../../../../lib/util/zmqsocket.js', () => ({DealerSocket: class {}}))
 vi.mock('../../../../lib/wire/app-transport.js', () => ({AppTransport: class extends EventEmitter {
@@ -37,8 +39,13 @@ class Client extends EventEmitter {
         super(); this.id = id
         this.request = {user: {email: id, name: id, group: id, privilege: 'user', adbKeys: [], groups: {subscribed: [group], lock: false, quotas: {}}}, internalJwt: 'jwt'}
     }
+    anyListeners: ((event: string, ...args: any[]) => void)[] = []
+    onAny(fn: (event: string, ...args: any[]) => void) {this.anyListeners.push(fn); return this}
     emit(event: string, ...args: any[]) {this.sent.push([event, ...args]); return true}
-    async receive(event: string, ...args: any[]) {await Promise.all(this.listeners(event).map(fn => fn(...args)))}
+    async receive(event: string, ...args: any[]) {
+        this.anyListeners.forEach(fn => fn(event, ...args))
+        await Promise.all(this.listeners(event).map(fn => fn(...args)))
+    }
     disconnect() {this.disconnected = true; super.emit('disconnect')}
     result(rc: string) {return this.sent.find(([event, channel]) => event === 'tx.done' && channel === rc)?.[2]}
 }
@@ -148,4 +155,35 @@ describe('websocket client isolation and authorization', () => {
         expect(a.sent.some(([e]) => e === 'device.application-s1')).toBe(false)
     })
 
+    it('allows remote connect immediately after acquisition without waiting for its broadcast', async () => {
+        const a = await connect('a')
+        await a.receive('group.invite', 's1', 'acquire', {requirements: {}})
+        expect(a.result('acquire')?.success).toBe(true)
+        await a.receive('connect.start', 's1', 'remote')
+        expect(a.result('remote')?.success).toBe(true)
+        expect(state.run).toHaveBeenCalledTimes(2)
+        expect(state.run.mock.calls[1][2].typeName).toBe('ConnectStartMessage')
+    })
+    it('does not grant ownership after a rejected acquisition', async () => {
+        const a = await connect('a')
+        state.run.mockRejectedValueOnce(new Error('busy'))
+        await a.receive('group.invite', 's1', 'acquire', {requirements: {}})
+        expect(a.result('acquire')?.success).toBe(false)
+        await a.receive('connect.start', 's1', 'remote')
+        expect(a.result('remote')?.data).toBe('not_owner')
+        expect(state.run).toHaveBeenCalledTimes(1)
+    })
+
+    it('writes device commands and token changes to the audit log, not input events', async () => {
+        const client = await connect('a')
+        await client.receive('shell.command', 's1', 'shell', {command: 'id'})
+        await client.receive('input.touchDown', 's1', {seq: 1, x: 0, y: 0})
+        await client.receive('user.keys.accessToken.remove', {title: 'ci'})
+        expect(state.recordAudit.mock.calls.map(([entry]: any[]) => entry)).toEqual([
+            {action: 'shell.command', deviceSerial: 's1', details: {command: 'id'}, source: 'websocket',
+                actor: {email: 'a', name: 'a', privilege: 'user'}},
+            {action: 'user.keys.accessToken.remove', details: {title: 'ci', email: undefined}, source: 'websocket',
+                actor: {email: 'a', name: 'a', privilege: 'user'}},
+        ])
+    })
 })

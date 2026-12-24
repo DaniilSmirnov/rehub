@@ -1,4 +1,5 @@
 import {isRecord} from '../../../util/validation.js'
+import {isTokenScope, type TokenScope} from '../../../util/token-scope.js'
 
 function record(input: unknown): Record<string, unknown> {
     if (!isRecord(input)) {throw new TypeError('Expected an object')}
@@ -21,7 +22,11 @@ export const clientPayloads = {
         if (typeof lifetime !== 'number' || !Number.isFinite(lifetime) || lifetime < 0) {
             throw new TypeError('Invalid token lifetime')
         }
-        return {title: string(value.title), lifetime}
+        const scope = value.scope ?? 'full'
+        if (!isTokenScope(scope)) {
+            throw new TypeError('Invalid token scope')
+        }
+        return {title: string(value.title), lifetime, scope: scope satisfies TokenScope}
     },
     removeToken(input: unknown) {
         const value = record(input)

@@ -105,24 +105,27 @@ export const builder = function(yargs: import("yargs").Argv) {
         'OAUTH_SCOPE are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-     await (oauth2({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        domain: argv.oauthDomain,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        oauth: {
-            authorizationURL: argv.oauthAuthorizationUrl,
-            tokenURL: argv.oauthTokenUrl,
-            userinfoURL: argv.oauthUserinfoUrl,
-            clientID: argv.oauthClientId,
-            clientSecret: argv.oauthClientSecret,
-            callbackURL: argv.oauthCallbackUrl,
-            scope: argv.oauthScope.split(/\s+/),
-            state: argv.oauthState
-        }
-    })); return
+// What the auth unit takes, from the command line
+export const options = (argv: CommandArguments<typeof builder>) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    domain: argv.oauthDomain,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    oauth: {
+        authorizationURL: argv.oauthAuthorizationUrl,
+        tokenURL: argv.oauthTokenUrl,
+        userinfoURL: argv.oauthUserinfoUrl,
+        clientID: argv.oauthClientId,
+        clientSecret: argv.oauthClientSecret,
+        callbackURL: argv.oauthCallbackUrl,
+        scope: argv.oauthScope.split(/\s+/),
+        state: argv.oauthState
+    }
+})
+
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await oauth2(options(argv))
 }

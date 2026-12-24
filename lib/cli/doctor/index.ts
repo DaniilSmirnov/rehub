@@ -1,4 +1,3 @@
-import Promise from 'bluebird'
 import cp from 'child_process'
 import { readFileSync } from 'fs'
 import os from 'os'
@@ -10,12 +9,15 @@ const pkg = loadJSON('../../../package.json')
 // import pkg from '../../../package.json'// with { type: 'json'} // eslint doesn't understand this syntax since it's outdated.
 import * as zmq from 'zeromq'
 import logger from '../../util/logger.js'
+/* Runs fn now; a throw becomes a rejection */
+const attempt = <T>(fn: () => T | PromiseLike<T>) => new Promise<T>(resolve => resolve(fn()))
+
 export const command = 'doctor'
 export const describe = 'Diagnose potential issues with your installation.'
 export const builder = function(yargs: import("yargs").Argv) {
     return yargs
 }
-export const handler = async function(): globalThis.Promise<void> {
+export const handler = async function(): Promise<void> {
     let log = logger.createLogger('cli:doctor')
     class CheckError extends NamedError {
         declare name: string
@@ -70,7 +72,7 @@ export const handler = async function(): globalThis.Promise<void> {
             }
             extract(what: string, re: RegExp) {
                 return function(input: string) {
-                    return Promise.try(function() {
+                    return attempt(function() {
                         let match = re.exec(input)
                         if (!match) {
                             throw new CheckError(util.format('%s %s cannot be detected', label, what))
@@ -83,7 +85,7 @@ export const handler = async function(): globalThis.Promise<void> {
             }
             version(wantedVersion: string|semver.Range) {
                 return function(currentVersion: string) {
-                    return Promise.try(function() {
+                    return attempt(function() {
                         log.info('Using %s %s', label, currentVersion)
                         let sanitizedVersion = currentVersion.replace(/~.*/, '')
                         return semver.satisfies(sanitizedVersion, wantedVersion)
@@ -96,16 +98,16 @@ export const handler = async function(): globalThis.Promise<void> {
                 }
             }
         }
-
-
-        return Promise.try(function() {
+        return attempt(function() {
             return fn(new Check())
         })
-            .catch(CheckError, function(err) {
-                log.error(err.message)
-            })
             .catch(function(err) {
-                log.error('Unexpected error checking %s: %s', label, err)
+                if (err instanceof CheckError) {
+                    log.error(err.message)
+                }
+                else {
+                    log.error('Unexpected error checking %s: %s', label, err)
+                }
             })
     }
     function checkOSArch() {

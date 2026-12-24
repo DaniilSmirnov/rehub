@@ -56,7 +56,6 @@ JoinGroupMessage,
 LeaveGroupMessage,
 PhoneStateEvent,
 RotationEvent,
-ScreenCaptureMessage,
 ShellCommandMessage,
 SilentDeviceEvent,
 SizeIosDevice,
@@ -75,6 +74,8 @@ import { registerDeviceCommands,type DeviceCommands } from './support/device-com
 import { DeviceOwnership } from './support/deviceOwnership.js'
 import { SilentDeviceDispatcher } from './support/silent-device-dispatcher.js'
 import { registerSilentNamespace } from './support/silent-session.js'
+import { describeSocketEvent } from './support/audit.js'
+import { recordAudit } from '../../db/audit.js'
 
 interface Options {
     port: number
@@ -194,6 +195,7 @@ export default (async (options: Options) => {
             return
         }
         const user = req.user
+        const tokenScope = req.tokenScope ?? 'full'
         const ownership = new DeviceOwnership()
         const pendingBookingUpdates = new Map<string, symbol>()
         const visibleDevices = new Set<string>()
@@ -249,7 +251,9 @@ export default (async (options: Options) => {
             responseChannel: string,
             messageType: MessageType<T>,
             message: T,
-            {timeout, requireOwned = true}: {timeout?: number; requireOwned?: boolean} = {}
+            {timeout, requireOwned = true, onSuccess}: {
+                timeout?: number; requireOwned?: boolean; onSuccess?: (providerName: string) => void
+            } = {}
         ) => {
             if (requireOwned && !ownership.isOwned(serial)) {
                 socket.emit('tx.done', responseChannel, {source: serial, success: false, data: 'not_owner'})
@@ -274,6 +278,7 @@ export default (async (options: Options) => {
                     onProgress: (data, progress, seq) =>
                         socket.emit('tx.progress', responseChannel, {source: serial, seq, data, progress})
                 })
+                onSuccess?.(providerName)
                 socket.emit('tx.done', responseChannel, {
                     source: serial,
                     success: result.success,
@@ -647,6 +652,12 @@ export default (async (options: Options) => {
                     log.warn('Client operation %s failed: %s', event, errorMessage(err))
                     socket.emit('operation.error', {event, code: 'operation_failed'})
                 }
+                // Only a full token may manage tokens or settings, so a narrow
+                // token cannot be traded for a wider one
+                if (tokenScope !== 'full' && (event.startsWith('user.keys.accessToken.') || event.startsWith('user.settings.'))) {
+                    socket.emit('operation.error', {event, code: 'forbidden_scope'})
+                    return
+                }
                 try {return Promise.resolve(handler(parse(args[0]))).catch(fail)}
                 catch (err) {fail(err)}
             })
@@ -677,8 +688,8 @@ export default (async (options: Options) => {
 
             on('user.keys.accessToken.generate', clientPayloads.generateToken, async (data) => {
                 try {
-                    const {title, lifetime = 0} = data
-                    const token = generateToken(user, options.secret, lifetime)
+                    const {title, lifetime, scope} = data
+                    const token = generateToken(user, options.secret, lifetime, scope)
                     await AllModel.saveUserAccessToken(user.email, {
                         title,
                         id: token.id,
@@ -747,6 +758,17 @@ export default (async (options: Options) => {
                 })
             })
 
+            socket.onAny((event: string, ...args: unknown[]) => {
+                const entry = describeSocketEvent(event, args)
+                if (entry) {
+                    void recordAudit({
+                        ...entry,
+                        source: 'websocket',
+                        actor: {email: user.email, name: user.name, privilege: user.privilege},
+                    })
+                }
+            })
+
             registerDeviceCommands(socket, {
                 send: sendOwned,
                 run: runTx,
@@ -770,7 +792,12 @@ export default (async (options: Options) => {
                             timeout: data.timeout || undefined,
                             requirements: wireutil.toDeviceRequirements(data.requirements),
                             ...ownerAdbKeys(keys)
-                        }, {requireOwned: false})
+                        }, {
+                            requireOwned: false,
+                            // Confirm local ownership before acknowledging acquisition. The
+                            // processor broadcast can arrive after the transaction reply.
+                            onSuccess: provider => ownership.claim(serial, provider)
+                        })
                     }
                     catch (err: unknown) {
                         socket.emit('tx.done', rc, {source: serial, success: false, data: errorMessage(err) || 'fail'})
@@ -800,10 +827,6 @@ export default (async (options: Options) => {
                     socket.emit('tx.cancel', rc, {success: false, data: 'fail_upload'})
                 }
             })
-            socket.on('screen.capture', (serial, rc) =>
-                runTx(serial, rc, ScreenCaptureMessage, {jwt: req.internalJwt}))
-            socket.on('screen.captureIos', (serial, rc) =>
-                runTx(serial, rc, ScreenCaptureMessage, {jwt: req.internalJwt}))
 
 
             socket.on('policy.accept', () => {

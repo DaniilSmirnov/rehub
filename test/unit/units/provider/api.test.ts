@@ -31,7 +31,7 @@ describe('provider API', () => {
     it('connects with host and port only', async() => {
         const res = await post(JSON.stringify({host: '10.0.0.5', port: 5555}))
         expect(res.status).toBe(202)
-        expect(await res.json()).toEqual({provider: 'p1', serial: '10.0.0.5:5555'})
+        expect(await res.json()).toEqual({provider: 'p1', type: 'adb', serial: '10.0.0.5:5555'})
     })
 
     it('accepts null optional fields', async() => {
@@ -60,7 +60,7 @@ describe('provider API', () => {
     it('shows a device by its serial', async() => {
         const res = await fetch(`${base}/10.0.0.5:5555`)
         expect(res.status).toBe(200)
-        expect(await res.json()).toEqual({device: {serial: '10.0.0.5:5555', state: 'active', acquired: true, owner: 'u@x'}})
+        expect(await res.json()).toEqual({device: {type: 'adb', serial: '10.0.0.5:5555', state: 'active', acquired: true, owner: 'u@x'}})
 
         expect((await fetch(`${base}/${encodeURIComponent('[::1]:5555')}`)).status).toBe(404)
         expect(devices.get).toHaveBeenLastCalledWith('[::1]:5555')
@@ -102,4 +102,85 @@ describe('provider API', () => {
         }
     })
 
+})
+
+describe('provider API: VNC and Tizen devices', () => {
+    let devices: any
+    let workers: any
+    let base: string
+    let close: () => Promise<void>
+
+    const start = async(withWorkers = true) => {
+        devices = {
+            list: vi.fn(() => [{serial: '10.0.0.5:5555', state: 'active'}]),
+            get: vi.fn(() => undefined),
+            webhooks: {subscriptions: () => ({})},
+            connect: vi.fn(),
+            disconnect: vi.fn(() => null)
+        }
+        workers = {
+            list: vi.fn(() => [{type: 'vnc', serial: 'vnc-10.0.0.7-5900', state: 'active'}]),
+            get: vi.fn((serial: string) => serial === 'vnc-10.0.0.7-5900' ? {type: 'vnc', serial} : undefined),
+            connect: vi.fn(async(request: any) => ({serial: `${request.type}-${request.host}-${request.port}`})),
+            disconnect: vi.fn((host: string, port: number) => host === '10.0.0.7' ? `vnc-${host}-${port}` : undefined)
+        }
+        const {app} = createProviderApi({
+            host: '127.0.0.1', port: 0, providerName: 'p1', devices, workers: withWorkers ? workers : undefined
+        })
+        const server = app.listen(0)
+        await new Promise(resolve => server.once('listening', resolve))
+        base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1/remote-devices`
+        close = () => new Promise(resolve => server.close(() => resolve()))
+    }
+
+    afterEach(() => close())
+
+    const post = (body: unknown) =>
+        fetch(base, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+
+    it('connects a VNC device through its worker manager', async() => {
+        await start()
+        const res = await post({type: 'vnc', host: '10.0.0.7', port: 5900, password: 'p w', name: 'Kiosk'})
+        expect(res.status).toBe(202)
+        expect(await res.json()).toEqual({provider: 'p1', type: 'vnc', serial: 'vnc-10.0.0.7-5900'})
+        expect(workers.connect).toHaveBeenCalledWith(expect.objectContaining({type: 'vnc', password: 'p w', name: 'Kiosk'}))
+        expect(devices.connect).not.toHaveBeenCalled()
+    })
+
+    it('lists every kind of device and shows one by serial', async() => {
+        await start()
+        expect((await (await fetch(base)).json()).devices).toEqual([
+            {type: 'adb', serial: '10.0.0.5:5555', state: 'active'},
+            {type: 'vnc', serial: 'vnc-10.0.0.7-5900', state: 'active'}
+        ])
+        expect((await (await fetch(`${base}/vnc-10.0.0.7-5900`)).json()).device).toEqual({type: 'vnc', serial: 'vnc-10.0.0.7-5900'})
+    })
+
+    it('disconnects a worker device by address before trying adb', async() => {
+        await start()
+        const res = await fetch(`${base}/10.0.0.7/5900`, {method: 'DELETE'})
+        expect(await res.json()).toEqual({provider: 'p1', serial: 'vnc-10.0.0.7-5900'})
+        expect(devices.disconnect).not.toHaveBeenCalled()
+    })
+
+    it('answers 400 to an unknown type, adb-only fields or a provider without workers', async() => {
+        await start()
+        expect((await post({type: 'ios', host: 'h', port: 1})).status).toBe(400)
+        const silent = await post({type: 'vnc', host: 'h', port: 1, silent: true})
+        expect(silent.status).toBe(400)
+        expect((await silent.json()).error).toMatch(/silent/)
+        await close()
+
+        await start(false)
+        const res = await post({type: 'tizen', host: 'h', port: 26101})
+        expect(res.status).toBe(400)
+        expect((await res.json()).error).toMatch(/not enabled/)
+    })
+
+    it('answers 503 when the provider has no free ports', async() => {
+        await start()
+        const {CapacityError} = await import('../../../../lib/units/provider/remote-devices/workers.ts')
+        workers.connect.mockRejectedValueOnce(new CapacityError('No free ports'))
+        expect((await post({type: 'vnc', host: 'h', port: 1})).status).toBe(503)
+    })
 })

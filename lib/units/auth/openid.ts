@@ -1,76 +1,77 @@
-import bodyParser from 'body-parser'
-import cookieParser from 'cookie-parser'
-import express from 'express'
-import http from 'http'
-import _ from 'lodash'
+import url from 'node:url'
 import openid from 'openid-client'
-import url from 'url'
-import * as jwtutil from '../../util/jwtutil.js'
+import cookieParser from 'cookie-parser'
+import bodyParser from 'body-parser'
 import logger from '../../util/logger.js'
-import rateLimitConfig from '../ratelimit/index.js'
-export default (function(options: { appUrl: string|undefined; openid: { identifierUrl: string; clientId: string; clientSecret: string; scopes: string }; secret: string; supportUrl?: string; docsUrl?: string; port: number }) {
-    const log = logger.createLogger('auth-openid')
-    const app = express()
-    const callbackPath = '/auth/openid/callback'
-    const redirectUri = _.trimEnd(options.appUrl, '/') + callbackPath
+import * as jwtutil from '../../util/jwtutil.js'
+import type express from 'express'
+import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
+import type {AuthWebOptions} from './types.js'
+import {errorMessage, errorStack} from '../../util/validation.js'
 
-    let client: openid.BaseClient
-    function tryConnect(times: number, delay: number|undefined) {
-        openid.Issuer.discover(options.openid.identifierUrl).then((keycloakIssuer) => {
-            client = new keycloakIssuer.Client({
+export interface OpenidAuthOptions extends AuthWebOptions {
+    openid: {
+        identifierUrl: string
+        clientId: string
+        clientSecret: string
+        scopes: string
+    }
+}
+
+const CALLBACK_PATH = '/auth/openid/callback'
+
+export function openidStrategy(options: OpenidAuthOptions): AuthStrategy {
+    const log = logger.createLogger('auth-openid')
+    const router = strategyRouter()
+    const redirectUri = String(options.appUrl).replace(/\/+$/, '') + CALLBACK_PATH
+
+    let client: openid.BaseClient | undefined
+    function tryConnect(times: number, delay: number) {
+        openid.Issuer.discover(options.openid.identifierUrl).then((issuer) => {
+            client = new issuer.Client({
                 client_id: options.openid.clientId,
                 client_secret: options.openid.clientSecret,
                 redirect_uris: [redirectUri],
                 response_types: ['code'],
                 state: Math.random().toString()
             })
-        }).catch((err) => {
-
-            if (/outgoing request timed out/.test(err.message) && times > 1) {
-                new Promise(resolve => setTimeout(resolve, delay))
-                    .then(() => {
-                        log.info('Retrying connect to openid-client')
-                        tryConnect(times - 1, delay)
-                    })
+        }).catch((err: unknown) => {
+            if (/outgoing request timed out/.test(errorMessage(err)) && times > 1) {
+                setTimeout(() => {
+                    log.info('Retrying connect to openid-client')
+                    tryConnect(times - 1, delay)
+                }, delay)
                 return
             }
 
-            log.error('Couldn\'t discover.')
-            log.error(err)
+            log.error('Couldn\'t discover: %s', errorStack(err))
             process.exit(1)
         })
     }
     log.info('Connecting to openid-client')
     tryConnect(3, 500)
 
-    app.use(function(req, res, next) {
-        res.setHeader('X-devicehub-unit', 'auth-openid')
-        next()
-    })
-    app.use(rateLimitConfig)
-    app.use(cookieParser())
-    app.use(bodyParser.urlencoded({extended: false}))
-    app.set('strict routing', true)
-    app.set('case sensitive routing', true)
+    router.use('/auth/openid', cookieParser(), bodyParser.urlencoded({extended: false}))
 
-    function callbackHandler(req: express.Request, res: express.Response) {
+    const callbackHandler = (req: express.Request, res: express.Response) => {
         log.setLocalIdentifier(req.ip ?? '')
-        log.info('res.status %s', res.status)
-        let nonce = req.cookies['openid-nonce']
-        if (!nonce) {
+        const nonce: unknown = req.cookies['openid-nonce']
+        if (typeof nonce !== 'string' || !nonce) {
             log.error('Auth failed! Missed nonce')
             res.send('Missed openid-nonce')
             return
         }
-        log.info('redirectUri %s', redirectUri)
+        if (!client) {
+            res.status(503).send('OpenID provider is not discovered yet')
+            return
+        }
         const params = client.callbackParams(req)
         client.callback(redirectUri, params, {nonce}).then((tokenSet) => {
-            let claims = tokenSet.claims()
-            log.info('claims %s', claims)
-            let token = jwtutil.encode({
+            const claims = tokenSet.claims()
+            const token = jwtutil.encode({
                 payload: {
                     email: claims.email,
-                    name: claims.username || claims.name
+                    name: String(claims.username || claims.name || '')
                 },
                 secret: options.secret
             })
@@ -79,29 +80,21 @@ export default (function(options: { appUrl: string|undefined; openid: { identifi
                 pathname: '/',
                 query: {jwt: token}
             }))
+        }).catch((err: unknown) => {
+            log.error('OpenID callback failed: %s', errorMessage(err))
+            res.redirect('/auth/openid/')
         })
     }
-    app.post(callbackPath, callbackHandler)
-    app.get(callbackPath, callbackHandler)
-    app.get('/auth/contact', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                contactUrl: options.supportUrl
-            })
-    })
-    app.get('/auth/docs', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                docsUrl: options.docsUrl
-            })
-    })
-    app.get('/auth/*', (req, res) => {
+    router.post(CALLBACK_PATH, callbackHandler)
+    router.get(CALLBACK_PATH, callbackHandler)
+    router.get('/auth/openid/*', (_req, res) => {
+        if (!client) {
+            res.status(503).send('OpenID provider is not discovered yet')
+            return
+        }
         const nonce = openid.generators.nonce()
-        // store the nonce in your framework's session mechanism, if it is a cookie based solution
-        // it should be httpOnly (not readable by javascript) and encrypted.
-        const url = client.authorizationUrl({
+        // The nonce goes in an httpOnly cookie, checked on the callback
+        const authorizationUrl = client.authorizationUrl({
             scope: 'openid ' + options.openid.scopes,
             response_mode: 'form_post',
             nonce
@@ -111,8 +104,13 @@ export default (function(options: { appUrl: string|undefined; openid: { identifi
             sameSite: 'none',
             secure: true
         })
-        res.redirect(url)
+        res.redirect(authorizationUrl)
     })
-    http.createServer(app).listen(options.port)
-    log.info('Listening on port %d', options.port)
-})
+    return {name: 'openid', label: 'OpenID Connect', loginPath: '/auth/openid/', router}
+}
+
+export const createApp = (options: OpenidAuthOptions) =>
+    createAuthApp({...options, unitName: 'auth-openid', strategies: [openidStrategy(options)]})
+
+export default (options: OpenidAuthOptions & {port: number}) =>
+    startAuthServer({...options, unitName: 'auth-openid', strategies: [openidStrategy(options)]})

@@ -1,5 +1,5 @@
 import { Response } from 'express'
-import dbapi from '../../../db/api.js'
+import TeamModel from '../../../db/models/team/index.js'
 import * as apiutil from '../../../util/apiutil.js'
 import { publishTeam } from '../../../util/apiutil.js'
 import { compactId } from '../../../util/id.js'
@@ -7,14 +7,14 @@ import type { ApiRequest } from '../types.js'
 
 
 async function getTeams(req: ApiRequest, res: Response) {
-    const teams = await dbapi.getTeams()
+    const teams = await TeamModel.getTeams()
     const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'Teams Information', {teams: response})
 }
 
 function getTeamById(req: ApiRequest, res: Response) {
     const teamId = req.params.id
-    return dbapi.getTeamById(teamId)
+    return TeamModel.getTeamById(teamId)
         .then((team) => {
             if (!team) {
                 return apiutil.respond(res, 404, 'Not Found')
@@ -39,7 +39,7 @@ async function createTeam(req: ApiRequest, res: Response) {
         groups = []
     }
 
-    const team = await dbapi.createTeam(teamName, groups, users)
+    const team = await TeamModel.createTeam(teamName, groups, users)
     return apiutil.respond(res, 200, 'Team info (created)', {team: publishTeam(team)})
 }
 
@@ -57,7 +57,7 @@ async function groupBulkOperations(req: ApiRequest, res: Response, operation: st
     let groups = req.body.groups
     let name = req.body.name
 
-    let team = await dbapi.getTeamById(teamId)
+    let team = await TeamModel.getTeamById(teamId)
     if (!team) {
         return apiutil.respond(res, 404, 'Not Found')
     }
@@ -71,22 +71,22 @@ async function groupBulkOperations(req: ApiRequest, res: Response, operation: st
 
     if (operation === 'update') {
         for (const user of users) {
-            await dbapi.addUserToTeam(teamId, user)
+            await TeamModel.addUserToTeam(teamId, user)
         }
         for (const group of groups) {
-            await dbapi.addGroupToTeam(teamId, group)
+            await TeamModel.addGroupToTeam(teamId, group)
         }
     }
     if (operation === 'delete') {
-        await dbapi.removeUsersFromTeam(teamId, users)
-        await dbapi.removeGroupsFromTeam(teamId, groups)
+        await TeamModel.removeUsersFromTeam(teamId, users)
+        await TeamModel.removeGroupsFromTeam(teamId, groups)
     }
 
     if (name) {
-        await dbapi.updateTeamName(teamId, name)
+        await TeamModel.updateTeamName(teamId, name)
     }
 
-    team = await dbapi.getTeamById(teamId)
+    team = await TeamModel.getTeamById(teamId)
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
@@ -94,9 +94,9 @@ async function removeUserFromTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
     const email = req.params.email
 
-    await dbapi.removeUserFromTeam(teamId, email)
+    await TeamModel.removeUserFromTeam(teamId, email)
 
-    const team = await dbapi.getTeamById(teamId)
+    const team = await TeamModel.getTeamById(teamId)
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
@@ -104,30 +104,30 @@ async function removeGroupFromTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
     const group = req.params.group
 
-    await dbapi.removeGroupFromTeam(teamId, group)
+    await TeamModel.removeGroupFromTeam(teamId, group)
 
-    const team = await dbapi.getTeamById(teamId)
+    const team = await TeamModel.getTeamById(teamId)
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
 async function getUserTeams(req: ApiRequest, res: Response) {
     const email = req.params.email
 
-    const teams = await dbapi.getTeamsByUser(email)
+    const teams = await TeamModel.getTeamsByUser(email)
     const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'User team info', {teams: response})
 }
 
 async function getGroupsTeams(req: ApiRequest, res: Response) {
     const group = req.params.id
-    const teams = await dbapi.getTeamsByGroup(group)
+    const teams = await TeamModel.getTeamsByGroup(group)
     const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'Groups team info', {teams: response})
 }
 
 async function deleteTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
-    await dbapi.deleteTeam(teamId)
+    await TeamModel.deleteTeam(teamId)
     apiutil.respond(res, 200, 'Team deleted')
 }
 

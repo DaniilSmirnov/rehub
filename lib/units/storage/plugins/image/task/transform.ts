@@ -1,4 +1,3 @@
-import Promise from 'bluebird';
 import gm from 'gm';
 import type { Readable } from 'node:stream';
 export default (function(stream: Readable, options: {gravity?: string | null; crop?: {width: number; height: number} | null}) {

@@ -1,18 +1,17 @@
-import type {AuthWebOptions} from './types.js'
-import {isRecord} from '../../util/validation.js'
-import { Strategy as SamlStrategy } from '@node-saml/passport-saml'
-import bodyParser from 'body-parser'
-import express from 'express'
 import fs from 'fs'
-import http from 'http'
+import type express from 'express'
 import passport from 'passport'
-import dbapi from '../../db/api.js'
-import db from '../../db/index.js'
-import { ONE_DAY } from '../../util/apiutil.js'
-import * as jwtutil from '../../util/jwtutil.js'
+import {Strategy as SamlStrategy} from '@node-saml/passport-saml'
+import bodyParser from 'body-parser'
 import logger from '../../util/logger.js'
 import * as urlutil from '../../util/urlutil.js'
-import rateLimitConfig from '../ratelimit/index.js'
+import * as jwtutil from '../../util/jwtutil.js'
+import {ONE_DAY} from '../../util/apiutil.js'
+import {isRecord} from '../../util/validation.js'
+import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
+import type {AuthWebOptions} from './types.js'
+const log = logger.createLogger('auth-saml2')
+
 class CompatibleSamlStrategy extends SamlStrategy {
     authenticate(req: express.Request | Parameters<SamlStrategy['authenticate']>[0],
         options: Parameters<SamlStrategy['authenticate']>[1] = {}) {
@@ -22,11 +21,23 @@ class CompatibleSamlStrategy extends SamlStrategy {
     }
 }
 
-const log = logger.createLogger('auth-saml2')
+export interface SamlOptions {
+    entryPoint: string
+    issuer: string
+    callbackUrl: string
+    certPath: fs.PathOrFileDescriptor
+    wantAssertionsSigned?: boolean
+    wantAuthnResponseSigned?: boolean
+    audience?: string | false
+}
+
+export interface Saml2AuthOptions extends AuthWebOptions {
+    saml: SamlOptions
+}
 
 // passport-saml 5 requires idpCert and callbackUrl, and checks the response
 // and assertion signatures unless told otherwise
-export const samlConfig = function(saml: { entryPoint: string; issuer: string; callbackUrl: string; certPath: fs.PathOrFileDescriptor; wantAssertionsSigned?: boolean; wantAuthnResponseSigned?: boolean; audience?: string | boolean }) {
+export const samlConfig = function(saml: SamlOptions) {
     const config: ConstructorParameters<typeof SamlStrategy>[0] = {
         entryPoint: saml.entryPoint,
         issuer: saml.issuer,
@@ -35,68 +46,32 @@ export const samlConfig = function(saml: { entryPoint: string; issuer: string; c
         wantAssertionsSigned: saml.wantAssertionsSigned ?? true,
         wantAuthnResponseSigned: saml.wantAuthnResponseSigned ?? true
     }
-    if (saml.audience === true) {
-        throw new Error('SAML audience must be a string or false')
-    }
-    if (saml.audience !== undefined) {
+    if (saml.audience) {
         config.audience = saml.audience
     }
     return config
 }
 
-export const createApp = function(options: AuthWebOptions & {saml: Parameters<typeof samlConfig>[0]}) {
-    let app = express()
-
-    app.use(function(req, res, next) {
-        res.setHeader('X-devicehub-unit', 'auth-saml2')
-        next()
-    })
-    app.set('strict routing', true)
-    app.set('case sensitive routing', true)
-    app.use(bodyParser.urlencoded({extended: false}))
-    app.use(rateLimitConfig)
-    app.get('/auth/contact', function(req, res) {
-        dbapi.getRootGroup().then(function(group) {
-            res.status(200)
-                .json({
-                    success: true,
-                    contact: group?.owner
-                })
-        })
-            .catch(function(err) {
-                log.error('Unexpected error', err.stack)
-                res.status(500)
-                    .json({
-                        success: false,
-                        error: 'ServerError'
-                    })
-            })
-    })
-    app.get('/auth/docs', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                docsUrl: options.docsUrl
-            })
-    })
-    let verify = function(profile: unknown, done: (error: Error | null, user?: Record<string, unknown>) => void) {
-        if (!isRecord(profile)) {return done(new Error('Invalid SAML profile'))}
+export function saml2Strategy(options: Saml2AuthOptions): AuthStrategy {
+    const router = strategyRouter()
+    const verify = (profile: unknown, done: (error: Error | null, user?: Record<string, unknown>) => void) => {
+        if (!isRecord(profile)) {
+            return done(new Error('Invalid SAML profile'))
+        }
         return done(null, profile)
     }
-    let mySamlStrategy = new CompatibleSamlStrategy(samlConfig(options.saml), verify, verify)
-    app.get('/auth/saml/metadata', function(req, res) {
+    const samlStrategy = new CompatibleSamlStrategy(samlConfig(options.saml), verify, verify)
+    router.get('/auth/saml/metadata', (_req, res) => {
         res.type('application/xml')
-        res.send((mySamlStrategy.generateServiceProviderMetadata(null)))
+        res.send(samlStrategy.generateServiceProviderMetadata(null))
     })
-    // passport-saml carries Express 4 declarations; the app uses Express 5 types.
-    passport.use(mySamlStrategy)
-    app.use(passport.initialize())
-    // Every route below starts or completes a login: plain requests such as /auth/docs go above
-    app.use(passport.authenticate('saml', {
+    passport.use(samlStrategy)
+    // Every other request under /auth/saml starts or completes a login
+    router.use('/auth/saml', passport.initialize(), bodyParser.urlencoded({extended: false}), passport.authenticate('saml', {
         failureRedirect: '/auth/saml/',
         session: false
     }))
-    app.post('/auth/saml/callback', function(req, res) {
+    router.post('/auth/saml/callback', (req, res) => {
         const user: unknown = req.user
         if (isRecord(user) && typeof user.email === 'string' && user.email) {
             res.redirect(urlutil.addParams(options.appUrl, {
@@ -113,17 +88,15 @@ export const createApp = function(options: AuthWebOptions & {saml: Parameters<ty
             }))
         }
         else {
-            log.warn('Missing email in profile', req.user)
+            log.warn('Missing email in profile: %s', JSON.stringify(user))
             res.redirect('/auth/saml/')
         }
     })
-    return app
+    return {name: 'saml2', label: 'SAML', loginPath: '/auth/saml/', router, needsDb: true}
 }
 
-export default (async function(options: Parameters<typeof createApp>[0] & {port: number; ssid: string; secret: string; appUrl: string; docsUrl?: string; supportUrl?: string}) {
-    await db.connect()
+export const createApp = (options: Saml2AuthOptions) =>
+    createAuthApp({...options, unitName: 'auth-saml2', strategies: [saml2Strategy(options)]})
 
-    const server = http.createServer(createApp(options))
-    server.listen(options.port)
-    log.info('Listening on port %d', options.port)
-})
+export default (options: Saml2AuthOptions & {port: number}) =>
+    startAuthServer({...options, unitName: 'auth-saml2', strategies: [saml2Strategy(options)]})

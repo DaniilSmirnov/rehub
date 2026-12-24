@@ -1,145 +1,112 @@
-import Promise from 'bluebird'
 import bodyParser from 'body-parser'
-import express from 'express'
-import validator from 'express-validator'
-import http from 'http'
-import apiutil,{ ONE_DAY } from '../../util/apiutil.js'
-import * as jwtutil from '../../util/jwtutil.js'
-import * as ldaputil from '../../util/ldaputil.js'
-import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
-import { reactFrontend } from '../../util/pathutil.js'
 import * as requtil from '../../util/requtil.js'
-import rateLimitConfig from '../ratelimit/index.js'
+import * as ldaputil from '../../util/ldaputil.js'
+import * as jwtutil from '../../util/jwtutil.js'
+import {reactFrontend} from '../../util/pathutil.js'
+import apiutil, {ONE_DAY} from '../../util/apiutil.js'
+import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
+import type {AuthWebOptions} from './types.js'
+import {errorStack} from '../../util/validation.js'
+
+export interface LdapAuthOptions extends AuthWebOptions {
+    ldap: ldaputil.LdapOptions & {
+        privilegeMapping?: Record<string, string>
+        username: {field: string}
+    }
+}
 
 const ALLOWED_LDAP_PRIVILEGES = [apiutil.ADMIN, apiutil.USER]
-export default (function(options: {ldap: ldaputil.LdapLoginOptions & {privilegeMapping: Record<string, string>; username: {field: string}}; supportUrl?: string; docsUrl?: string; secret: string; appUrl: string; port: number; ssid: string}) {
+
+export function ldapStrategy(options: LdapAuthOptions): AuthStrategy {
     const log = logger.createLogger('auth-ldap')
 
     if (options.ldap.privilegeMapping) {
-        for (const key in options.ldap.privilegeMapping) {
-            if (!ALLOWED_LDAP_PRIVILEGES.includes(options.ldap.privilegeMapping[key])) {
-                log.fatal(`Unknown privilege in --ldap-privilege-mapping: { ${key}: ${options.ldap.privilegeMapping[key]} }`)
+        const mapping = options.ldap.privilegeMapping
+        for (const key in mapping) {
+            if (!ALLOWED_LDAP_PRIVILEGES.includes(mapping[key])) {
+                log.fatal(`Unknown privilege in --ldap-privilege-mapping: { ${key}: ${mapping[key]} }`)
                 process.exit(1)
             }
 
-            options.ldap.privilegeMapping[key.toLowerCase()] = options.ldap.privilegeMapping[key]
+            mapping[key.toLowerCase()] = mapping[key]
         }
     }
 
-
-    let app = express()
-    let server = Promise.promisifyAll(http.createServer(app))
-    lifecycle.observe(function() {
-        log.info('Waiting for client connections to end')
-        return server.closeAsync()
-            .catch(function() {
-            // Okay
-            })
-    })
-    app.use(function(req, res, next) {
-        res.setHeader('X-devicehub-unit', 'auth-ldap')
-        next()
-    })
-    app.set('strict routing', true)
-    app.set('case sensitive routing', true)
-    app.use(rateLimitConfig)
-    app.use(bodyParser.json())
-
-    app.use(validator())
-    // A proxy may send the bare /auth path here instead of to the app unit
-    app.get(['/', '/auth'], function(req, res) {
-        res.redirect('/auth/ldap/')
-    })
-    app.get('/auth/contact', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                contactUrl: options.supportUrl
-            })
-    })
-    app.get('/auth/docs', function(req, res) {
-        res.status(200)
-            .json({
-                success: true,
-                docsUrl: options.docsUrl
-            })
-    })
-    app.get('/', function(req, res) {
-        res.redirect('/#/auth/ldap/')
-    })
-    app.get('/auth/ldap/*', (req, res) => {
+    const router = strategyRouter()
+    router.get('/auth/ldap/*', (_req, res) => {
         res.sendFile(reactFrontend('dist/auth/auth-ldap.html'))
     })
-    app.post('/auth/api/v1/ldap', function(req, res) {
+    router.post('/auth/api/v1/ldap', bodyParser.json(), async function(req, res) {
         const log = logger.createLogger('auth-ldap')
-        log.setLocalIdentifier(req.ip ?? 'unknown')
+        log.setLocalIdentifier(req.ip ?? '')
         if (req.accepts(['json']) !== 'json') {
-            res.send(406)
+            res.sendStatus(406)
             return
         }
 
-        requtil.validate(req, function() {
-            req.checkBody('username').notEmpty()
-            req.checkBody('password').notEmpty()
-        })
-            .then(function() {
-                return ldaputil.login(options.ldap, req.body.username, req.body.password)
+        try {
+            requtil.validateBody(req.body, {username: [requtil.notEmpty], password: [requtil.notEmpty]})
+            const user = await ldaputil.login(options.ldap, req.body.username, req.body.password)
+            const userEmail = ldaputil.email(user)
+            const privilege = ldaputil.determinePrivilege(user, options.ldap.privilegeMapping, userEmail)
+
+            const username = user[options.ldap.username.field]
+            const usernameValue: unknown = Array.isArray(username) ? username[0] : username
+
+            log.info('Authenticated "%s" with privilege "%s"', userEmail, privilege)
+
+            const token = jwtutil.encode({
+                payload: {
+                    email: userEmail,
+                    name: typeof usernameValue === 'string' ? usernameValue : String(usernameValue ?? userEmail),
+                    privilege: privilege
+                },
+                secret: options.secret,
+                header: {
+                    exp: Date.now() + ONE_DAY
+                }
             })
-            .then(function(user) {
-                const userEmail = ldaputil.email(user)
-                const privilege = ldaputil.determinePrivilege(user, options.ldap.privilegeMapping, userEmail)
 
-                const username = user[options.ldap.username.field]
-                const usernameValue = Array.isArray(username) ? username[0] : username
-
-
-                log.info('Authenticated "%s" with privilege "%s"', userEmail, privilege)
-
-                const token = jwtutil.encode({
-                    payload: {
-                        email: userEmail,
-                        name: usernameValue,
-                        privilege: privilege
-                    },
-                    secret: options.secret,
-                    header: {
-                        exp: Date.now() + ONE_DAY
-                    }
+            res.status(200)
+                .json({
+                    success: true,
+                    jwt: token,
+                    redirect: options.appUrl
                 })
-
-                res.status(200)
-                    .json({
-                        success: true,
-                        jwt: token,
-                        redirect: options.appUrl
-                    })
-            })
-            .catch(requtil.ValidationError, function(err) {
+        }
+        catch (err: unknown) {
+            if (err instanceof requtil.ValidationError) {
                 res.status(400)
                     .json({
                         success: false,
                         error: 'ValidationError',
                         validationErrors: err.errors
                     })
-            })
-            .catch(ldaputil.InvalidCredentialsError, function(err) {
+            }
+            else if (err instanceof ldaputil.InvalidCredentialsError) {
                 log.warn('Authentication failure for "%s"', err.user)
                 res.status(400)
                     .json({
                         success: false,
                         error: 'InvalidCredentialsError'
                     })
-            })
-            .catch(function(err) {
-                log.error('Unexpected error', err.stack)
+            }
+            else {
+                log.error('Unexpected error %s', errorStack(err))
                 res.status(500)
                     .json({
                         success: false,
                         error: 'ServerError'
                     })
-            })
+            }
+        }
     })
-    server.listen(options.port)
-    log.info('Listening on port %d', options.port)
-})
+    return {name: 'ldap', label: 'LDAP', loginPath: '/auth/ldap/', router}
+}
+
+export const createApp = (options: LdapAuthOptions) =>
+    createAuthApp({...options, unitName: 'auth-ldap', strategies: [ldapStrategy(options)]})
+
+export default (options: LdapAuthOptions & {port: number}) =>
+    startAuthServer({...options, unitName: 'auth-ldap', strategies: [ldapStrategy(options)]})

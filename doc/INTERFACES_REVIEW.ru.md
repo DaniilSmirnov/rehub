@@ -28,7 +28,7 @@ flowchart LR
 | Socket.IO, `/` | `input.*`, `device.*`, `shell.*`, `fs.*`, `group.*`; события изменений | `lib/units/websocket/index.ts`, `support/device-command-handlers.ts` |
 | Socket.IO, `/silent` | Адрес устройства `(provider, serial)` в handshake, отдельная аренда с instanceId/leaseId | `support/silent-session.ts`, `base-device/support/silent-runtime.ts` |
 | Экран Android/iOS/VNC | Обычный WebSocket, токен в subprotocol `access_token.<JWT>`; экран отделён от канала команд | `device`, `ios-device`, `vnc-device/plugins/screen/stream.*` |
-| Android audio | Отдельное WS-соединение `?audio=1`, PCM s16le, 48 кГц, stereo; только владелец | `device/plugins/screen/util/audio-relay.js` |
+| Android audio | Отдельное WS-соединение `?audio=1`, PCM s16le, 48 кГц, stereo; только владелец | `device/plugins/screen/util/audio-relay.ts` |
 | Файлы | `/s/upload/:plugin`, `/s/download/:plugin` у temp storage, `/s/blob/:id/:name`; APK/image plugins | `lib/units/storage` |
 | Provider API | `/api/v1/remote-devices`: GET списка/устройства, POST подключения, DELETE отключения | `provider/remote-devices/api.ts` |
 | Webhooks | POST JSON: connected, connect_failed, ready, acquired, released, disconnected | `provider/remote-devices/webhooks.ts` |
@@ -96,8 +96,15 @@ REST принимает `Authorization: Bearer <JWT>` и поддерживае�
 
 ## Проверки
 
-Добавлены регрессионные тесты фактической сборки WebSocket unit с несколькими клиентами; авторизации JWT/Watch/Internal; маршрутизации и ошибок команд; безопасности внешних загрузок; Provider API; WDA proxy; изоляции broadcast; обработки некорректных transaction replies. Добавлено 64 тестовых случая. Итоговый `npm run test:unit`: **690 passed, 31 skipped**, 88 наборов прошли, 3 пропущены. `npm run typecheck`, `npm run build` и `git diff --check` прошли. ESLint по изменённым исходникам: 0 ошибок, 3 существующих предупреждения no-unused-vars в `lib/units/api/index.js`.
+Добавлены регрессионные тесты фактической сборки WebSocket unit с несколькими клиентами; авторизации JWT/Watch/Internal; маршрутизации и ошибок команд; безопасности внешних загрузок; Provider API; WDA proxy; изоляции broadcast; обработки некорректных transaction replies. Добавлено 66 backend-тестов и 5 UI-тестов. Итоговый `npm run test:unit`: **684 passed, 31 skipped**, 86 наборов прошли, 3 пропущены. `npm run typecheck`, `npm run build` и `git diff --check` прошли. ESLint по изменённым исходникам: 0 ошибок, 3 существующих предупреждения no-unused-vars в `lib/units/api/index.js`.
 
 Сетевые тесты запускаются с возможностью открывать локальные порты. В ограниченной песочнице исходный запуск получил EPERM, поэтому его результаты не трактовались как ошибки приложения. Три существующих набора интеграционных проверок пропускаются без соответствующей конфигурации окружения.
 
-В среде нет nginx: `nginx -t` не выполнялся. Конфигурацию необходимо проверить в целевом контейнере перед применением. Код приложения не публиковался и сервисы не перезапускались.
+В среде нет nginx: `nginx -t` не выполнялся. Конфигурацию необходимо проверить в целевом контейнере перед применением. Изменения не развёртывались, сервисы не перезапускались.
+
+## Исправления по результатам CI PR #32
+
+- Playwright выявил прежний порядок UI: `connect.start` отправлялся перед `group.invite`. Теперь remote connect начинается после успешного получения владения (для silent — после `session.start`). WDA-команда в UI включает JWT владельца для обоих режимов.
+- Сервер подтверждает локальное владение перед ответом на успешное приглашение, поэтому следующий запрос не зависит от времени прихода processor broadcast. Ошибка приглашения не выдаёт владение.
+- Тесты перезапуска ZeroMQ ожидают освобождения endpoint с ограниченным таймаутом, поскольку native I/O thread освобождает listener после возврата `close()`. E2E-проверка ADB-команды использует ожидаемое утверждение видимости.
+- Повторная локальная проверка: backend 684 passed / 31 skipped; UI 104 passed; backend/UI typecheck и production-сборка UI прошли. Полный E2E повторяется в GitHub Actions с Android-эмулятором.

@@ -1,31 +1,29 @@
-import * as fake from '../../util/fakegroup.js'
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
+import type {Argv} from 'yargs'
 import logger from '../../util/logger.js'
-import type { CommandArguments } from '../types.js'
+import * as fake from '../../dev/fakegroup.js'
+
 export const command = 'generate-fake-group'
-export const builder = function(yargs: import("yargs").Argv) {
-    return yargs
-        .option('n', {
-            alias: 'number',
-            describe: 'How many groups to create.',
-            type: 'number',
-            default: 1
-        })
-}
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-    let log = logger.createLogger('cli:generate-fake-group')
-    let n = argv.n
-    async function next(): globalThis.Promise<unknown> {
-        return fake.generate().then(function(email) {
-            log.info('Created fake group "%s"', email)
-            return --n ? next() : null
-        })
+
+export const builder = (yargs: Argv) => yargs
+    .option('number', {
+        alias: 'n',
+        describe: 'How many groups to create.',
+        type: 'number',
+        default: 1
+    })
+
+export const handler = async(argv: {number: number}) => {
+    const log = logger.createLogger('cli:generate-fake-group')
+    try {
+        for (let i = 0; i < argv.number; i++) {
+            const id = await fake.generate()
+            log.info('Created fake group "%s"', id)
+        }
+        process.exit(0)
     }
-     await (next()
-        .then(function() {
-            process.exit(0)
-        })
-        .catch(function(err) {
-            log.fatal('Fake group creation had an error:', err.stack)
-            process.exit(1)
-        })); return
+    catch (err: unknown) {
+        log.fatal('Fake group creation had an error: %s', caughtErrorStack(err))
+        process.exit(1)
+    }
 }

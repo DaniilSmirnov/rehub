@@ -96,22 +96,25 @@ export const builder = function(yargs: import("yargs").Argv) {
         'SAML_ID_PROVIDER_ISSUER are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-     await (saml2({
-        port: argv.port,
-        secret: argv.secret,
-        ssid: argv.ssid,
-        appUrl: argv.appUrl,
-        supportUrl: argv.support,
-        docsUrl: argv.docsUrl,
-        saml: {
-            entryPoint: argv.samlIdProviderEntryPointUrl,
-            issuer: argv.samlIdProviderIssuer,
-            certPath: argv.samlIdProviderCertPath,
-            callbackUrl: argv.samlIdProviderCallbackUrl,
-            audience: argv.samlIdProviderAudience,
-            wantAssertionsSigned: argv.samlIdProviderWantAssertionsSigned,
-            wantAuthnResponseSigned: argv.samlIdProviderWantAuthnResponseSigned
-        }
-    })); return
+// What the auth unit takes, from the command line
+export const options = (argv: CommandArguments<typeof builder>) => ({
+    port: argv.port,
+    secret: argv.secret,
+    ssid: argv.ssid,
+    appUrl: argv.appUrl,
+    supportUrl: argv.support,
+    docsUrl: argv.docsUrl,
+    saml: {
+        entryPoint: argv.samlIdProviderEntryPointUrl,
+        issuer: argv.samlIdProviderIssuer,
+        certPath: argv.samlIdProviderCertPath,
+        callbackUrl: argv.samlIdProviderCallbackUrl,
+        audience: argv.samlIdProviderAudience,
+        wantAssertionsSigned: argv.samlIdProviderWantAssertionsSigned,
+        wantAuthnResponseSigned: argv.samlIdProviderWantAuthnResponseSigned
+    }
+})
+
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await saml2(options(argv))
 }

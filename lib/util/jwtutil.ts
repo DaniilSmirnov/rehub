@@ -49,9 +49,11 @@ export interface JwtPayload {
     privilege?: string
     jti?: string
     watch?: string
+    // Access token scope (see util/token-scope.ts); absent on tokens made before scopes
+    scope?: string
 }
 
 function isJwtPayload(value: unknown): value is JwtPayload {
-    return isRecord(value) && ['email', 'name', 'privilege', 'jti', 'watch'].every(field =>
+    return isRecord(value) && ['email', 'name', 'privilege', 'jti', 'watch', 'scope'].every(field =>
         value[field] === undefined || typeof value[field] === 'string')
 }

@@ -20,7 +20,7 @@ namespace, где находятся deployments. Пример с файлом, 
 kubectl create secret generic devicehub-zmq --from-env-file=/secure/path/zmq.env
 ```
 
-Для API/E2E Compose задайте `ZMQ_SECRET` в окружении; CI генерирует случайное значение
+Для API/Android E2E/VNC E2E Compose задайте `ZMQ_SECRET` в окружении; CI генерирует случайное значение
 на каждый запуск. `stf local` использует loopback по умолчанию и не требует секрета,
 пока адреса самой шины не заменены на сетевые.
 

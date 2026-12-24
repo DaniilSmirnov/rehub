@@ -118,9 +118,9 @@ export const DEVICE_COLUMNS = [
     filterFn: startsWithFilter,
     sortingFn: deviceStatusSorting,
     cell: ({ getValue, row }) => {
-      const { serial } = row.original
+      const { serial, quarantine } = row.original
 
-      return <DeviceStatusCell deviceState={getValue()} platform={row.original.platform} serial={serial} />
+      return <DeviceStatusCell deviceState={getValue()} platform={row.original.platform} quarantineReason={quarantine?.reason} serial={serial} />
     },
   }),
   /* NOTE: OS & Hardware Group */

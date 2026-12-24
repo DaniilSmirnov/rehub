@@ -10,8 +10,10 @@ import type {
 import type { FSListMessage } from '@/types/fs-list-message.type'
 import type { TransactionFactory } from '@/types/transaction-factory.type'
 import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
-import type { TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
+import type { DeviceEnvironmentRequest, ScreenRecordingResult, TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
 import type { InitializeTransactionReturn, InstallOptions } from '@/services/core/transaction-service/types'
+
+export type DeviceRadio = 'wifi' | 'bluetooth'
 
 export class DeviceControlService {
   finder = this.keyPress('finder')
@@ -70,6 +72,15 @@ export class DeviceControlService {
     return await this.sendTwoWay('airplane.set', {
       enabled: state,
     })
+  }
+
+  async startScreenRecording(): Promise<InitializeTransactionReturn> {
+    return await this.sendTwoWay('screen.record.start', {})
+  }
+
+  // Uploading a long recording takes a while: wait as long as the backend does
+  async stopScreenRecording(): Promise<InitializeTransactionReturn<ScreenRecordingResult>> {
+    return await this.sendTwoWay('screen.record.stop', undefined, 10 * 60 * 1000)
   }
 
   // NOTE: I have no idea where this method used
@@ -155,10 +166,22 @@ export class DeviceControlService {
     return this.sendOneWay('device.unlockDevice')
   }
 
+  getRadioStatus(radio: DeviceRadio): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay(`${radio}.get`)
+  }
+
+  setRadioEnabled(radio: DeviceRadio, enabled: boolean): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay(`${radio}.set`, { enabled })
+  }
+
   fsRetrieve(file: string): Promise<InitializeTransactionReturn<{ href: string }>> {
     return this.sendTwoWay('fs.retrieve', {
       file,
     })
+  }
+
+  screenCapture(): Promise<InitializeTransactionReturn<{ href: string }>> {
+    return this.sendTwoWay('screen.capture')
   }
 
   fsList(dir: string): Promise<InitializeTransactionReturn<FSListMessage[]>> {
@@ -207,6 +230,10 @@ export class DeviceControlService {
 
   getAppInspectServerUrl(): Promise<InitializeTransactionReturn<string>> {
     return this.sendTwoWay('app.getInspectServerUrl')
+  }
+
+  setEnvironment(request: DeviceEnvironmentRequest): Promise<InitializeTransactionReturn> {
+    return this.sendTwoWay('device.environment', request)
   }
 
   reboot(): Promise<InitializeTransactionReturn> {
@@ -297,10 +324,14 @@ export class DeviceControlService {
     session.socket.emit(action, device?.serial, data)
   }
 
-  private async sendTwoWay<T, R>(action: string, data?: T): Promise<InitializeTransactionReturn<R>> {
+  private async sendTwoWay<T, R>(
+    action: string,
+    data?: T,
+    timeoutDelay?: number
+  ): Promise<InitializeTransactionReturn<R>> {
     await this.deviceBySerialStore.session.waitUntilReady()
     const transaction = this.transactionServiceFactory<R>()
-    const initializeTransaction = transaction.initializeTransaction()
+    const initializeTransaction = transaction.initializeTransaction(timeoutDelay)
 
     const device = await this.deviceBySerialStore.fetch()
 

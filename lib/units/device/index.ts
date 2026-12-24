@@ -4,18 +4,20 @@ import os from 'os'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
 import heartbeat from '../base-device/plugins/heartbeat.js'
-import airplane from './plugins/airplane.js'
+import solo from '../base-device/plugins/solo.js'
+import probe from './plugins/probe.js'
+import stream from './plugins/screen/stream.js'
+import capture from './plugins/screen/capture.js'
+import service from './plugins/service.js'
 import browser from './plugins/browser.js'
+import airplane from './plugins/airplane.js'
+import environment from './plugins/environment.js'
+import screenRecord from './plugins/screen/record.js'
 import clipboard from './plugins/clipboard.js'
 import install from './plugins/install.js'
 import logcat from './plugins/logcat.js'
 import mute from './plugins/mute.js'
-import capture from './plugins/screen/capture.js'
-import stream from './plugins/screen/stream.js'
-import service from './plugins/service.js'
 import shell from './plugins/shell.js'
-import solo from './plugins/solo.js'
-import store from './plugins/store.js'
 import touch from './plugins/touch/index.js'
 
 import wireutil from '../../wire/util.js'
@@ -27,7 +29,7 @@ ProviderMessage
 } from "../../wire/wire.js"
 import router from '../base-device/support/router.js'
 import transport from '../base-device/support/transport.js'
-import account from './plugins/account.js'
+import emulatorReset from './plugins/emulator-reset.js'
 import bluetooth from './plugins/bluetooth.js'
 import cleanup from './plugins/cleanup.js'
 import connect from './plugins/connect.js'
@@ -48,6 +50,7 @@ export default (async function<Options extends import('../../types/device-option
         .dependency(adb)
         .dependency(router)
         .dependency(trackModuleReadyness('solo', solo))
+        .dependency(trackModuleReadyness('probe', probe))
         .define(async(options, transport, adb, router, solo) => {
             logger.setGlobalIdentifier(options.serial)
             const log = logger.createLogger('device')
@@ -104,8 +107,9 @@ export default (async function<Options extends import('../../types/device-option
                 .dependency(trackModuleReadyness('capture', capture))
                 .dependency(trackModuleReadyness('service', service))
                 .dependency(trackModuleReadyness('browser', browser))
-                .dependency(trackModuleReadyness('store', store))
                 .dependency(trackModuleReadyness('airplane', airplane))
+                .dependency(trackModuleReadyness('environment', environment))
+                .dependency(trackModuleReadyness('screenRecord', screenRecord))
                 .dependency(trackModuleReadyness('clipboard', clipboard))
                 .dependency(trackModuleReadyness('logcat', logcat))
                 .dependency(trackModuleReadyness('mute', mute))
@@ -113,9 +117,9 @@ export default (async function<Options extends import('../../types/device-option
                 .dependency(trackModuleReadyness('touch', touch))
                 .dependency(trackModuleReadyness('install', install))
                 .dependency(trackModuleReadyness('cleanup', cleanup))
+                .dependency(trackModuleReadyness('emulatorReset', emulatorReset))
                 .dependency(trackModuleReadyness('reboot', reboot))
                 .dependency(trackModuleReadyness('connect', connect))
-                .dependency(trackModuleReadyness('account', account))
                 .dependency(trackModuleReadyness('ringer', ringer))
                 .dependency(trackModuleReadyness('wifi', wifi))
                 .dependency(trackModuleReadyness('bluetooth', bluetooth))

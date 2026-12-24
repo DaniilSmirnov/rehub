@@ -5,20 +5,19 @@ import logger from '../../../../util/logger.js'
 import { WireRouter } from '../../../../wire/router.js'
 import wireutil from '../../../../wire/util.js'
 import {
-BrowserOpenMessage,
-CapabilitiesMessage,
-DashboardOpenMessage,
-KeyDownMessage,
-KeyPressMessage,
-PhysicalIdentifyMessage,
-RotateMessage,RotationEvent,
-ScreenCaptureMessage,
-StoreOpenMessage,
-TapDeviceTreeElement,
-TouchDownMessage,
-TouchMoveMessage,
-TouchUpMessage,
-TypeMessage
+    BrowserOpenMessage,
+    CapabilitiesMessage,
+    DashboardOpenMessage,
+    KeyDownMessage,
+    KeyPressMessage,
+    PhysicalIdentifyMessage,
+    RotateMessage, RotationEvent,
+    ScreenCaptureMessage,
+    TapDeviceTreeElement,
+    TouchDownMessage,
+    TouchMoveMessage,
+    TouchUpMessage,
+    TypeMessage
 } from '../../../../wire/wire.js'
 import storage from '../../../base-device/support/storage.js'
 import transport from '../../../base-device/support/transport.js'
@@ -81,10 +80,7 @@ export default syrup.serial()
 
                 wdaClient.pressButton(message.key)
             })
-            .on(StoreOpenMessage, (_channel, _message) => {
-                wdaClient.pressButton('store')
-            })
-            .on(DashboardOpenMessage, (_channel, _message) => {
+            .on(DashboardOpenMessage, () => {
                 wdaClient.pressButton('settings')
             })
             .on(PhysicalIdentifyMessage, (_channel, _message) => {
@@ -159,6 +155,7 @@ export default syrup.serial()
                 ])
             })
             .on(ScreenCaptureMessage, async(channel, message) => {
+                const reply = wireutil.reply(options.serial)
                 try {
                     const response = await wdaClient.screenshot()
                     if (typeof response?.value !== 'string') {throw new Error('Invalid WDA screenshot')}
@@ -166,14 +163,16 @@ export default syrup.serial()
 
                     const transfer = Readable.from(imageBuffer)
 
-                    storage.store('blob', transfer, {
+                    const file = await storage.store('blob', transfer, {
                         filename: `${Date.now()}_${options.serial}_screenshot.png`,
                         contentType: 'image/png',
                         knownLength: imageBuffer.length,
                         jwt: message.jwt
                     })
+                    transport.send([channel, reply.okay('success', file)])
                 } catch (err: unknown) {
                     log.error('iOS ScreenCaptureMessage error: %s', formatCaughtError(err))
+                    transport.send([channel, reply.fail(formatCaughtError(err))])
                 }
             })
             .handler()

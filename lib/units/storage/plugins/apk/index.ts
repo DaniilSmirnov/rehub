@@ -1,5 +1,3 @@
-import cookieSession from 'cookie-session'
-import csrf from 'csurf'
 import express,{ Response,Router } from 'express'
 import http from 'http'
 import https from 'https'
@@ -82,11 +80,6 @@ export default function(options: ApkPluginOptions): void {
     log.info('cacheDir located at ' + options.cacheDir)
 
     app.use(rateLimitConfig)
-    app.use(cookieSession({
-        name: options.ssid,
-        keys: [options.secret]
-    }))
-    app.use(csrf())
     app.use(route)
     app.set('strict routing', true)
     app.set('case sensitive routing', true)

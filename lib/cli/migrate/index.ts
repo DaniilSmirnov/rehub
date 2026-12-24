@@ -2,7 +2,8 @@
 * Copyright 2019 contains code contributed by Orange SA, authors: Denis Barbaron - Licensed under the Apache license 2.0
 **/
 import Promise from 'bluebird'
-import dbapi from '../../db/api.js'
+import AllModel from '../../db/models/all/index.js'
+import GroupModel from '../../db/models/group/index.js'
 import db from '../../db/index.js'
 import * as apiutil from '../../util/apiutil.js'
 import logger from '../../util/logger.js'
@@ -23,7 +24,7 @@ export const handler = async function(): globalThis.Promise<void> {
             return new Promise(function(resolve, reject) {
                 setTimeout(function() {
 
-                    return dbapi.getGroupByIndex(apiutil.ROOT, 'privilege').then(async function(group) {
+                    return GroupModel.getGroupByIndex(apiutil.ROOT, 'privilege').then(async function(group) {
                         if (!group) {
                             const env = {
                                 STF_ROOT_GROUP_NAME: 'Common',
@@ -35,7 +36,7 @@ export const handler = async function(): globalThis.Promise<void> {
                                     env[i] = process.env[i] ?? env[i]
                                 }
                             }
-                            return dbapi.createBootStrap(env)
+                            return AllModel.createBootStrap(env)
                         }
                         return group
                     })

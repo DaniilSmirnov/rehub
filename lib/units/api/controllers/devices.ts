@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import {errorStack as caughtErrorStack} from '../../../util/validation.js'
 import * as Sentry from '@sentry/node'
 import Promise from 'bluebird'
@@ -7,7 +8,7 @@ import type { WithId } from 'mongodb'
 import dbapi from '../../../db/api.js'
 import type { GroupDocument } from '../../../db/documents.js'
 import * as apiutil from '../../../util/apiutil.js'
-import * as fake from '../../../util/fakedevice.js'
+import * as fake from '../../../dev/fakedevice.js'
 import { compactId } from '../../../util/id.js'
 import * as lockutil from '../../../util/lockutil.js'
 import logger from '../../../util/logger.js'
@@ -74,7 +75,7 @@ function getGenericDevices(req: ApiRequest, res: Response, loadDevices: (groups:
         }
     })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to load device list: ', err.stack)
+            apiutil.internalError(res, 'Failed to load device list: ', caughtErrorStack(err))
         })
 }
 function getDeviceFilteredGroups(serial: string, fields: string | undefined, bookingOnly: boolean) {
@@ -125,7 +126,7 @@ function getStandardizableDevices(req: ApiRequest, res: Response) {
         })
     })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to load device list: ', err.stack)
+            apiutil.internalError(res, 'Failed to load device list: ', caughtErrorStack(err))
         })
 }
 function removeDevice(serial: string, req: ApiRequest, res: Response) {
@@ -257,7 +258,7 @@ function getDeviceBySerial(req: ApiRequest, res: Response) {
             })
         })
         .catch(function(err) {
-            log.error('Failed to load device "%s": ', serial, err.stack)
+            log.error('Failed to load device "%s": %s', serial, caughtErrorStack(err))
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: serial})
         })
 }
@@ -268,7 +269,7 @@ function getDeviceSize(req: ApiRequest, res: Response) {
             return res.status(200).json(response.display)
         })
         .catch(function(err) {
-            log.info('Failed to get device size: %s', err.stack)
+            log.info('Failed to get device size: %s', caughtErrorStack(err))
             return res.status(200).json({height: 0, width: 0, scale: 0})
         })
 }
@@ -290,7 +291,7 @@ function getDeviceGroups(req: ApiRequest, res: Response) {
             }
         })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to get device groups: ', err.stack)
+            apiutil.internalError(res, 'Failed to get device groups: ', caughtErrorStack(err))
         })
 }
 function getDeviceOwner(req: ApiRequest, res: Response) {
@@ -306,7 +307,7 @@ function getDeviceOwner(req: ApiRequest, res: Response) {
             return res.status(200).json(response)
         })
         .catch(function(err) {
-            log.info('Failed to get device owner: %s', err.stack)
+            log.info('Failed to get device owner: %s', caughtErrorStack(err))
             apiutil.respond(res, 500, 'Failed to get device owner')
         })
 }
@@ -326,7 +327,7 @@ function getDeviceWatchToken(req: ApiRequest, res: Response) {
             })
         })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to issue a watch token for device "%s": ', serial, err.stack)
+            apiutil.internalError(res, 'Failed to issue a watch token for device "%s": ', serial, caughtErrorStack(err))
         })
 }
 function getDeviceType(req: ApiRequest, res: Response) {
@@ -336,7 +337,7 @@ function getDeviceType(req: ApiRequest, res: Response) {
             return res.status(200).json(response)
         })
         .catch(function(err) {
-            log.info('Failed to get device type: %s', err.stack)
+            log.info('Failed to get device type: %s', caughtErrorStack(err))
             return res.status(200).json({deviceType: null})
         })
 }
@@ -358,7 +359,7 @@ function getDeviceBookings(req: ApiRequest, res: Response) {
             }
         })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to get device bookings: ', err.stack)
+            apiutil.internalError(res, 'Failed to get device bookings: ', caughtErrorStack(err))
         })
 }
 function addOriginGroupDevices(req: ApiRequest, res: Response) {
@@ -394,7 +395,7 @@ function addOriginGroupDevices(req: ApiRequest, res: Response) {
             return dbapi.isUpdateDeviceOriginGroupAllowed(serial, group)
                 .then(function(updatingAllowed) {
                     if (!updatingAllowed) {
-                        log.error('[addOriginGroupDevices] Device group editing is not allowed %s', serial, group.id)
+                        log.error('[addOriginGroupDevices] Device group editing is not allowed %s %s', serial, group.id)
                         apiutil.respond(res, 403, 'Forbidden (device is currently booked)')
                         return Promise.reject('booked')
                     }
@@ -471,7 +472,7 @@ function addOriginGroupDevices(req: ApiRequest, res: Response) {
             })
     })
         .catch(function(err) {
-            apiutil.internalError(res, `Failed to update ${target} origin group: `, err.stack)
+            apiutil.internalError(res, `Failed to update ${target} origin group: `, caughtErrorStack(err))
         })
 }
 function addOriginGroupDevice(req: ApiRequest, res: Response) {
@@ -530,7 +531,7 @@ function putDeviceInfoBySerial(req: ApiRequest, res: Response) {
                 })
         })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to update device: ', err.stack)
+            apiutil.internalError(res, 'Failed to update device: ', caughtErrorStack(err))
         })
 }
 function deleteDevices(req: ApiRequest, res: Response) {
@@ -576,7 +577,7 @@ function deleteDevices(req: ApiRequest, res: Response) {
         }
     })()
         .catch(function(err) {
-            apiutil.internalError(res, `Failed to delete ${target}: `, err.stack)
+            apiutil.internalError(res, `Failed to delete ${target}: `, caughtErrorStack(err))
         })
 }
 function putDeviceBySerial(req: ApiRequest, res: Response) {
@@ -609,7 +610,7 @@ function updateStorageInfo(req: ApiRequest, res: Response) {
             }
         })
         .catch(function(err) {
-            apiutil.internalError(res, 'Failed to update device: ', err.stack)
+            apiutil.internalError(res, 'Failed to update device: ', caughtErrorStack(err))
         })
 }
 function getAdbRange(req: ApiRequest, res: Response) {
@@ -630,28 +631,28 @@ function renewAdbPort(req: ApiRequest, res: Response) {
         })
 }
 
-function generateFakeDevice(req: ApiRequest, res: Response) {
-    let number = Number(req.query.number)
-    async function next(): globalThis.Promise<unknown> {
-        return fake.generate('fake-device').then(function(serial: string) {
-            log.info('Created fake device "%s"', serial)
-            return --number ? next() : null
-        })
+async function generateFakeDevice(req: ApiRequest, res: Response) {
+    if (!req.options?.allowFakeDevices) {
+        return apiutil.respond(res, 404, 'Not Found (fake devices are disabled, start the api unit with --allow-fake-devices)')
     }
-    return next()
-        .then(function() {
-            apiutil.respond(res, 200, 'Fake devices generated')
-        })
-        .catch(function(err) {
-            log.error('Fake device creation had an error:', err.stack)
-            apiutil.respond(res, 500, 'Fake devices generation failed')
-        })
+    const number = Math.min(Math.max(Number(req.query.number) || 1, 1), 1000)
+    try {
+        for (let i = 0; i < number; i++) {
+            const serial = await fake.generate('fake-device')
+            log.info('Created fake device "%s"', serial)
+        }
+        apiutil.respond(res, 200, 'Fake devices generated')
+    }
+    catch (err: unknown) {
+        log.error('Fake device creation had an error: %s', caughtErrorStack(err))
+        apiutil.respond(res, 500, 'Fake devices generation failed')
+    }
 }
 
 async function useDeviceByUser(req: ApiRequest, res: Response) {
     try {
         const auth = await accessTokenAuth(req).catch(err => {
-            res.status(err.status).json({message: err.message})
+            res.status(err.status).json({message: formatCaughtError(err)})
         })
 
         if (!auth) {

@@ -1,36 +1,35 @@
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
+import type {Argv} from 'yargs'
 import db from '../../db/index.js'
-import * as fake from '../../util/fakedevice.js'
 import logger from '../../util/logger.js'
-import type { CommandArguments } from '../types.js'
+import * as fake from '../../dev/fakedevice.js'
 
 export const command = 'generate-fake-device <model>'
 
-export const builder = function(yargs: import("yargs").Argv) {
-    return yargs
-        .positional('model', {type: 'string', demandOption: true})
-        .option('number', {
-            alias: 'n',
-            describe: 'How many devices to create.',
-            type: 'number',
-            default: 1
-        })
-}
-export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
-    await db.connect()
-    let log = logger.createLogger('cli:generate-fake-device')
-    let n = argv.number
-    async function next(): globalThis.Promise<unknown> {
-        return fake.generate(argv.model).then(function(serial) {
-            log.info('Created fake device "%s"', serial)
-            return --n ? next() : null
-        })
+export const builder = (yargs: Argv) => yargs
+    .option('number', {
+        alias: 'n',
+        describe: 'How many devices to create.',
+        type: 'number',
+        default: 1
+    })
+    .positional('model', {
+        describe: 'Device model name.',
+        type: 'string'
+    })
+
+export const handler = async(argv: {number: number, model?: string}) => {
+    const log = logger.createLogger('cli:generate-fake-device')
+    try {
+        await db.connect()
+        for (let i = 0; i < argv.number; i++) {
+            const id = await fake.generate(argv.model)
+            log.info('Created fake device "%s"', id)
+        }
+        process.exit(0)
     }
-     await (next()
-        .then(function() {
-            process.exit(0)
-        })
-        .catch(function(err) {
-            log.fatal('Fake device creation had an error:', err.stack)
-            process.exit(1)
-        })); return
+    catch (err: unknown) {
+        log.fatal('Fake device creation had an error: %s', caughtErrorStack(err))
+        process.exit(1)
+    }
 }

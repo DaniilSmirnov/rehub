@@ -11,7 +11,7 @@ import Auth from '../../../../node_modules/@u4/adbkit/dist/adb/auth.js'
 vi.mock('../../../../lib/units/device/support/adb.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/transport.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/device/plugins/group.js', () => ({default: {consume() {}}}))
-vi.mock('../../../../lib/units/device/plugins/solo.js', () => ({default: {consume() {}}}))
+vi.mock('../../../../lib/units/base-device/plugins/solo.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/urlformat.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/connector.js', () => ({default: {consume() {}}, DEVICE_TYPE: {ANDROID: 0}}))
 vi.mock('../../../../lib/units/device/plugins/util/identity.js', () => ({default: {consume() {}}}))

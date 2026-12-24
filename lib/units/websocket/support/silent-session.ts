@@ -9,6 +9,9 @@ import type { AppTransport } from '../../../wire/app-transport.js'
 import { Any } from '../../../wire/google/protobuf/any.js'
 import type { SilentDeviceState } from '../../../wire/silent-device-state.js'
 import type { TransactionManager } from '../../../wire/transmanager.js'
+import {registerDeviceCommands, type DeviceCommands} from './device-command-handlers.js'
+import {describeSocketEvent} from './audit.js'
+import {recordAudit} from '../../../db/audit.js'
 import {
 AcquireSilentDevice,
 DescribeSilentDevice,
@@ -17,7 +20,6 @@ ReleaseSilentDevice,
 type SilentCommandContext
 } from '../../../wire/wire.js'
 import auth from '../middleware/auth.js'
-import { registerDeviceCommands,type DeviceCommands } from './device-command-handlers.js'
 import type { SilentDeviceDispatcher } from './silent-device-dispatcher.js'
 
 
@@ -71,6 +73,12 @@ export function registerSilentNamespace(
         const user = req.user
         const {provider, serial, device} = description
         const instanceId = device.instanceId
+        socket.onAny((event: string, ...args: unknown[]) => {
+            const entry = describeSocketEvent(event, args)
+            if (entry) {
+                void recordAudit({...entry, source: 'websocket', actor: {email: user.email, name: user.name}})
+            }
+        })
         let lease: SilentCommandContext | undefined
         let sequence = -1
         let latestLeaseId: string | undefined

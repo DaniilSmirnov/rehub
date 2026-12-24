@@ -1,7 +1,7 @@
 import {requireOptions} from '../../../../types/device-options.js'
 import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import WebSocket from 'ws'
+import {WebSocket, WebSocketServer} from 'ws'
 import { NoGroupError } from '../../../../util/grouputil.js'
 import { decode } from '../../../../util/jwtutil.js'
 import lifecycle from '../../../../util/lifecycle.js'
@@ -17,7 +17,7 @@ TypeMessage
 import router from '../../../base-device/support/router.js'
 import transport from '../../../base-device/support/transport.js'
 import VncSession from '../../support/session.js'
-import group from '../group.js'
+import group from '../../../base-device/plugins/group.js'
 import info from '../info/index.js'
 
 const logger = loggerM.createLogger('vnc-device:stream')
@@ -30,7 +30,7 @@ export default syrup.serial()
     .define(function(rawOptions, transport, router, group, info) {
         requireOptions(rawOptions, ['deviceUrl', 'secret'])
         const options = rawOptions
-        const wss = new WebSocket.Server({port: options.screenPort})
+        const wss = new WebSocketServer({port: options.screenPort})
         const viewers = new Set<WebSocket>()
         let session: VncSession | null = null
         let stopped = false
@@ -126,7 +126,7 @@ export default syrup.serial()
                     await new Promise(resolve => setTimeout(resolve, 1000))
                     owner = await group.get()
                 }
-                if (owner.email !== user.email) {
+                if (owner?.email !== user.email) {
                     throw new Error('Device used by another user')
                 }
                 if (stopped || ws.readyState !== WebSocket.OPEN) {

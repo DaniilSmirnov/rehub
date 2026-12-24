@@ -38,6 +38,29 @@ export const builder = function(yargs: import("yargs").Argv) {
             type: 'boolean',
             default: false
         })
+        .option('cleanup-clear-packages', {
+            describe: 'Packages whose data is cleared (pm clear) during cleanup, ' +
+            'e.g. "--cleanup-clear-packages com.android.chrome". System packages are refused.',
+            type: 'string',
+            array: true,
+            default: [] as string[]
+        })
+        .option('cleanup-reset-settings', {
+            describe: 'Whether to reset font size, animation scales and rotation during cleanup.',
+            type: 'boolean',
+            default: false
+        })
+        .option('cleanup-reboot-every', {
+            describe: 'Reboot the device after every this many sessions as part of cleanup. 0 never.',
+            type: 'number',
+            default: 0
+        })
+        .option('emulator-reset-on-release', {
+            describe: 'Stop the emulator when a user releases it, so that the provider\'s ' +
+            'emulator pool starts it again from a clean state. Set by the provider.',
+            type: 'boolean',
+            default: false
+        })
         .option('cleanup-folder', {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
             'e.g. "--cleanup-folder /sdcard/Download /data/local/tmp". Can be given several times. ' +
@@ -274,6 +297,10 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
         cleanupDisableBluetooth: argv.cleanupDisableBluetooth,
         cleanupBluetoothBonds: argv.cleanupBluetoothBonds,
         cleanupFolder: argv.cleanupFolder,
+        cleanupClearPackages: argv.cleanupClearPackages,
+        cleanupResetSettings: argv.cleanupResetSettings,
+        cleanupRebootEvery: argv.cleanupRebootEvery,
+        emulatorResetOnRelease: argv.emulatorResetOnRelease,
         screenReset: argv.screenReset,
         needScrcpy: argv.needScrcpy,
         scrcpyBitRate: argv.scrcpyBitRate,

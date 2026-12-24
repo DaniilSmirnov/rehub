@@ -4,7 +4,6 @@ import { S3 } from '@aws-sdk/client-s3'
 import { fromIni } from '@aws-sdk/credential-providers'
 import bodyParser from 'body-parser'
 import express from 'express'
-import validator from 'express-validator'
 import fs from 'fs'
 import http from 'http'
 import path from 'path'
@@ -65,7 +64,6 @@ export const createApp = (options: S3Options, s3: S3) => {
     })
 
     app.use(bodyParser.json())
-    app.use(validator())
 
     const putObject = async(plugin: string, file: formidable.File): Promise<string> => {
         const id = uuidv4()

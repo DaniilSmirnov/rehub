@@ -1,189 +1,134 @@
-import {isRecord, isStringArray} from './validation.js'
-interface LdapUser extends Record<string, unknown> {
-    dn: string
-    memberOf?: string | string[]
-    groups?: string | string[]
-    mail?: string | string[]
-    email?: string | string[]
-    userPrincipalName?: string | string[]
-    uid?: string | string[]
-    cn?: string | string[]
-}
-function isLdapUser(value: unknown): value is LdapUser {
-    return isRecord(value) && typeof value.dn === 'string' &&
-        ['memberOf', 'groups', 'mail', 'email', 'userPrincipalName', 'uid', 'cn'].every(key =>
-            value[key] === undefined || typeof value[key] === 'string' || isStringArray(value[key]))
-}
-import Promise from 'bluebird';
-import ldap from 'ldapjs';
-import util from 'util';
-import apiutil from './apiutil.js';
-import logger from './logger.js';
-import { NamedError } from './named-error.js';
+import {errorMessage as formatCaughtError} from './validation.js'
+import {AndFilter, Client, EqualityFilter, FilterParser, InvalidCredentialsError as LdapInvalidCredentialsError, OrFilter} from 'ldapts'
+import type {Entry, Filter} from 'ldapts'
+import apiutil from './apiutil.js'
+import logger from './logger.js'
 
 const log = logger.createLogger('util:ldaputil')
 
-class InvalidCredentialsError extends NamedError {
-    declare name: string
-    declare user: string
-
-
-    constructor(user: string) {
-        super(util.format('Invalid credentials for user "%s"', user)
-        )
-        this.user = user
+export class InvalidCredentialsError extends Error {
+    constructor(public user: string) {
+        super(`Invalid credentials for user "${user}"`)
+        this.name = 'InvalidCredentialsError'
     }
-
 }
 
-export interface LdapLoginOptions {
+export interface LdapOptions {
     url: string
-    timeout: number
-    bind: {dn?: string; credentials?: string}
-    search: {dn: string; scope: 'base' | 'one' | 'sub'; objectClass: string; field: string; filter?: string}
+    timeout?: number
+    bind: {
+        dn?: string
+        credentials?: string
+    }
+    search: {
+        dn: string
+        scope?: 'base' | 'one' | 'sub' | 'children' | 'subordinates'
+        objectClass: string
+        field: string
+        filter?: string
+    }
 }
-export const login = function(options: LdapLoginOptions, username: string, password: string) {
-    function tryConnect() {
-        let resolver = Promise.defer<ReturnType<typeof ldap.createClient>>()
-        let client = ldap.createClient({
-            url: options.url,
-            timeout: options.timeout,
+
+export type LdapUser = Omit<Entry, 'dn'> & {
+    dn: string
+    memberOf?: string | string[]
+    [attribute: string]: unknown
+}
+
+// The domain part of a DN (dc=example,dc=com), where groups are searched
+const rootDN = (dn: string) => dn.split(',')
+    .filter(part => part.trim().toLowerCase().startsWith('dc='))
+    .join(',')
+
+const userFilter = (options: LdapOptions, username: string): Filter => {
+    const filters: Filter[] = [
+        new EqualityFilter({attribute: 'objectClass', value: options.search.objectClass}),
+        new EqualityFilter({attribute: options.search.field, value: username})
+    ]
+    if (options.search.filter) {
+        filters.push(FilterParser.parseString(options.search.filter))
+    }
+    return new AndFilter({filters})
+}
+
+const findUserGroups = async(client: Client, options: LdapOptions, userDN: string): Promise<string[]> => {
+    try {
+        const {searchEntries} = await client.search(rootDN(options.search.dn) || options.search.dn, {
+            scope: 'sub',
+            filter: new OrFilter({
+                filters: [
+                    new EqualityFilter({attribute: 'member', value: userDN}),
+                    new EqualityFilter({attribute: 'uniqueMember', value: userDN})
+                ]
+            }),
+            attributes: ['dn']
         })
+        return searchEntries.map(entry => entry.dn)
+    }
+    catch (err: unknown) {
+        log.warn('Unable to read the groups of "%s": %s', userDN, formatCaughtError(err))
+        return []
+    }
+}
+
+export const login = async(options: LdapOptions, username: string, password: string): Promise<LdapUser> => {
+    const client = new Client({
+        url: options.url,
+        timeout: options.timeout,
+        connectTimeout: options.timeout
+    })
+    try {
         if (options.bind.dn) {
-            client.bind(options.bind.dn, options.bind.credentials || '', function(err) {
-                if (err) {
-                    resolver.reject(err)
-                }
-                else {
-                    resolver.resolve(client)
-                }
-            })
+            await client.bind(options.bind.dn, options.bind.credentials ?? '')
         }
-        else {
-            resolver.resolve(client)
+
+        const {searchEntries} = await client.search(options.search.dn, {
+            scope: options.search.scope,
+            filter: userFilter(options, username)
+        })
+        const entry = searchEntries[0]
+        if (!entry) {
+            throw new InvalidCredentialsError(username)
         }
-        return resolver.promise
+
+        // An empty password would be an anonymous bind, which most servers accept
+        if (!password) {
+            throw new InvalidCredentialsError(username)
+        }
+        try {
+            await client.bind(entry.dn, password)
+        }
+        catch (err) {
+            if (err instanceof LdapInvalidCredentialsError) {
+                throw new InvalidCredentialsError(username)
+            }
+            throw err
+        }
+
+        const user: LdapUser = {...entry}
+        const groups = await findUserGroups(client, options, entry.dn)
+        if (groups.length) {
+            user.memberOf = groups
+        }
+        else if (!user.memberOf && user.groups) {
+            // Attribute values may come as Buffers; group DNs are text
+            user.memberOf = (Array.isArray(user.groups) ? user.groups : [user.groups]).map(String)
+            delete user.groups
+        }
+        return user
     }
-    function tryFind(client: ldap.Client) {
-        let resolver = Promise.defer<{object: LdapUser}>()
-        const filters: ldap.Filter[] = [
-            new ldap.EqualityFilter({attribute: 'objectClass', value: options.search.objectClass}),
-            new ldap.EqualityFilter({attribute: options.search.field, value: username})
-        ]
-        if (options.search.filter) {filters.push(ldap.parseFilter(options.search.filter))}
-        const query: ldap.SearchOptions = {scope: options.search.scope, filter: new ldap.AndFilter({filters})}
-        client.search(options.search.dn, query, function(err, search) {
-            if (err) {
-                return resolver.reject(err)
-            }
-            function entryListener(entry: unknown) {
-                if (!isRecord(entry) || !isLdapUser(entry.object)) {
-                    resolver.reject(new Error('Invalid LDAP user attributes'))
-                    return
-                }
-                resolver.resolve({object: entry.object})
-            }
-            function endListener() {
-                resolver.reject(new InvalidCredentialsError(username))
-            }
-            function errorListener(err: unknown) {
-                resolver.reject(err)
-            }
-            search.on('searchEntry', entryListener)
-            search.on('end', endListener)
-            search.on('error', errorListener)
-            resolver.promise.finally(function() {
-                search.removeListener('searchEntry', entryListener)
-                search.removeListener('end', endListener)
-                search.removeListener('error', errorListener)
-            })
-        })
-        return resolver.promise
+    finally {
+        await client.unbind().catch(() => {})
     }
-    function findUserGroups(client: ldap.Client, userDN: string) {
-        return new Promise<string[]>((resolve) => {
-            const groups: string[] = []
-
-            try {
-                const groupFilter = new ldap.OrFilter({
-                    filters: [
-                        new ldap.EqualityFilter({
-                            attribute: 'member',
-                            value: userDN
-                        }),
-                        new ldap.EqualityFilter({
-                            attribute: 'uniqueMember',
-                            value: userDN
-                        })
-                    ]
-                })
-
-                const rootDN = options.search.dn.split(',').reduce<string[]>((result, part) => {
-                    if (part.toLowerCase().startsWith('dc=')) {
-                        result.push(part)
-                    }
-                    return result
-                }, []).join(',')
-
-                const groupsSearchBase = rootDN || options.search.dn
-                const groupQuery: ldap.SearchOptions = {
-                    scope: 'sub',
-                    filter: groupFilter
-                }
-
-                client.search(groupsSearchBase, groupQuery, function(err, search) {
-                    if (err) {
-                        resolve([])
-                        return
-                    }
-
-                    search.on('searchEntry', (entry ) => groups.push('object' in entry && isRecord(entry.object) && typeof entry.object.dn === 'string' ? entry.object.dn : entry.pojo.objectName))
-                    search.on('end', () => resolve(groups))
-                    search.on('error', () => resolve(groups))
-                })
-            }
-            catch (_err: unknown) {
-                resolve(groups)
-            }
-        })
-    }
-    function tryBind(client: ldap.Client, entry: {object: LdapUser}) {
-        return new Promise<LdapUser>(function(resolve, reject) {
-            client.bind(entry.object.dn, password, async(err) => {
-                if (err) {
-                    reject(new InvalidCredentialsError(username))
-                    return
-                }
-
-                try {
-                    const groups = await findUserGroups(client, entry.object.dn)
-                    resolve({...entry.object, memberOf: groups})
-                }
-                catch (_err: unknown) {
-                    resolve(entry.object)
-                }
-            })
-        })
-    }
-    return tryConnect().then((client) => tryFind(client)
-        .then(function(entry) {
-            return tryBind(client, entry)
-        })
-        .then(function(userWithGroups) {
-            if (!userWithGroups.memberOf && userWithGroups.groups) {
-                userWithGroups.memberOf = userWithGroups.groups
-                delete userWithGroups.groups
-            }
-            return userWithGroups
-        })
-        .finally(function() {
-            client.unbind()
-        }))
 }
-export const email = function(user: LdapUser) {
-    const userEmail = user.mail || user.email || user.userPrincipalName
+
+const first = (value: unknown): string | undefined =>
+    Array.isArray(value) ? value[value.length - 1] : (value as string | undefined)
+
+export const email = (user: LdapUser): string => {
+    const userEmail = first(user.mail) || first(user.email) || first(user.userPrincipalName)
     if (userEmail) {
-        return Array.isArray(userEmail) ? userEmail[0] : userEmail
+        return userEmail
     }
 
     log.warn(
@@ -192,15 +137,8 @@ export const email = function(user: LdapUser) {
 
     // If an LDAP user does not have a mail, we try to make one up.
     // A unique email must be specified for all users.
-    let username
-
-    if (user.uid) {
-        username = Array.isArray(user.uid) ? user.uid[user.uid.length - 1] : user.uid
-    }
-    else if (user.cn) {
-        username = Array.isArray(user.cn) ? user.cn[user.cn.length - 1] : user.cn
-    }
-    else {
+    let username = first(user.uid) || first(user.cn)
+    if (!username) {
         const dnMatch = (user.dn || '').match(/cn=([^,]+)/i)
         username = dnMatch ? dnMatch[1] : Math.random().toString(20).substring(2, 8)
     }
@@ -208,25 +146,27 @@ export const email = function(user: LdapUser) {
     return `${username}@ldap.ru`
 }
 
-export const determinePrivilege = function(user: LdapUser, privilegeMapping: Record<string, unknown>, email = 'unknown') {
-    if (!privilegeMapping || !Object.keys(privilegeMapping)?.length || !user.memberOf) {
+export const determinePrivilege = (
+    user: Pick<LdapUser, 'memberOf'>,
+    privilegeMapping?: Record<string, string>,
+    userEmail = 'unknown'
+): string => {
+    if (!privilegeMapping || !Object.keys(privilegeMapping).length || !user.memberOf) {
         return apiutil.USER
     }
 
     const memberOf = Array.isArray(user.memberOf) ? user.memberOf : [user.memberOf]
-    log.info('User "%s" is member of [ %s ]', email, memberOf.join(' , '))
+    log.info('User "%s" is member of [ %s ]', userEmail, memberOf.join(' , '))
 
     for (const dn of memberOf) {
         const cnMatch = dn.match(/cn=([^,]+)/i)
         const groupCN = cnMatch ? cnMatch[1].toLowerCase() : ''
 
-        if (groupCN && typeof privilegeMapping[groupCN] === 'string') {
-            log.info('User "%s" is member of "%s" - set privilege to "%s"', email, groupCN, privilegeMapping[groupCN])
+        if (groupCN && privilegeMapping[groupCN]) {
+            log.info('User "%s" is member of "%s" - set privilege to "%s"', userEmail, groupCN, privilegeMapping[groupCN])
             return privilegeMapping[groupCN]
         }
     }
 
     return apiutil.USER
 }
-
-export { InvalidCredentialsError };

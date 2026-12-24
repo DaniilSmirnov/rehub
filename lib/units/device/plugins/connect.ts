@@ -18,9 +18,9 @@ import minirev from '../resources/minirev.js'
 import adb from '../support/adb.js'
 import { assertReverseHostSocket, attachReverse,type ReverseSession } from './adb-reverse/session.ts'
 import group from './group.js'
-import solo from './solo.js'
-import data from './util/data.js'
+import solo from '../../base-device/plugins/solo.js'
 import identity from './util/identity.js'
+import data from './util/data.js'
 
 function isExtendedPublicKey(value: unknown): value is ExtendedPublicKey {
     return isAdbPublicKey(value) && 'encrypt' in value && typeof value.encrypt === 'function'

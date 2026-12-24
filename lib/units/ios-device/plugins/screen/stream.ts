@@ -2,9 +2,9 @@ import {requireOptions} from '../../../../types/device-options.js'
 import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import MjpegConsumer from 'mjpeg-consumer'
-import request from 'postman-request'
+import http from 'node:http'
 import { Writable } from 'stream'
-import webSocketServer from 'ws'
+import {WebSocket, WebSocketServer} from 'ws'
 import { NoGroupError } from '../../../../util/grouputil.js'
 import { decode } from '../../../../util/jwtutil.js'
 import logger from '../../../../util/logger.js'
@@ -23,9 +23,9 @@ export default syrup.serial()
         requireOptions(rawOptions, ['screenWsUrlPattern', 'secret', 'wdaHost', 'mjpegPort'])
         const options = rawOptions
         const log = logger.createLogger('device:plugins:screen:stream')
-        const wss = new webSocketServer.Server({port: options.screenPort})
+        const wss = new WebSocketServer({port: options.screenPort})
         // Viewers watch one automation lease; any change of owner ends it for them
-        const watchers = new Set<webSocketServer>()
+        const watchers = new Set<WebSocket>()
         const endWatching = () => {
             for (const client of watchers) {client.close(1008, 'Automation finished')}
             watchers.clear()
@@ -113,7 +113,7 @@ export default syrup.serial()
 
             const consumer = new MjpegConsumer()
 
-            let frameStream: ReturnType<typeof request.get> | null = null
+            let frameStream: http.ClientRequest | null = null
             let chain = Promise.resolve()
             let isConnectionAlive = true
 
@@ -128,9 +128,10 @@ export default syrup.serial()
                     setTimeout(() => {
                         if (!isConnectionAlive) { reject(); return }
                         if (frameStream !== null) {
-                            frameStream?.abort()
+                            frameStream?.destroy()
                         }
-                        frameStream = request.get(url)
+                        // WDA serves MJPEG over plain HTTP (iosutil.getUri)
+                        frameStream = http.get(url)
                         frameStream.on('response', (response ) => {
                             reject({response, frameStream})
                         })
@@ -169,21 +170,21 @@ export default syrup.serial()
 
             consumer.on('error', (err: Error) => {
                 handleSocketError(err, 'Consumer error')
-                frameStream?.abort()
+                frameStream?.destroy()
                 // doConnectionToMJPEGStream(fn)
             })
             stream.on('error', () => {
                 // handleSocketError(err, 'Stream error ')
-                frameStream?.abort()
+                frameStream?.destroy()
             })
             ws.on('error', () => {
                 // handleSocketError(err, 'Websocket stream error ')
-                frameStream?.abort()
+                frameStream?.destroy()
             })
             ws.on('close', async() => {
                 if (options.silent) {
                     isConnectionAlive = false
-                    frameStream?.abort()
+                    frameStream?.destroy()
                     stream.destroy()
                     return
                 }
@@ -193,7 +194,7 @@ export default syrup.serial()
                     return
                 }
 
-                frameStream?.abort()
+                frameStream?.destroy()
                 const orientation = WdaClient.orientation
 
                 const stoppingSession = async() => {
@@ -216,7 +217,7 @@ export default syrup.serial()
             ws.on('error', async() => {
                 if (options.silent) {
                     isConnectionAlive = false
-                    frameStream?.abort()
+                    frameStream?.destroy()
                     stream.destroy()
                     return
                 }

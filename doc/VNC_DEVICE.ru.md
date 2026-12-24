@@ -28,6 +28,10 @@ stf vnc-device \
 
 Для сервера без аутентификации удалите `VNC_PASSWORD` из окружения. `--device-url` и `--device-password` сохранены как имена параметров; `--vnc-host` и `--vnc-password` являются их псевдонимами. Хост — DNS-имя или IPv4/IPv6-адрес, без `vnc://` и номера порта.
 
+## Через API провайдера
+
+Вместо отдельного процесса на устройство можно попросить провайдер, запущенный с `--enable-api`, запустить `vnc-device` самому: `POST /api/v1/remote-devices` с `{"type": "vnc", "host": ..., "port": ..., "password": ...}`. Провайдер выделит порты из своего пула, перезапустит упавший процесс и остановит его по `DELETE`. Подробности в [PROVIDER_API.md](PROVIDER_API.md).
+
 ## Совместимость
 
 - RFB 3.3, 3.7 и 3.8 поверх TCP.
@@ -65,4 +69,43 @@ npm run test:unit -- test/unit/units/vnc-device
 npm run build
 ```
 
-Тесты проверяют wire-регистрацию, CLI, авторизацию экранов, общий сеанс, освобождение ресурсов, сборку кадров, клавиатуру и указатель. Локальные TCP-серверы проверяют handshake RFB 3.3/3.7/3.8, парольный challenge, формат пикселей, JPEG и ошибки подключения. Для них требуется разрешение слушать временный localhost-порт. Проверка на реальном оборудовании и с MongoDB/ZeroMQ в эти тесты не входит.
+Тесты проверяют wire-регистрацию, CLI, авторизацию экранов, общий сеанс, освобождение ресурсов, сборку кадров, клавиатуру и указатель. Локальные TCP-серверы проверяют handshake RFB 3.3/3.7/3.8, парольный challenge, формат пикселей, JPEG и ошибки подключения. Для них требуется разрешение слушать временный localhost-порт. Проверка на реальном оборудовании и с MongoDB/ZeroMQ в unit-тесты не входит; полный стек проверяется отдельным e2e-набором ниже.
+
+
+## Браузерные e2e
+
+Выделенный стенд использует настоящие MongoDB replica set, processor, API, командный WebSocket, CLI `vnc-device` и браузерный UI. Только удалённое оборудование заменено управляемым RFB-сервером. Android-эмулятор не нужен.
+
+На Linux с Docker Compose:
+
+```sh
+docker compose -f docker-compose-vnc-e2e.yaml up --build --abort-on-container-exit --exit-code-from tests tests
+docker compose -f docker-compose-vnc-e2e.yaml down --volumes --remove-orphans
+```
+
+Порты 7100, 7409 и 5911 должны быть свободны. `network_mode: host` тестового контейнера рассчитан на Linux. База стенда — `vnc_e2e`; внешние устройства и аккаунты не используются. Тестовый HTTP endpoint RFB-сервера управляет только тестовым экраном и недоступен в production-конфигурации. Используйте этот compose только как локальный/CI-стенд.
+
+При локальном запуске без Docker сначала соберите проект (`npm run build && npm run copy-assets`, `npm run build:prod --prefix ui`), подготовьте отдельную MongoDB с replica set и задайте одинаковые `MONGODB_PORT_27017_TCP`, `MONGODB_DB_NAME=vnc_e2e`, `SECRET=vnc-e2e-secret` для DeviceHub и VNC-provider. Запустите в отдельных терминалах:
+
+```sh
+node .build/bin/stf.mjs local --without-provider --public-ip 127.0.0.1
+node test/e2e/vnc/fake-rfb.ts
+node .build/bin/stf.mjs vnc-device \
+  --serial vnc-e2e --device-name 'VNC E2E Desktop' --device-os Linux \
+  --vnc-host 127.0.0.1 --vnc-port 5905 --screen-port 7409 \
+  --provider vnc-e2e-lab --public-ip 127.0.0.1 \
+  --storage-url http://127.0.0.1:7100/ --connect-processor tcp://127.0.0.1:7160
+```
+
+Затем:
+
+```sh
+npm ci --prefix test/e2e
+cd test/e2e
+npx playwright install chrome
+npm run test:vnc
+```
+
+Набор проверяет регистрацию и метаданные, JPEG и частичные обновления, смену разрешения, координаты/перетаскивание/отпускание, ввод Unicode и специальных клавиш, общий RFB-сеанс двух экранов, освобождение аренды, отказ недействительному JWT и чужому владельцу, восстановление после разрыва TCP. `VNC_E2E_BASE_URL` и `VNC_E2E_FIXTURE_URL` позволяют изменить HTTP-адреса стенда. Набор запускается отдельно от Android e2e и не вызывает их `removeAllDevices`.
+
+Workflow `.github/workflows/vnc_e2e_tests.yaml` запускает этот стенд для PR, сохраняет Playwright traces/скриншоты при сбое и логи сервисов. Локальные результаты находятся в `test/e2e/test-results/vnc/`.

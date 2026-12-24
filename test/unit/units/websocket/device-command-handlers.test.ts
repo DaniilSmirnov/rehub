@@ -28,6 +28,8 @@ describe('shared device command methods', () => {
         ['browser.open', {url: 'https://example.com', browser: 'chrome'}, 'BrowserOpenMessage', {url: 'https://example.com', browser: 'chrome'}],
         ['fs.list', {dir: '/sdcard'}, 'FileSystemListMessage', {dir: '/sdcard'}],
         ['fs.retrieveIos', {file: '/tmp/file'}, 'FileSystemGetMessage', {file: '/tmp/file', jwt: 'jwt'}],
+        ['screen.capture', undefined, 'ScreenCaptureMessage', {jwt: 'jwt'}],
+        ['screen.captureIos', undefined, 'ScreenCaptureMessage', {jwt: 'jwt'}],
         ['device.install', {href: '/s/blob/apk', launch: true, manifest: {name: 'app'}}, 'InstallMessage', {href: '/s/blob/apk', launch: true, jwt: 'jwt', installFlags: ['-r']}],
     ])('routes %s with the correct message and credentials', async (event, data, type, body) => {
         await socket.receive(String(event), 's1', 'rc', data)

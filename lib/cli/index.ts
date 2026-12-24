@@ -7,6 +7,8 @@ import { hideBin } from 'yargs/helpers'
 import globalLogger from '../util/logger.js'
 import * as api from './api/index.js'
 import * as app from './app/index.js'
+import * as auth from './auth/index.js'
+import * as appiumHub from './appium-hub/index.js'
 import * as authLdap from './auth-ldap/index.js'
 import * as authMock from './auth-mock/index.js'
 import * as authOauth2 from './auth-oauth2/index.js'
@@ -70,6 +72,8 @@ function registerCommand<Options>(command: CommandModule<object, Options>): void
 
 registerCommand(api)
 registerCommand(app)
+registerCommand(auth)
+registerCommand(appiumHub)
 registerCommand(authLdap)
 registerCommand(authMock)
 registerCommand(authOauth2)

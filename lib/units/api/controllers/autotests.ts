@@ -11,13 +11,54 @@ import { useDevice,UseDeviceError } from '../helpers/useDevice.js'
 import type { ApiRequest } from '../types.js'
 import { deriveRequest } from '../types.js'
 import groups from './groups.js'
+import {AutotestQueue} from '../helpers/autotest-queue.js'
 
 const log = logger.createLogger('api:controllers:autotests')
 
-function captureDevices(req: ApiRequest, res: Response) {
+/** The longest a run may wait for devices, in seconds. */
+export const MAX_WAIT_SECONDS = 3600
+
+export const autotestQueue = new AutotestQueue((groups, filters) => dbapi.countBookableDevicesWithFilters(groups, filters))
+
+const deviceFilters = (query: ApiRequest['query']): Record<string, unknown> =>
+    _.pickBy({abi: query.abi, model: query.model, version: query.version, sdk: query.sdk, type: query.type},
+        (value) => value !== undefined && value !== null && value !== '')
+
+const isTrue = (value: unknown) => value === true || value === 'true'
+
+async function captureDevices(req: ApiRequest, res: Response) {
+    const wait = Number(req.query.wait ?? 0)
+    if (!Number.isFinite(wait) || wait < 0 || wait > MAX_WAIT_SECONDS) {
+        return apiutil.respond(res, 400, `Bad Request: wait must be from 0 to ${MAX_WAIT_SECONDS} seconds`)
+    }
+    if (wait > 0) {
+        const aborted = new AbortController()
+        const onClose = () => aborted.abort()
+        req.once?.('close', onClose)
+        const result = await autotestQueue.wait({
+            email: req.user.email,
+            run: req.query.run,
+            amount: Number(req.query.amount),
+            needAmount: isTrue(req.query.need_amount),
+            groups: req.user.groups.subscribed,
+            filters: deviceFilters(req.query),
+        }, wait * 1000, aborted.signal)
+        req.off?.('close', onClose)
+        if (result === 'cancelled') {
+            return
+        }
+        if (result === 'timeout') {
+            return apiutil.respond(res, 409, `Cant create group. Not enough free devices (waited ${wait} s)`)
+        }
+    }
+    return capture(req, res)
+}
+
+function capture(req: ApiRequest, res: Response) {
     const amount = Number(req.query.amount)
-    const needAmount = Number(req.query.need_amount)
+    const needAmount = isTrue(req.query.need_amount)
     const runId = req.query.run // instead of group name
+    const runUrl = typeof req.query.runUrl === 'string' ? req.query.runUrl : undefined
     const abi = req.query.abi
     const model = req.query.model
     const type = req.query.type
@@ -26,7 +67,6 @@ function captureDevices(req: ApiRequest, res: Response) {
     const email = req.user.email
     const privilege = req.user.privilege
     const username = req.user.name
-    const runUrl = req.query.runUrl
     const timeout = Number(req.query.timeout) * 1000 // because Date use milliseconds
     const now = Date.now()
     const start = new Date(now)
@@ -77,7 +117,7 @@ function captureDevices(req: ApiRequest, res: Response) {
 
 function addDevices(req: ApiRequest, res: Response) {
     const amount = Number(req.query.amount)
-    const needAmount = Number(req.query.need_amount)
+    const needAmount = isTrue(req.query.need_amount)
     const abi = req.query.abi
     const model = req.query.model
     const type = req.query.type
@@ -106,6 +146,8 @@ function addDevices(req: ApiRequest, res: Response) {
 }
 
 function freeDevices(req: ApiRequest, res: Response) {
+    // Devices go back to the pool: let a waiting run look now rather than at the next tick
+    setTimeout(() => autotestQueue.poke(), 1000).unref?.()
     const groupId = req.query.group
     let request = deriveRequest(req, {
         body: {
@@ -225,8 +267,17 @@ async function useAndConnectDevice(req: ApiRequest, res: Response) {
         }
     }
 }
-export { addDevices,captureDevices,freeDevices,installOnDevice,useAndConnectDevice }
+function getAutotestQueue(req: ApiRequest, res: Response) {
+    const isAdmin = req.user.privilege === apiutil.ADMIN
+    const queue = autotestQueue.list().map((entry) => isAdmin || entry.email === req.user.email
+        ? entry
+        : {...entry, email: undefined, run: undefined})
+    return apiutil.respond(res, 200, 'Autotest queue', {queue})
+}
+
+export { addDevices,captureDevices,freeDevices,getAutotestQueue,installOnDevice,useAndConnectDevice }
 export default {
+    getAutotestQueue,
     captureDevices: captureDevices,
     freeDevices: freeDevices,
     installOnDevice: installOnDevice,

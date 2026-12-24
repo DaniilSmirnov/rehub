@@ -1,4 +1,3 @@
-import Promise from 'bluebird'
 import r from 'rethinkdb'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'

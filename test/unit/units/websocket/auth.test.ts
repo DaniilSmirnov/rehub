@@ -57,3 +57,17 @@ describe('Socket.IO authentication', () => {
         expect(proceed).toHaveBeenCalledWith(expect.any(Error))
     })
 })
+describe('Socket.IO authentication with token scopes', () => {
+    it('refuses read-only tokens', async () => {
+        const {next} = await connect({email: user.email, scope: 'read'})
+        expect(next).toHaveBeenCalledWith(expect.any(Error))
+        expect(db.loadUser).not.toHaveBeenCalled()
+    })
+    it('drops admin rights for devices tokens', async () => {
+        vi.mocked(db.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: user.email, privilege: 'admin'}))
+        const {socket, next} = await connect({email: user.email, scope: 'devices'})
+        expect(next).toHaveBeenCalledWith()
+        expect(socket.request.user.privilege).toBe('user')
+        expect(socket.request.tokenScope).toBe('devices')
+    })
+})

@@ -49,6 +49,7 @@ export interface Collections {
     logs: Document
     accessTokens: Document
     statistics: Document
+    audit: Document
     users: UserDocument
     groups: GroupDocument
     teams: TeamDocument

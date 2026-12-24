@@ -76,3 +76,43 @@ describe('accessTokenAuth', () => {
     })
 
 })
+
+describe('accessTokenAuth with token scopes', () => {
+    const admin = partial<WithId<UserDocument>>({email: 'admin@example.com', name: 'Admin', privilege: 'admin'})
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(dbapi.loadUser).mockResolvedValue(admin)
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({id: 'x'}))
+    })
+    const request = (scope: string | undefined, method: string, path: string, tags: string[]) => ({
+        headers: {authorization: `Bearer ${jwtutil.encode({payload: {email: admin.email, name: admin.name, jti: 'id', ...(scope && {scope})}, secret})}`},
+        options: {secret},
+        method,
+        path: `/api/v1${path}`,
+        operationDoc: {tags},
+        user: undefined as unknown
+    })
+    const privilegeOf = (user: unknown) => (user as Partial<UserDocument> | undefined)?.privilege
+
+    it('lets a token without a scope do admin operations as before', async() => {
+        const req = request(undefined, 'DELETE', '/users/a@b', ['admin'])
+        await expect(accessTokenAuth(req)).resolves.toBe(true)
+        expect(privilegeOf(req.user)).toBe('admin')
+    })
+
+    it('refuses writes with a read token', async() => {
+        await expect(accessTokenAuth(request('read', 'POST', '/user/devices', ['user'])))
+            .rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth(request('read', 'GET', '/devices', ['devices']))).resolves.toBe(true)
+    })
+
+    it('lets a devices token book devices but never act as admin', async() => {
+        const req = request('devices', 'POST', '/user/devices', ['user'])
+        await expect(accessTokenAuth(req)).resolves.toBe(true)
+        expect(privilegeOf(req.user)).toBe('user')
+        await expect(accessTokenAuth(request('devices', 'PUT', '/devices/s1', ['admin'])))
+            .rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth(request('devices', 'GET', '/user/fullAccessTokens', ['user'])))
+            .rejects.toMatchObject({status: 403})
+    })
+})

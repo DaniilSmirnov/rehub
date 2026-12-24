@@ -12,7 +12,7 @@ class Storage extends EventEmitter {
         this.timer = setInterval(() => this.check(), 60000)
     }
 
-    store(file: { path: string; name: string }) {
+    store(file: { path: string; name?: string }) {
         const id = uuidv4()
         this.set(id, file)
         return id

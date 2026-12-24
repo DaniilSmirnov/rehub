@@ -2,64 +2,62 @@ import {isRecord} from '../../../util/validation.js'
 import type { MessageType } from '@protobuf-ts/runtime'
 import _ from 'lodash'
 import {
-AccountAddMenuMessage,
-AccountAddMessage,
-AccountCheckMessage,
-AccountGetMessage,
-AccountRemoveMessage,
-AirplaneSetMessage,
-BluetoothCleanBondedMessage,
-BluetoothGetStatusMessage,
-BluetoothSetEnabledMessage,
-BrowserClearMessage,
-BrowserOpenMessage,
-ChangeQualityMessage,
-ConnectStartMessage,
-ConnectStopMessage,
-CopyMessage,
-DashboardOpenMessage,
-FileSystemGetMessage,
-FileSystemListMessage,
-GestureStartMessage,
-GestureStopMessage,
-GetAppAsset,
-GetAppAssetsList,
-GetAppHTML,
-GetAppInspectServerUrl,
-GetInstalledApplications,
-GetIosTreeElements,
-InstallMessage,
-KeyDownMessage,
-KeyPressMessage,
-KeyUpMessage,
-KillDeviceApp,
-LaunchDeviceApp,
-LogcatStartMessage,
-LogcatStopMessage,
-PasteMessage,
-PhysicalIdentifyMessage,
-RebootMessage,
-RingerGetMessage,
-RingerSetMessage,
-RotateMessage,
-SdStatusMessage,
-ShellCommandMessage,
-ShellKeepAliveMessage,
-StoreOpenMessage,
-TapDeviceTreeElement,
-TerminateDeviceApp,
-TouchCommitMessage,
-TouchDownMessage,
-TouchMoveIosMessage,
-TouchMoveMessage,
-TouchResetMessage,
-TouchUpMessage,
-TypeMessage,
-UninstallIosMessage,
-UninstallMessage,
-UnlockDeviceMessage,
-WifiGetStatusMessage,
-WifiSetEnabledMessage
+    ShellCommandMessage,
+    KeyDownMessage,
+    KeyUpMessage,
+    KeyPressMessage,
+    TouchDownMessage,
+    TouchMoveMessage,
+    TouchMoveIosMessage,
+    TouchUpMessage,
+    TouchCommitMessage,
+    TouchResetMessage,
+    GestureStartMessage,
+    GestureStopMessage,
+    TypeMessage,
+    TapDeviceTreeElement,
+    RotateMessage,
+    ChangeQualityMessage,
+    ShellKeepAliveMessage,
+    UninstallIosMessage,
+    UnlockDeviceMessage,
+    DashboardOpenMessage,
+    AirplaneSetMessage,
+    DeviceEnvironmentMessage,
+    ScreenRecordStartMessage,
+    ScreenRecordStopMessage,
+    PasteMessage,
+    CopyMessage,
+    PhysicalIdentifyMessage,
+    RebootMessage,
+    SdStatusMessage,
+    RingerSetMessage,
+    RingerGetMessage,
+    WifiSetEnabledMessage,
+    WifiGetStatusMessage,
+    BluetoothSetEnabledMessage,
+    BluetoothGetStatusMessage,
+    BluetoothCleanBondedMessage,
+    GetIosTreeElements,
+    InstallMessage,
+    UninstallMessage,
+    LaunchDeviceApp,
+    GetInstalledApplications,
+    KillDeviceApp,
+    TerminateDeviceApp,
+    GetAppAssetsList,
+    GetAppAsset,
+    GetAppHTML,
+    GetAppInspectServerUrl,
+    LogcatStartMessage,
+    LogcatStopMessage,
+    ConnectStartMessage,
+    ConnectStopMessage,
+    BrowserOpenMessage,
+    BrowserClearMessage,
+    FileSystemGetMessage,
+    ScreenCaptureMessage,
+    FileSystemListMessage
 } from '../../../wire/wire.js'
 import { parseLogcatFilters } from './logcatFilters.js'
 
@@ -109,6 +107,27 @@ const parseKill = (value: unknown) => {
         ? {force: value.force} : null
 }
 const parseLogcatPayload = (value: unknown) => isRecord(value) ? value : null
+const optionalString = (value: unknown) => typeof value === 'string' ? value : undefined
+const optionalNumber = (value: unknown) => value === undefined || value === null || value === '' ? undefined : Number(value)
+
+/** The fields of a device.environment request, with their wire types. */
+export const environmentRequest = (data: Record<string, unknown>) => _.omitBy({
+    timezone: optionalString(data.timezone),
+    nightMode: optionalString(data.nightMode),
+    latitude: optionalNumber(data.latitude),
+    longitude: optionalNumber(data.longitude),
+    clearLocation: data.clearLocation === true ? true : undefined,
+    appLocalePackage: optionalString(data.appLocalePackage),
+    appLocales: optionalString(data.appLocales),
+}, _.isUndefined)
+const parseEnvironment = (value: unknown) => isRecord(value) ? environmentRequest(value) : null
+const parseRecordStart = (value: unknown) => {
+    if (value !== undefined && value !== null && !isRecord(value)) {return null}
+    return {
+        bitRate: Number(value?.bitRate) || undefined,
+        maxDuration: Number(value?.maxDuration) || undefined,
+    }
+}
 const parseGroupRequest = (value: unknown): DeviceGroupRequest | null => {
     if (value === undefined) {return {requirements: {}}}
     if (!isRecord(value) || (value.requirements !== undefined && !isRecord(value.requirements))
@@ -218,6 +237,13 @@ export function registerDeviceCommands(socket: DeviceCommandSocket, commands: De
     })
 
     // Transactions. Each takes (serial, responseChannel, [data]).
+    onTx('device.environment', parseEnvironment, (serial, rc, data) =>
+        runTx(serial, rc, DeviceEnvironmentMessage, data))
+    onTx('screen.record.start', parseRecordStart, (serial, rc, data) =>
+        runTx(serial, rc, ScreenRecordStartMessage, data))
+    // Uploading the segments takes a while: up to 40 of them for a two-hour recording
+    onTx('screen.record.stop', noPayload, (serial, rc) =>
+        runTx(serial, rc, ScreenRecordStopMessage, {jwt}, {timeout: 10 * 60 * 1000}))
     onTx('airplane.set', messagePayload(AirplaneSetMessage), (serial, rc, data) =>
         runTx(serial, rc, AirplaneSetMessage, {enabled: data.enabled}))
     onTx('clipboard.paste', messagePayload(PasteMessage), (serial, rc, data) =>
@@ -232,16 +258,6 @@ export function registerDeviceCommands(socket: DeviceCommandSocket, commands: De
         runTx(serial, rc, RebootMessage, {}))
     onTx('device.rebootIos', noPayload, (serial, rc) =>
         runTx(serial, rc, RebootMessage, {}))
-    onTx('account.check', messagePayload(AccountCheckMessage), (serial, rc, data) =>
-        runTx(serial, rc, AccountCheckMessage, {type: data.type, account: data.account}))
-    onTx('account.remove', messagePayload(AccountRemoveMessage), (serial, rc, data) =>
-        runTx(serial, rc, AccountRemoveMessage, {type: data.type, account: data.account}))
-    onTx('account.addmenu', noPayload, (serial, rc) =>
-        runTx(serial, rc, AccountAddMenuMessage, {}))
-    onTx('account.add', messagePayload(AccountAddMessage), (serial, rc, data) =>
-        runTx(serial, rc, AccountAddMessage, {user: data.user, password: data.password}))
-    onTx('account.get', messagePayload(AccountGetMessage), (serial, rc, data) =>
-        runTx(serial, rc, AccountGetMessage, {type: data.type}))
     onTx('sd.status', noPayload, (serial, rc) =>
         runTx(serial, rc, SdStatusMessage, {}))
     onTx('ringer.set', messagePayload(RingerSetMessage), (serial, rc, data) =>
@@ -350,14 +366,16 @@ export function registerDeviceCommands(socket: DeviceCommandSocket, commands: De
     onTx('browser.clear', messagePayload(BrowserClearMessage), (serial, rc, data) =>
         runTx(serial, rc, BrowserClearMessage, {browser: data.browser}))
 
-    onTx('store.open', noPayload, (serial, rc) =>
-        runTx(serial, rc, StoreOpenMessage, {}))
-    onTx('store.openIos', noPayload, (serial, rc) =>
-        runTx(serial, rc, StoreOpenMessage, {}))
 
     onFire('settings.open', noPayload, (serial) => {
         sendOwned(serial, DashboardOpenMessage, {}).catch(() => {})
     })
+
+    // The worker uploads the screenshot to storage with the user's JWT
+    onTx('screen.capture', noPayload, (serial, rc) =>
+        runTx(serial, rc, ScreenCaptureMessage, {jwt}))
+    onTx('screen.captureIos', noPayload, (serial, rc) =>
+        runTx(serial, rc, ScreenCaptureMessage, {jwt}))
 
     onTx('fs.retrieve', parseFile, (serial, rc, data) =>
         runTx(serial, rc, FileSystemGetMessage, {file: data.file, jwt}))

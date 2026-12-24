@@ -35,23 +35,22 @@ export class DeviceConnection {
       const device = await this.deviceBySerialStore.fetch()
       const session = this.deviceBySerialStore.session
 
-      if (session.silent) await session.start()
-
       if (!device?.channel) throw new Error('Device is not cooperating.')
+
+      if (session.silent) await session.start()
+      else await this.groupService.invite(this.serial, device.group)
 
       const startRemoteConnectResult = await this.deviceControlStore.startRemoteConnect()
 
       startRemoteConnectResult.donePromise
         .then(({ data }) => {
-          this.debugCommand = this.formatDebugCommand(device, data || 'error', session.silent)
+          this.debugCommand = this.formatDebugCommand(device, data || 'error')
         })
         .catch((error) => {
           this.debugCommand = error.message
         })
 
       if (session.silent) return
-      await this.groupService.invite(this.serial, device.group)
-
       this.settingsService.updateLastUsedDevice(this.serial)
     } catch (error) {
       deviceErrorModalStore.setError(t('Connection failed'))
@@ -60,14 +59,12 @@ export class DeviceConnection {
     }
   }
 
-  private formatDebugCommand(device: Device, url: string, silent: boolean): string {
+  private formatDebugCommand(device: Device, url: string): string {
     // A URL with whitespace is a full command configured for the device, shown as is
     if (/\s/.test(url.trim())) return url.trim()
 
     if (device.manufacturer === 'Apple')
-      return silent
-        ? `curl -H 'Authorization: Bearer ${authStore.jwt}' 'http://${url}/status'`
-        : `curl http://${url}/status`
+      return `curl -H 'Authorization: Bearer ${authStore.jwt}' 'http://${url}/status'`
 
     if (device.platform === 'Tizen') return `sdb connect ${url}`
 

@@ -39,7 +39,7 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
       eventTimestamp: event.timeStamp,
       isAltKeyPressed: event.altKey,
       isRightButtonPressed: event.button === 2,
-      focusInput: () => inputRef.current?.focus(),
+      focusInput: () => inputRef.current?.focus({ preventScroll: true }),
     })
   })
 

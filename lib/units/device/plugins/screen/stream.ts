@@ -8,7 +8,7 @@ import type { Readable } from 'node:stream'
 import split from 'split'
 import util from 'util'
 import { v4 as uuidv4 } from 'uuid'
-import WebSocket from 'ws'
+import {WebSocket, WebSocketServer} from 'ws'
 import { settle } from '../../../../util/bluebird-v2.js'
 import FailCounter from '../../../../util/failcounter.js'
 import { NoGroupError } from '../../../../util/grouputil.js'
@@ -533,12 +533,12 @@ export default syrup.serial()
 
         function createServer() {
             log.info('Starting WebSocket server on port %d', screenOptions.publicPort)
-            let wss = new WebSocket.Server({
+            let wss = new WebSocketServer({
                 port: screenOptions.publicPort,
                 perMessageDeflate: false
             })
             let listeningListener: () => void, errorListener: (error: Error) => void
-            return new Promise<WebSocket.Server>(function(resolve, reject) {
+            return new Promise<WebSocketServer>(function(resolve, reject) {
                 listeningListener = function() {
                     return resolve(wss)
                 }
@@ -733,11 +733,11 @@ export default syrup.serial()
                             switch (ws.readyState) {
                             case WebSocket.CONNECTING:
                             // This should never happen.
-                                log.warn('Unable to send to OPENING client "%s"', id)
+                                log.warn('Unable to send to CONNECTING client "%s"', id)
                                 break
                             case WebSocket.OPEN:
                             // This is what SHOULD happen.
-                                ws.send(message, options ?? {}, function(err: Error) {
+                                ws.send(message, options ?? {}, function(err?: Error) {
                                     return err ? reject(err) : resolve()
                                 })
                                 break
@@ -816,6 +816,10 @@ export default syrup.serial()
                     })
                 })
                 lifecycle.observe(function() {
+                    // ws 8 no longer closes open connections on close()
+                    for (const client of wss.clients) {
+                        client.terminate()
+                    }
                     wss.close()
                 })
                 lifecycle.observe(function() {

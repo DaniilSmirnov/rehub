@@ -1,9 +1,20 @@
-import {isRecord} from '../../../util/validation.js'
-// RFB is negotiated as little-endian 32-bit true colour (B, G, R, padding).
+// RFB is negotiated as little-endian 32-bit true colour, so every pixel arrives as
+// B, G, R, padding. The framebuffer keeps that layout as is: rectangles are copied row by row
+// and the JPEG encoder reads BGRX directly.
+export interface RawRect {
+    x: number
+    y: number
+    width: number
+    height: number
+    encoding: number
+    data?: Buffer
+    src?: {x: number, y: number}
+}
+
 export default class Framebuffer {
-    declare width: number
-    declare height: number
-    declare data: Buffer<ArrayBuffer>
+    readonly width: number
+    readonly height: number
+    readonly data: Buffer
 
     constructor(width: number, height: number, maxPixels = 16777216) {
         if (!Number.isInteger(width) || !Number.isInteger(height) ||
@@ -13,9 +24,6 @@ export default class Framebuffer {
         this.width = width
         this.height = height
         this.data = Buffer.alloc(width * height * 4)
-        for (let i = 3; i < this.data.length; i += 4) {
-            this.data[i] = 255
-        }
     }
 
     check(x: number, y: number, width: number, height: number) {
@@ -25,42 +33,28 @@ export default class Framebuffer {
         }
     }
 
-    apply(rect: unknown) {
-        if (!isRecord(rect)) {throw new TypeError('Invalid VNC rectangle')}
+    apply(rect: RawRect) {
         const {x, y, width, height} = rect
-        if (typeof x !== 'number' || typeof y !== 'number' || typeof width !== 'number' || typeof height !== 'number') {
-            throw new TypeError('Invalid VNC rectangle coordinates')
-        }
         this.check(x, y, width, height)
-        if (rect.encoding === 1) {
-            if (!isRecord(rect.src) || typeof rect.src.x !== 'number' || typeof rect.src.y !== 'number') {
-                throw new TypeError('Invalid VNC copy source')
-            }
+        const rowBytes = width * 4
+        if (rect.encoding === 1 && rect.src) {
             this.check(rect.src.x, rect.src.y, width, height)
             // Snapshot before copying: source and destination may overlap vertically.
             const copy = Buffer.alloc(width * height * 4)
             for (let row = 0; row < height; row++) {
                 const start = ((rect.src.y + row) * this.width + rect.src.x) * 4
-                this.data.copy(copy, row * width * 4, start, start + width * 4)
+                this.data.copy(copy, row * rowBytes, start, start + rowBytes)
             }
             for (let row = 0; row < height; row++) {
-                copy.copy(this.data, ((y + row) * this.width + x) * 4,
-                    row * width * 4, (row + 1) * width * 4)
+                copy.copy(this.data, ((y + row) * this.width + x) * 4, row * rowBytes, (row + 1) * rowBytes)
             }
             return
         }
-        if (rect.encoding !== 0 || !Buffer.isBuffer(rect.data) || rect.data.length !== width * height * 4) {
+        if (rect.encoding !== 0 || !rect.data || rect.data.length !== width * height * 4) {
             throw new Error('Unsupported VNC rectangle')
         }
         for (let row = 0; row < height; row++) {
-            for (let col = 0; col < width; col++) {
-                const src = (row * width + col) * 4
-                const dst = ((y + row) * this.width + x + col) * 4
-                this.data[dst] = rect.data[src + 2]
-                this.data[dst + 1] = rect.data[src + 1]
-                this.data[dst + 2] = rect.data[src]
-                this.data[dst + 3] = 255
-            }
+            rect.data.copy(this.data, ((y + row) * this.width + x) * 4, row * rowBytes, (row + 1) * rowBytes)
         }
     }
 }

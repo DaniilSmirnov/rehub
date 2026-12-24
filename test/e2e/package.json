@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "test:vnc": "playwright test --config playwright.vnc.config.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint --flag unstable_native_nodejs_ts_config . --max-warnings 0"
   },

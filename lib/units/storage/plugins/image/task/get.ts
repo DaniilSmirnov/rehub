@@ -1,22 +1,20 @@
-import Promise from 'bluebird'
-import request from 'postman-request'
-import stream from 'stream'
-import url from 'url'
-import util from 'util'
-export default (function(path: string, options: { storageUrl: string }, req: { headers: import('http').IncomingHttpHeaders }) {
-    return new Promise<stream.Readable>(function(resolve, reject) {
-        let res = request.get(url.resolve(options.storageUrl, path), {
-            headers: req.headers
-        })
-        const ret = res.pipe(new stream.PassThrough())
-        res.on('response', function(res) {
+import http from 'node:http'
+import https from 'node:https'
+import type {Readable} from 'node:stream'
+import {forwardHeaders} from '../../../../../util/forward-headers.js'
+
+// Streams a stored blob from the storage unit, with the client's credentials
+export default function get(path: string, options: {storageUrl: string}, req: {headers: http.IncomingHttpHeaders}): Promise<Readable> {
+    const target = new URL(path, options.storageUrl)
+    const client = target.protocol === 'https:' ? https : http
+    return new Promise((resolve, reject) => {
+        client.get(target, {headers: forwardHeaders(req.headers)}, (res) => {
             if (res.statusCode !== 200) {
-                reject(new Error(util.format('HTTP %d', res.statusCode)))
+                res.resume()
+                reject(new Error(`HTTP ${res.statusCode}`))
+                return
             }
-            else {
-                resolve(ret)
-            }
-        })
-            .on('error', reject)
+            resolve(res)
+        }).on('error', reject)
     })
-})
+}

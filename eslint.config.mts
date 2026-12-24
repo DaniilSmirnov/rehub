@@ -18,7 +18,7 @@ export default tseslint.config(
     },
     {
         files: ['lib/**/*.ts', 'lib/**/*.mts'],
-        ignores: ['lib/wire/wire.ts', 'lib/wire/provider-control.ts', 'lib/wire/google/**/*.ts'],
+        ignores: ['lib/wire/wire.ts', 'lib/wire/provider-control.ts', 'lib/wire/google/**/*.ts', 'lib/units/device/resources/stfservice/wire.ts'],
         languageOptions: {
             ecmaVersion: 2025,
             sourceType: 'module',

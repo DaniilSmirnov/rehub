@@ -1,9 +1,11 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-vi.mock('../../../../lib/db/api.js', () => ({default: {
-    loadUser: vi.fn(), createUserGroup: vi.fn(), getTeamById: vi.fn()
-}}))
-import dbapi from '../../../../lib/db/api.js'
+vi.mock('../../../../lib/db/models/user/index.js', () => ({default: {loadUser: vi.fn()}}))
+vi.mock('../../../../lib/db/models/group/index.js', () => ({default: {createUserGroup: vi.fn()}}))
+vi.mock('../../../../lib/db/models/team/index.js', () => ({default: {getTeamById: vi.fn()}}))
+import UserModel from '../../../../lib/db/models/user/index.js'
+import GroupModel from '../../../../lib/db/models/group/index.js'
+import TeamModel from '../../../../lib/db/models/team/index.js'
 import {createGroupFunc} from '../../../../lib/units/api/controllers/groups.js'
 import {getTeamById, updateTeam} from '../../../../lib/units/api/controllers/teams.js'
 import {apiRequest, apiResponse} from '../../support/api.js'
@@ -23,27 +25,27 @@ describe('migrated API contracts', () => {
         const res = response()
         await expect(create(res, stop, start)).resolves.toBe(false)
         expect(res.status).toHaveBeenCalledWith(400)
-        expect(dbapi.createUserGroup).not.toHaveBeenCalled()
+        expect(GroupModel.createUserGroup).not.toHaveBeenCalled()
     })
     it('waits for quota validation and preserves the run URL', async() => {
         let validate!: (user: any) => void
-        vi.mocked(dbapi.loadUser).mockReturnValue(new Promise(resolve => {validate = resolve}))
-        vi.mocked(dbapi.createUserGroup).mockResolvedValue({id: 'g1'} as any)
+        vi.mocked(UserModel.loadUser).mockReturnValue(new Promise(resolve => {validate = resolve}))
+        vi.mocked(GroupModel.createUserGroup).mockResolvedValue({id: 'g1'} as any)
         const pending = create(response())
-        expect(dbapi.createUserGroup).not.toHaveBeenCalled()
+        expect(GroupModel.createUserGroup).not.toHaveBeenCalled()
         validate({groups: {quotas: {repetitions: 0}}})
         await expect(pending).resolves.toMatchObject({id: 'g1'})
-        expect(dbapi.createUserGroup).toHaveBeenCalledWith(expect.objectContaining({runUrl: 'https://example.com/run/1'}))
+        expect(GroupModel.createUserGroup).toHaveBeenCalledWith(expect.objectContaining({runUrl: 'https://example.com/run/1'}))
     })
     it('sends one response for a missing team', async() => {
-        vi.mocked(dbapi.getTeamById).mockResolvedValue(null)
+        vi.mocked(TeamModel.getTeamById).mockResolvedValue(null)
         const res = response()
         await getTeamById(apiRequest({params: {id: 'missing'}}), res)
         expect(res.status).toHaveBeenCalledWith(404)
         expect(res.json).toHaveBeenCalledTimes(1)
     })
     it('stops a bulk update when its team is absent', async() => {
-        vi.mocked(dbapi.getTeamById).mockResolvedValue(null)
+        vi.mocked(TeamModel.getTeamById).mockResolvedValue(null)
         const res = response()
         await updateTeam(apiRequest({params: {id: 'missing'}, body: {users: ['u']}}), res)
         expect(res.status).toHaveBeenCalledWith(404)

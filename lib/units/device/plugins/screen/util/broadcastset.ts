@@ -1,21 +1,20 @@
 import EventEmitter from 'eventemitter3'
-interface Viewer {
+
+// A screen client receiving frames
+export interface Viewer {
     onStart(): PromiseLike<unknown>
     onBanner(): PromiseLike<unknown>
     onFrame(frame: Buffer): PromiseLike<unknown>
 }
-class BroadcastSet extends EventEmitter {
-    declare set: Record<string, Viewer>
-    declare count: number
 
-    constructor() {
-        super()
-        this.set = Object.create(null)
-        this.count = 0
-    }
-    insert(id: string, ws: Viewer) {
+// The screen clients receiving frames, by connection id; 'nonempty'/'empty' start and stop the producer
+class BroadcastSet<T = Viewer> extends EventEmitter {
+    private set: Record<string, T> = Object.create(null)
+    count = 0
+
+    insert(id: string, client: T) {
         if (!(id in this.set)) {
-            this.set[id] = ws
+            this.set[id] = client
             this.count += 1
             this.emit('insert', id)
             if (this.count === 1) {
@@ -23,6 +22,7 @@ class BroadcastSet extends EventEmitter {
             }
         }
     }
+
     remove(id: string) {
         if (id in this.set) {
             delete this.set[id]
@@ -33,19 +33,19 @@ class BroadcastSet extends EventEmitter {
             }
         }
     }
+
     values() {
-        return Object.keys(this.set).map(function(this: BroadcastSet, id) {
-            return this.set[id]
-        }, this)
+        return Object.keys(this.set).map(id => this.set[id])
     }
+
     keys() {
         return Object.keys(this.set)
     }
+
     get(id: string) {
         return this.set[id]
     }
 }
-
 
 export default BroadcastSet
 
