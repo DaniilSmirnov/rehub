@@ -1,4 +1,4 @@
-import {Transform, TransformCallback} from 'node:stream'
+import { Transform,TransformCallback } from 'node:stream'
 
 const HEADER_SIZE = 4
 const MAX_PACKET_SIZE = 0xffff

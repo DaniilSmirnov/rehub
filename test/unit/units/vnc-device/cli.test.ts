@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {describe, expect, it, vi} from 'vitest'
 import yargs from 'yargs'
 vi.mock('../../../../lib/units/vnc-device/index.js', () => ({default: vi.fn()}))
@@ -6,8 +5,8 @@ const {builder, handler} = await import('../../../../lib/cli/vnc-device/index.js
 const device = (await import('../../../../lib/units/vnc-device/index.js')).default
 const required = ['--serial', 'desktop', '--provider', 'lab', '--public-ip', 'hub',
     '--screen-port', '7409', '--storage-url', 'http://hub:7100', '--connect-processor', 'tcp://hub:7160']
-function parse(args = []) {
-    return builder(yargs([...required, ...args]).exitProcess(false)).parse()
+function parse(args: string[] = []) {
+    return builder(yargs([...required, ...args]).exitProcess(false)).parseSync()
 }
 
 describe('VNC command line', () => {

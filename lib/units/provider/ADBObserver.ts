@@ -1,8 +1,15 @@
+import {asError} from '../../util/validation.js'
+import {errorDetails} from '../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
+import { execFile } from 'child_process'
 import EventEmitter from 'events'
-import net, {Socket} from 'net'
-import {execFile} from 'child_process'
+import net,{ Socket } from 'net'
 
 type ADBDeviceType = 'unknown' | 'bootloader' | 'device' | 'recovery' | 'sideload' | 'offline' | 'unauthorized' // https://android.googlesource.com/platform/system/core/+/android-4.4_r1/adb/adb.c#394
+
+const isAdbDeviceType = (value: string): value is ADBDeviceType =>
+    value === 'unknown' || value === 'bootloader' || value === 'device' || value === 'recovery'
+    || value === 'sideload' || value === 'offline' || value === 'unauthorized'
 
 interface ADBDevice {
     serial: string
@@ -44,6 +51,8 @@ interface ADBEvents {
     healthcheck: [{ ok: number, bad: number }]
     /* Emitted when a device is force-reconnected after ADBObserverOptions.idleReconnectMinutes */
     'idle-reconnect': [ADBDevice, {idleMs: number, ok: boolean}]
+    'recovery-start': [ADBDevice, {attempt: number}]
+    recovery: [ADBDevice, {attempt: number, ok: boolean, nextRetryAt: number | null}]
     error: [Error]
 }
 
@@ -84,6 +93,8 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
     private devices: Map<string, ADBDevice> = new Map()
     private deviceHealthAttempts: Map<string, DeviceHealthCheck> = new Map()
+
+    private recoveryAttempts = new Map<string, {attempt: number, nextRetryAt: number}>()
 
     private busyDevices: Set<string> = new Set()
 
@@ -208,6 +219,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
     destroy(): void {
         this.isDestroyed = true
         this.stop()
+        this.recoveryAttempts.clear()
         this.devices.clear()
         this.deviceHealthAttempts.clear()
         this.busyDevices.clear()
@@ -296,8 +308,8 @@ class ADBObserver extends EventEmitter<ADBEvents> {
         try {
             await this.sendADBCommand(`host:disconnect:${deviceSerial(host, port)}`)
         }
-        catch (err: any) {
-            if (!/no such device|not found/i.test(err?.message || '')) {
+        catch (err: unknown) {
+            if (!/no such device|not found/i.test(formatCaughtError(err) || '')) {
                 throw err
             }
         }
@@ -361,7 +373,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
                     // Device state changed (update event)
                     const oldType = existingDevice.type
-                    existingDevice.type = deviceEntry.state as ADBDevice['type']
+                    existingDevice.type = deviceEntry.state
 
                     if (isOnline(existingDevice.type)) {
                         existingDevice.isStuck = false
@@ -380,6 +392,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
                     const device = this.devices.get(serial)!
                     this.devices.delete(serial)
+                    this.recoveryAttempts.delete(serial)
                     this.deviceHealthAttempts.delete(serial) // Clean up health check tracking
                     this.busyDevices.delete(serial)
                     this.idleSince.delete(serial)
@@ -387,10 +400,10 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                 }
             }
         }
-        catch (error: any) {
+        catch (error: unknown) {
             // destroy() rejects in-flight requests after removing the listeners
             if (!this.isDestroyed) {
-                this.emit('error', error)
+                this.emit('error', asError(error))
             }
         }
         finally {
@@ -468,17 +481,24 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                     break
                 }
 
-                if (device.isStuck || !isOnline(device.type)) {
-                    bad++
-                    continue
-                }
-
                 if (this.busyDevices.has(serial)) {
                     ok++
                     continue
                 }
 
                 now = Date.now()
+
+                if (device.isStuck || device.type === 'offline') {
+                    bad++
+                    await this.recoverDevice(serial, device, now)
+                    continue
+                }
+
+                // Authorization and boot modes require action outside recovery.
+                if (device.type !== 'device') {
+                    bad++
+                    continue
+                }
 
                 if (await this.reconnectIfIdleTooLong(serial, device, now)) {
                     continue
@@ -495,14 +515,15 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                     await this.sendADBCommand('shell:getprop ro.build.version.sdk', serial)
 
                     // Device responded successfully - reset failure tracking
+                    this.recoveryAttempts.delete(serial)
                     if (this.deviceHealthAttempts.has(serial)) {
                         this.deviceHealthAttempts.delete(serial)
                     }
 
                     ok++
                 }
-                catch (error: any) {
-                    console.log(`ADBObserver Healthcheck error: ${error?.message || error}`)
+                catch (error: unknown) {
+                    console.log(`ADBObserver Healthcheck error: ${formatCaughtError(error) || error}`)
 
                     if (this.busyDevices.has(serial)) {
                         ok++
@@ -516,8 +537,8 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
             this.emit('healthcheck', { ok, bad })
         }
-        catch (error: any) {
-            this.emit('error', new Error(`Health check failed: ${error.message}`))
+        catch (error: unknown) {
+            this.emit('error', new Error(`Health check failed: ${formatCaughtError(error)}`))
         }
     }
 
@@ -581,9 +602,34 @@ class ADBObserver extends EventEmitter<ADBEvents> {
             // Reset tracking for potential future recovery
             this.deviceHealthAttempts.delete(serial)
 
-            await device.reconnect()
+            await this.recoverDevice(serial, device, now)
             return
         }
+    }
+
+    private async recoverDevice(serial: string, device: ADBDevice, now: number): Promise<void> {
+        if (this.noReconnect.has(serial) || this.busyDevices.has(serial) ||
+            this.reconnecting.has(serial) || (!isWireless(serial) && device.type !== 'device')) {
+            return
+        }
+        const previous = this.recoveryAttempts.get(serial)
+        if (previous && now < previous.nextRetryAt) {
+            return
+        }
+        const attempt = (previous?.attempt ?? 0) + 1
+        this.emit('recovery-start', device, {attempt})
+        const ok = await device.reconnect()
+        if (this.isDestroyed) {
+            return
+        }
+        const nextRetryAt = ok ? null : Date.now() + Math.min(300_000, 30_000 * 2 ** Math.min(attempt - 1, 4))
+        if (ok || !this.devices.has(serial)) {
+            this.recoveryAttempts.delete(serial)
+        }
+        else {
+            this.recoveryAttempts.set(serial, {attempt, nextRetryAt: nextRetryAt!})
+        }
+        this.emit('recovery', device, {attempt, ok, nextRetryAt})
     }
 
     private async getADBDevices(): Promise<ADBDeviceEntry[]> {
@@ -591,7 +637,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
             const response = await this.sendADBCommand('host:devices')
             return this.parseADBDevicesOutput(response)
         }
-        catch (error: any) {
+        catch (error: unknown) {
             // No autostart/retry here on purpose: ensureConnection() already
             // starts the server and attemptReconnect() owns the retry loop.
             // Recursing here as well risked unbounded recursion with no backoff.
@@ -632,8 +678,8 @@ class ADBObserver extends EventEmitter<ADBEvents> {
         try {
             return await this.createConnection()
         }
-        catch (err: any) {
-            if ((err?.code === 'ECONNREFUSED' || err?.code === 'ECONNRESET') && this.canAutostartADB) {
+        catch (err: unknown) {
+            if ((errorDetails(err).code === 'ECONNREFUSED' || errorDetails(err).code === 'ECONNRESET') && this.canAutostartADB) {
                 await this.ensureADBServer()
                 return this.createConnection()
             }
@@ -674,7 +720,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
      * Setup event handlers for a connection
      */
     private setupConnectionHandlers(client: Socket): void {
-        let responseBuffer = Buffer.alloc(0) as Buffer
+        let responseBuffer: Buffer = Buffer.alloc(0)
 
         client.on('data', (data) => {
             responseBuffer = Buffer.concat([responseBuffer, data])
@@ -1138,7 +1184,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
                 return // Successfully reconnected
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 // The server looks down rather than just unreachable - try to
                 // bring it back up before the next attempt.
                 //
@@ -1146,7 +1192,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                 // would skip createConnection()/processNextRequest() below and
                 // strand the in-flight request forever, deadlocking the whole
                 // request queue (and with it polling and health checks).
-                if (err?.code === 'ECONNREFUSED' || err?.code === 'ECONNRESET') {
+                if (errorDetails(err).code === 'ECONNREFUSED' || errorDetails(err).code === 'ECONNRESET') {
                     await this.ensureADBServer()
                 }
             }
@@ -1156,7 +1202,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
         this.isReconnecting = false
 
         const error = new Error(`Failed to reconnect to ADB server after ${this.maxReconnectAttempts} attempts`)
-        this.emit('error', error)
+        this.emit('error', asError(error))
 
         // Reject all queued requests (including in-flight one)
         for (const request of this.requestQueue) {
@@ -1225,7 +1271,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
             const parts = trimmedLine.split(/\s+/)
             if (parts.length >= 2) {
                 const serial = parts[0]
-                const state = parts[1] as ADBDevice['type']
+                const state = isAdbDeviceType(parts[1]) ? parts[1] : 'unknown'
                 devices.push({serial, state})
             }
         }
@@ -1242,7 +1288,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
             type: deviceEntry.state,
             isStuck: false,
             reconnect: async(): Promise<boolean> => {
-                if (this.isDestroyed || this.noReconnect.has(device.serial)) {
+                if (this.isDestroyed || this.noReconnect.has(device.serial) || this.busyDevices.has(device.serial)) {
                     return false
                 }
 
@@ -1306,15 +1352,13 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                         d.serial === device.serial
                     )
 
-                    if (reconnectedDevice && isOnline(reconnectedDevice.state)) {
+                    if (reconnectedDevice?.state === 'device') {
+                        const wasStuck = device.isStuck
                         device.isStuck = false
 
-                        // Only report a change if the device settled on a
-                        // different state than it had before the reconnect.
-                        // Announcing an unchanged "device" state would make the
-                        // provider start a second worker for a device that is
-                        // already being served.
-                        if (device.type !== reconnectedDevice.state) {
+                        // A stuck device needs its waiting worker restarted even
+                        // when ADB still reports the same transport state.
+                        if (device.type !== reconnectedDevice.state || wasStuck) {
                             const oldType = device.type
                             device.type = reconnectedDevice.state
                             this.emit('update', device, oldType)
@@ -1354,4 +1398,4 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 }
 
 export default ADBObserver
-export {ADBObserver, ADBDevice, ADBDeviceType}
+export { ADBDevice,ADBDeviceType,ADBObserver }

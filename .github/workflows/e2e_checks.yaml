@@ -1,0 +1,41 @@
+name: Checks for /test/e2e
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/e2e_checks.yaml'
+      - 'test/e2e/**'
+
+jobs:
+  typecheck-and-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test/e2e
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: test/e2e/package-lock.json
+
+      # Browsers are not needed to type-check and lint
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+        if: always()

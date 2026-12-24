@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import Bluebird from 'bluebird'
 import _ from 'lodash'
@@ -35,7 +36,7 @@ export default syrup.serial()
     .dependency(service)
     .dependency(group)
     .dependency(service$0)
-    .define(function(options: CleanupOptions, adb: any, stfservice: any, group: any, service: any) {
+    .define(function(options, adb, stfservice, group, service) {
         const log = logger.createLogger('device:plugins:cleanup')
         const plugin: CleanupPlugin = Object.create(null)
         if (!options.cleanup) {
@@ -62,8 +63,8 @@ export default syrup.serial()
         function uninstallPackage(pkg: string) {
             log.info('Cleaning up package "%s"', pkg)
             return device().uninstall(pkg)
-                .catch(function(err: any) {
-                    log.warn('Unable to clean up package "%s": %s', pkg, err?.message)
+                .catch(function(err: unknown) {
+                    log.warn('Unable to clean up package "%s": %s', pkg, formatCaughtError(err))
                     return true
                 })
         }
@@ -77,14 +78,14 @@ export default syrup.serial()
                         return shell(['rm', '-rf', file])
                     }, {concurrency: 4})
                 })
-                .catch(function(err: any) {
-                    log.warn('Unable to clean up folder "%s": %s', folder, err?.message)
+                .catch(function(err: unknown) {
+                    log.warn('Unable to clean up folder "%s": %s', folder, formatCaughtError(err))
                 })
         }
         function clearPackage(pkg: string) {
             log.info('Clearing the data of "%s"', pkg)
             return shell(['pm', 'clear', pkg])
-                .catch((err: any) => log.warn('Unable to clear the data of "%s": %s', pkg, err?.message))
+                .catch((err: unknown) => log.warn('Unable to clear the data of "%s": %s', pkg, formatCaughtError(err)))
         }
 
         return Bluebird.resolve(listPackages())
@@ -128,7 +129,7 @@ export default syrup.serial()
                     }
                     log.info('Resetting font size, animations and rotation')
                     return Bluebird.each(SETTINGS_RESET, command => shell(command)
-                        .catch((err: any) => log.warn('Unable to run "%s": %s', command.join(' '), err?.message)))
+                        .catch((err: unknown) => log.warn('Unable to run "%s": %s', command.join(' '), formatCaughtError(err))))
                 }
                 group.on('leave', function() {
                     const reboot = rebootSchedule.sessionEnded()
@@ -147,7 +148,7 @@ export default syrup.serial()
                                 return device().reboot()
                             }
                         })
-                        .catch((err: any) => log.warn('Cleanup failed: %s', err?.message))
+                        .catch((err: unknown) => log.warn('Cleanup failed: %s', formatCaughtError(err)))
                 })
             })
             .return(plugin)

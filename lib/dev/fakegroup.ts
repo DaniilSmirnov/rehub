@@ -1,14 +1,13 @@
-import util from 'util'
-import {v4 as uuidv4} from 'uuid'
-import db from '../db/index.js'
 import dbapi from '../db/api.js'
+import db from '../db/index.js'
 import * as apiutil from '../util/apiutil.js'
+import { compactId } from '../util/id.js'
 export const generate = function() {
     return db.connect().then(() =>
         dbapi.getRootGroup().then(function(rootGroup) {
             const now = Date.now()
             return dbapi.createUserGroup({
-                name: 'fakegroup-' + util.format('%s', uuidv4()).replace(/-/g, ''),
+                name: 'fakegroup-' + compactId(),
                 owner: {
                     email: rootGroup?.owner.email,
                     name: rootGroup?.owner.name

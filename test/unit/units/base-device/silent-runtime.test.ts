@@ -2,14 +2,14 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {SilentDeviceRuntime} from '../../../../lib/units/base-device/support/silent-runtime.js'
 import {InactivityMonitor} from '../../../../lib/util/inactivity-monitor.js'
 import {Any} from '../../../../lib/wire/google/protobuf/any.js'
-import {DeviceReadyMessage, InitializeIosDeviceState, SizeIosDevice, DeviceIdentityMessage, DeviceStatus} from '../../../../lib/wire/wire.js'
+import {type SilentActor, DeviceReadyMessage, InitializeIosDeviceState, SizeIosDevice, DeviceIdentityMessage, DeviceStatus} from '../../../../lib/wire/wire.js'
 
 const deferred = () => {
     let resolve!: () => void
     const promise = new Promise<void>(r => { resolve = r })
     return {promise, resolve}
 }
-const actor = (email = 'owner@example.com') => ({email, name: email, group: 'user-channel', adbKeys: ['key']})
+const actor = (email = 'owner@example.com'): SilentActor => ({email, name: email, group: 'user-channel', adbKeys: ['key'], adbPublicKeys: []})
 const closing: SilentDeviceRuntime[] = []
 afterEach(async () => { await Promise.all(closing.splice(0).map(runtime => runtime.close())); vi.useRealTimers() })
 

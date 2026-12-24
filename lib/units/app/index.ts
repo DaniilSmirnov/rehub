@@ -1,11 +1,11 @@
-import http from 'http'
-import express from 'express'
 import bodyParser from 'body-parser'
+import express from 'express'
+import http from 'http'
+import * as markdownServe from 'markdown-serve'
 import serveStatic from 'serve-static'
 import logger from '../../util/logger.js'
-import {root, reactFrontend} from '../../util/pathutil.js'
+import { reactFrontend,root } from '../../util/pathutil.js'
 import rateLimitConfig from '../ratelimit/index.js'
-import * as markdownServe from 'markdown-serve'
 
 export interface AppOptions {
     port: number

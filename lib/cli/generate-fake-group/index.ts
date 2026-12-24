@@ -1,3 +1,4 @@
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import type {Argv} from 'yargs'
 import logger from '../../util/logger.js'
 import * as fake from '../../dev/fakegroup.js'
@@ -21,8 +22,8 @@ export const handler = async(argv: {number: number}) => {
         }
         process.exit(0)
     }
-    catch (err: any) {
-        log.fatal('Fake group creation had an error: %s', err?.stack)
+    catch (err: unknown) {
+        log.fatal('Fake group creation had an error: %s', caughtErrorStack(err))
         process.exit(1)
     }
 }

@@ -1,11 +1,15 @@
 import {expect, test, type APIRequestContext, type Locator, type Page} from '@playwright/test'
+import type {FixtureEvent, FixtureState} from './fake-rfb.ts'
 
 const serial = 'vnc-e2e'
 const email = 'administrator@fakedomain.com'
 const fixtureUrl = process.env.VNC_E2E_FIXTURE_URL || 'http://127.0.0.1:5911'
 let bearer: string
 
-async function fixture(request: APIRequestContext, path = '/state', body?: object) {
+const isPointer = (event: FixtureEvent) => event.type === 'pointer'
+const isKey = (event: FixtureEvent) => event.type === 'key'
+
+async function fixture(request: APIRequestContext, path = '/state', body?: object): Promise<FixtureState> {
     const response = body === undefined
         ? await request.get(`${fixtureUrl}${path}`)
         : await request.post(`${fixtureUrl}${path}`, {data: body})
@@ -134,26 +138,32 @@ test.describe('VNC device through the full DeviceHub stack', () => {
         await page.mouse.up()
         await expect.poll(async() => {
             const {events} = await fixture(request)
-            return events.filter((event: any) => event.type === 'pointer').map((event: any) => event.buttons)
+            return events.filter(isPointer).map(event => event.buttons)
         }).toEqual(expect.arrayContaining([1, 0]))
-        const pointers = (await fixture(request)).events.filter((event: any) => event.type === 'pointer')
-        const down = pointers.find((event: any) => event.buttons === 1)
+        const pointers = (await fixture(request)).events.filter(isPointer)
+        const down = pointers.find(event => event.buttons === 1)
+        const up = pointers.at(-1)
+        if (!down || !up) {
+            throw new Error('The fixture recorded no press and release')
+        }
         expect(down.x).toBeGreaterThan(60)
         expect(down.x).toBeLessThan(100)
         expect(down.y).toBeGreaterThan(70)
         expect(down.y).toBeLessThan(110)
-        expect(pointers.at(-1).buttons).toBe(0)
-        expect(pointers.at(-1).x).toBeGreaterThan(210)
+        expect(up.buttons).toBe(0)
+        expect(up.x).toBeGreaterThan(210)
         // A click on the screen focuses DeviceHub's real keyboard input.
         await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5)
         await page.keyboard.insertText('AЯ😀')
         await page.keyboard.press('Backspace')
         await expect.poll(async() => (await fixture(request)).events
-            .filter((event: any) => event.type === 'key' && event.down)
-            .map((event: any) => event.code)).toEqual(expect.arrayContaining([65, 0x0100042f, 0x0101f600, 0xff08]))
+            .filter(isKey)
+            .filter(event => event.down)
+            .map(event => event.code)).toEqual(expect.arrayContaining([65, 0x0100042f, 0x0101f600, 0xff08]))
         await expect.poll(async() => (await fixture(request)).events
-            .filter((event: any) => event.type === 'key' && !event.down)
-            .map((event: any) => event.code)).toEqual(expect.arrayContaining([65, 0x0100042f, 0x0101f600, 0xff08]))
+            .filter(isKey)
+            .filter(event => !event.down)
+            .map(event => event.code)).toEqual(expect.arrayContaining([65, 0x0100042f, 0x0101f600, 0xff08]))
     })
 
     test('shares one RFB connection, revokes it on release and opens a fresh session', async({page, context, request}) => {

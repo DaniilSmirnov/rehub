@@ -8,7 +8,7 @@ import type { SelectOption } from './types'
 type BaseSelectProps<T> = {
   id?: string
   value: T
-  onChange: (value: string) => void
+  onChange: (value: NoInfer<T>) => void
   options: SelectOption<T>[]
   selectType?: 'default' | 'plain' | 'accent'
   stretched?: boolean
@@ -31,7 +31,9 @@ export const BaseSelect = <T extends string | number | undefined>({
     selectType={selectType}
     value={value}
     onChange={(event) => {
-      onChange(event.target.value)
+      const selected = options.find((option) => String(option.value) === event.target.value)
+
+      if (selected) onChange(selected.value)
     }}
   >
     {options.map((option) => (

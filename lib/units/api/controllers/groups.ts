@@ -1,23 +1,28 @@
+interface BookingConflict {devices: string[]; date: {start: Date; stop: Date}; group: string; owner: GroupDocument['owner']}
+import type { GroupDocument } from '../../../db/documents.js'
+import { compactId } from '../../../util/id.js'
+import type { ApiRequest } from '../types.js'
+import { deriveRequest } from '../types.js'
 /**
  * Copyright 2024 contains code contributed by V Kontakte LLC, authors: Daniil Smirnov, Egor Platonov, Aleksey Chistov - Licensed under the Apache license 2.0
  **/
 
+import { Response } from 'express'
 import _ from 'lodash'
+import { WithId } from 'mongodb'
 import AllModel from '../../../db/models/all/index.js'
-import DeviceModel from '../../../db/models/device/index.js'
 import GroupModel from '../../../db/models/group/index.js'
 import UserModel from '../../../db/models/user/index.js'
+import DeviceModel from '../../../db/models/device/index.js'
 import * as apiutil from '../../../util/apiutil.js'
-import logger from '../../../util/logger.js'
-import util from 'util'
-import {v4 as uuidv4} from 'uuid'
-import usersapi from './users.js'
+import { isOriginGroup } from '../../../util/apiutil.js'
 import lockutil from '../../../util/lockutil.js'
-import {isOriginGroup} from '../../../util/apiutil.js'
+import logger from '../../../util/logger.js'
+import usersapi from './users.js'
 const log = logger.createLogger('groups-controller:')
 
 /* ---------------------------------- PRIVATE FUNCTIONS --------------------------------- */
-function groupApiWrapper(email, fn, req, res) {
+function groupApiWrapper(email: string, fn: import("../types.js").ApiHandler, req: ApiRequest, res: Response) {
     UserModel.loadUser(email).then(function(user) {
         if (!user) {
             apiutil.respond(res, 404, 'Not Found (user)')
@@ -31,7 +36,7 @@ function groupApiWrapper(email, fn, req, res) {
     })
 }
 
-function getDevice(req, serial) {
+function getDevice(req: ApiRequest, serial: string) {
     return DeviceModel.loadDeviceBySerial(serial).then(function(device) {
         if (!device) {
             throw new Error(`Device not found in devices: ${serial}`)
@@ -40,8 +45,8 @@ function getDevice(req, serial) {
     })
 }
 
-function checkConflicts(id, devices, dates) {
-    function computeConflicts(conflicts, liteGroup, otherGroup) {
+function checkConflicts(id: string, devices: string[], dates: GroupDocument['dates']) {
+    function computeConflicts(conflicts: BookingConflict[], liteGroup: Pick<GroupDocument, 'id' | 'devices' | 'dates'>, otherGroup: WithId<GroupDocument>) {
         if (otherGroup.id !== liteGroup.id) {
             const devices = _.intersection(liteGroup.devices, otherGroup.devices)
             if (devices.length) {
@@ -66,58 +71,67 @@ function checkConflicts(id, devices, dates) {
     }
 
     return GroupModel.getTransientGroups().then(function(groups) {
-        const conflicts: any[] = []
+        const conflicts: BookingConflict[] = []
         groups?.forEach(function(otherGroup) {
             computeConflicts(conflicts, {id: id, devices: devices, dates: dates}, otherGroup)
         })
         return conflicts
     })
 }
-function checkSchedule(res, oldGroup, _class, email, repetitions, privilege, start, stop) {
+function checkSchedule(res: Response, oldGroup: WithId<GroupDocument>|null, _class: string, email: string, repetitions: number, privilege: string, start: Date, stop: Date) {
     if (oldGroup && oldGroup.devices.length &&
         (apiutil.isOriginGroup(_class) && !apiutil.isOriginGroup(oldGroup.class) ||
             apiutil.isOriginGroup(oldGroup.class) && !apiutil.isOriginGroup(_class))) {
-        return Promise.resolve(apiutil.respond(res, 403, 'Forbidden (unauthorized class while device list is not empty)'))
+        apiutil.respond(res, 403, 'Forbidden (unauthorized class while device list is not empty)')
+        return Promise.resolve(false)
     }
     if (apiutil.isAdminGroup(_class) && privilege === apiutil.USER) {
-        return Promise.resolve(apiutil.respond(res, 403, 'Forbidden (unauthorized class)'))
+        apiutil.respond(res, 403, 'Forbidden (unauthorized class)')
+        return Promise.resolve(false)
     }
     if (isNaN(start.getTime())) {
-        return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid startTime format)'))
+        apiutil.respond(res, 400, 'Bad Request (Invalid startTime format)')
+        return Promise.resolve(false)
     }
     if (isNaN(stop.getTime())) {
-        return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid stopTime format)'))
+        apiutil.respond(res, 400, 'Bad Request (Invalid stopTime format)')
+        return Promise.resolve(false)
     }
     if (start >= stop) {
-        return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid life time: startTime >= stopTime)'))
+        apiutil.respond(res, 400, 'Bad Request (Invalid life time: startTime >= stopTime)')
+        return Promise.resolve(false)
     }
-    if ((stop - start) > apiutil.CLASS_DURATION[_class]) {
-        return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid Life time & class combination: life time > class duration)'))
+    if ((stop.getTime() - start.getTime()) > apiutil.CLASS_DURATION[_class]) {
+        apiutil.respond(res, 400, 'Bad Request (Invalid Life time & class combination: life time > class duration)')
+        return Promise.resolve(false)
     }
     switch (_class) {
     case apiutil.BOOKABLE:
     case apiutil.STANDARD:
     case apiutil.ONCE:
         if (repetitions !== 0) {
-            return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid class & repetitions combination)'))
+            apiutil.respond(res, 400, 'Bad Request (Invalid class & repetitions combination)')
+            return Promise.resolve(false)
         }
         break
     default:
         if (repetitions === 0) {
-            return Promise.resolve(apiutil.respond(res, 400, 'Bad Request (Invalid class & repetitions combination)'))
+            apiutil.respond(res, 400, 'Bad Request (Invalid class & repetitions combination)')
+            return Promise.resolve(false)
         }
         break
     }
     return UserModel.loadUser(email).then(function(owner) {
         if (owner && repetitions > owner.groups.quotas.repetitions) {
-            return apiutil.respond(res, 400, 'Bad Request (Invalid repetitions value)')
+            apiutil.respond(res, 400, 'Bad Request (Invalid repetitions value)')
+            return false
         }
         return true
     })
 }
 
 /* ---------------------------------- PUBLIC FUNCTIONS ------------------------------------- */
-function addGroupDevices(req, res) {
+function addGroupDevices(req: ApiRequest, res: Response) {
     const serials = apiutil.getBodyParameter(req.body, 'serials')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'device' : 'devices'
     let amount = apiutil.getBodyParameter(req.body, 'amount') // todo: QA-9976
@@ -155,9 +169,9 @@ function addGroupDevices(req, res) {
         filters = {abi: abi, model: model, version: version, sdk: sdk, type: type}
     }
     const id = req.params.id
-    let email = null
+    let email: string | null = null
 
-    function _addGroupDevices(group, serials) {
+    function _addGroupDevices(group: WithId<GroupDocument>, serials: string[]) {
         return GroupModel.addGroupDevices(group, serials)
             .then(async(autotestsGroup) => {
                 const now = new Date()
@@ -186,7 +200,7 @@ function addGroupDevices(req, res) {
                 log.error(err)
                 if (err === 'quota is reached') {
                     apiutil.respond(res, 403, 'Forbidden (groups duration quota is reached)')
-                    deleteGroups({
+                    deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -195,14 +209,14 @@ function addGroupDevices(req, res) {
                             redirected: true
                         },
                         options: req.options
-                    }, res)
+                    }), res)
                 }
                 else if (err === 'dates overlap') {
                     apiutil.respond(res, 403, 'Forbidden (device(s) are busy in the required schedule period)')
                 }
                 else if (Array.isArray(err)) {
                     apiutil.respond(res, 409, 'Conflicts Information', {conflicts: err})
-                    deleteGroups({
+                    deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -211,7 +225,7 @@ function addGroupDevices(req, res) {
                             redirected: true
                         },
                         options: req.options
-                    }, res)
+                    }), res)
                 }
                 else {
                     apiutil.internalError(res, 'Failed to add device: ', err.stack)
@@ -259,7 +273,7 @@ function addGroupDevices(req, res) {
                         }
                     }
 
-                    return g.devices.filter(serial =>
+                    return g.devices.filter((serial: string) =>
                         !group.devices.includes(serial) && !exclude.includes(serial)
                     )
                 }) || []
@@ -277,7 +291,7 @@ function addGroupDevices(req, res) {
                 }
                 else {
                     apiutil.respond(res, 409, 'Cant create group. Not enough free devices')
-                    deleteGroups({
+                    deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -286,7 +300,7 @@ function addGroupDevices(req, res) {
                             redirected: true
                         },
                         options: req.options
-                    }, res)
+                    }), res)
                 }
             }, amount)
         }
@@ -300,16 +314,16 @@ function addGroupDevices(req, res) {
             }
         })
 }
-function addGroupDevice(req, res) {
+function addGroupDevice(req: ApiRequest, res: Response) {
     apiutil.redirectApiWrapper('serial', addGroupDevices, req, res)
 }
-function removeGroupDevices(req, res) {
+function removeGroupDevices(req: ApiRequest, res: Response) {
     const id = req.params.id
     const serials = apiutil.getBodyParameter(req.body, 'serials')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'device' : 'devices'
     const isInternal = req.isInternal
 
-    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(async function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
@@ -359,11 +373,11 @@ function removeGroupDevices(req, res) {
         })
 }
 
-function removeGroupDevice(req, res) {
+function removeGroupDevice(req: ApiRequest, res: Response) {
     apiutil.redirectApiWrapper('serial', removeGroupDevices, req, res)
 }
 
-function getGroupDevice(req, res) {
+function getGroupDevice(req: ApiRequest, res: Response) {
     const id = req.params.id
     const serial = req.params.serial
     GroupModel.getUserGroup(req.user.email, id).then(function(group) {
@@ -384,7 +398,7 @@ function getGroupDevice(req, res) {
         apiutil.internalError(res, 'Failed to get group device: ', err.stack)
     })
 }
-function getGroupUser(req, res) {
+function getGroupUser(req: ApiRequest, res: Response) {
     const id = req.params.id
     const email = req.params.email
     GroupModel.getUserGroup(req.user.email, id).then(function(group) {
@@ -402,14 +416,14 @@ function getGroupUser(req, res) {
             apiutil.internalError(res, 'Failed to get group user: ', err.stack)
         })
 }
-function getGroupUsers(req, res) {
+function getGroupUsers(req: ApiRequest, res: Response) {
     const id = req.params.id
     GroupModel.getUserGroup(req.user.email, id).then(function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
         }
         else {
-            Promise.all(group.users.map(function(email) {
+            Promise.all(group.users.map(function(email: string) {
                 return usersapi.getUserInfo(req, email).then(function(user) {
                     return user || Promise.reject(`Group user not found: ${email}`)
                 })
@@ -423,19 +437,19 @@ function getGroupUsers(req, res) {
         })
 }
 
-function removeGroupUsers(req, res) {
+function removeGroupUsers(req: ApiRequest, res: Response) {
     const id = req.params.id
     const emails = apiutil.getBodyParameter(req.body, 'emails')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'user' : 'users'
 
-    function removeGroupUser(email, group, rootGroup) {
+    function removeGroupUser(email: string, group: WithId<GroupDocument>, rootGroup: WithId<GroupDocument>) {
         if (group.users.indexOf(email) < 0) {
             return Promise.resolve('not found')
         }
         if (email === rootGroup.owner.email || email === group.owner.email) {
             return Promise.resolve('forbidden')
         }
-        const lock: any = {}
+        const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
         return AllModel.lockUser(email).then(function(stats) {
             if (stats.modifiedCount === 0) {
                 return apiutil.lightComputeStats(res, stats)
@@ -451,16 +465,16 @@ function removeGroupUsers(req, res) {
             })
     }
 
-    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(async function(group) {
         if (!group) {
             // apiutil.respond(res, 404, 'Not Found (group)')
             return false
         }
 
         return GroupModel.getRootGroup().then(function(rootGroup) {
-            const emailsToRemove = !emails ? group.users : emails.split(',')?.filter(email => !!email)
+            const emailsToRemove = !emails ? group.users : emails.split(',')?.filter((email: string ) => !!email)
 
-            return Promise.all(emailsToRemove?.map(email => removeGroupUser(email, group, rootGroup))).then(results => {
+            return Promise.all(emailsToRemove?.map((email: string ) => removeGroupUser(email, group, rootGroup))).then(async results => {
                 if (!results.length) {
                     return apiutil.respond(res, 200, `Unchanged (group ${target})`, {group: {}})
                 }
@@ -476,7 +490,7 @@ function removeGroupUsers(req, res) {
                         group: apiutil.publishGroup(group)
                     })
                 })
-            }).catch(function(err) {
+            }).catch(function(err: unknown) {
                 if (err !== 'busy') {
                     throw err
                 }
@@ -489,16 +503,16 @@ function removeGroupUsers(req, res) {
         })
 }
 
-function removeGroupUser(req, res) {
+function removeGroupUser(req: ApiRequest, res: Response) {
     apiutil.redirectApiWrapper('email', removeGroupUsers, req, res)
 }
 
-function addGroupUsers(req, res) {
+function addGroupUsers(req: ApiRequest, res: Response) {
     const id = req.params.id
     const emails = apiutil.getBodyParameter(req.body, 'emails')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'user' : 'users'
-    function addGroupUser(email) {
-        const lock: any = {}
+    function addGroupUser(email: string) {
+        const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
         return AllModel.lockUser(email)
             .then(function(stats) {
                 if (stats.modifiedCount === 0) {
@@ -521,24 +535,24 @@ function addGroupUsers(req, res) {
             })
     }
 
-    function _addGroupUsers(emails) {
-        let results: string[] = []
+    function _addGroupUsers(emails: string[]) {
+        let results: unknown[] = []
 
-        return emails.reduce((promise, email) => {
+        return emails.reduce((promise, email: string) => {
             return promise.then(() => {
                 return addGroupUser(email).then(function(result) {
                     results.push(result)
                 })
             })
         }, Promise.resolve())
-            .then(function() {
+            .then(async function() {
                 if (!_.without(results, 'unchanged').length) {
                     return apiutil.respond(res, 200, `Unchanged (group ${target})`, {group: {}})
                 }
                 if (!_.without(results, 'not found').length) {
                     return apiutil.respond(res, 404, `Not Found (group ${target})`)
                 }
-                if (_.findIndex(results, str => str.includes("doesn't exist")) !== -1) {
+                if (_.findIndex(results, str => typeof str === 'string' && str.includes("doesn't exist")) !== -1) {
                     return GroupModel.getGroup(id).then(function(group) {
                         return apiutil.respond(res, 207, `Not all of users added (group ${target})`,
                             {
@@ -553,7 +567,7 @@ function addGroupUsers(req, res) {
             })
     }
 
-    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(async function(group) {
         if (!group) {
             // apiutil.respond(res, 404, 'Not Found (group)')
             return false
@@ -581,11 +595,11 @@ function addGroupUsers(req, res) {
         })
 }
 
-function addGroupUser(req, res) {
+function addGroupUser(req: ApiRequest, res: Response) {
     apiutil.redirectApiWrapper('email', addGroupUsers, req, res)
 }
 
-function getGroup(req, res) {
+function getGroup(req: ApiRequest, res: Response) {
     const id = req.params.id
     const fields = req.query.fields
     GroupModel.getUserGroup(req.user.email, id).then(function(group) {
@@ -593,7 +607,7 @@ function getGroup(req, res) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return
         }
-        let publishedGroup = apiutil.publishGroup(group)
+        let publishedGroup: Partial<GroupDocument> = apiutil.publishGroup(group)
         if (fields) {
             publishedGroup = _.pick(publishedGroup, fields.split(','))
         }
@@ -604,7 +618,7 @@ function getGroup(req, res) {
         })
 }
 
-function getGroups(req, res) {
+function getGroups(req: ApiRequest, res: Response) {
     const fields = req.query.fields
     const owner = req.query.owner
 
@@ -636,28 +650,25 @@ function getGroups(req, res) {
     }).catch(err => apiutil.internalError(res, 'Failed to get groups: ', err?.stack || err))
 }
 
-function createGroupFunc(
-    res,
-    _class,
-    email,
-    repetitions,
-    name,
-    username,
-    privilege,
-    isActive,
-    dates,
-    start,
-    stop,
-    duration,
-    state
+async function createGroupFunc(
+    res: Response,
+    _class: string,
+    email: string,
+    repetitions: number,
+    name: string,
+    username: string,
+    privilege: string,
+    isActive: boolean,
+    dates: GroupDocument['dates'],
+    start: Date,
+    stop: Date,
+    duration: number,
+    state: string,
+    runUrl?: string
 ) {
-    checkSchedule(res, null, _class, email, repetitions, privilege,
-        start, stop)
-        .then(function(checkingSuccessed) {
-            if (checkingSuccessed === false) {
-                log.info('Schedule check fail')
-            }
-        })
+    if (!await checkSchedule(res, null, _class, email, repetitions, privilege, start, stop)) {
+        return false
+    }
 
     return GroupModel.createUserGroup({
         name: name,
@@ -671,11 +682,12 @@ function createGroupFunc(
         isActive: isActive,
         dates: dates,
         duration: duration,
-        state: state
+        state: state,
+        runUrl
     })
 }
 
-function createGroup(req, res) {
+function createGroup(req: ApiRequest, res: Response) {
     const _class = typeof req.body.class === 'undefined' ? apiutil.ONCE : req.body.class
     const repetitions = apiutil.isOriginGroup(_class) || typeof req.body.repetitions === 'undefined' ?
         0 :
@@ -692,7 +704,7 @@ function createGroup(req, res) {
     const username = req.user.name
     let state = req.body.state
     const name = typeof req.body.name === 'undefined' ?
-        'New_' + util.format('%s', uuidv4()).replace(/-/g, '') :
+        'New_' + compactId() :
         req.body.name
     state =
         apiutil.isOriginGroup(_class) || typeof state === 'undefined' ?
@@ -713,20 +725,20 @@ function createGroup(req, res) {
     })
 }
 
-function deleteGroups(req, res) {
+function deleteGroups(req: ApiRequest, res: Response) {
     const ids = req.body?.ids
     const target = req.query?.redirected ? 'groups' : 'group'
 
-    function removeGroup(id) {
-        function unsetDevices(serials) {
-            return Promise.all(serials.map(function(serial) {
-                let unsetReq = {
+    function removeGroup(id: string) {
+        function unsetDevices(serials: string[]) {
+            return Promise.all(serials.map(function(serial: string) {
+                let unsetReq = deriveRequest(req, {
                     isInternal: true,
                     serial: serial,
                     user: req.user,
                     params: {email: req.user.email},
                     options: req.options
-                }
+                })
                 usersapi.deleteUserDeviceBySerial(unsetReq, res)
                 usersapi.remoteDisconnectUserDevice(unsetReq, res)
             }))
@@ -746,11 +758,13 @@ function deleteGroups(req, res) {
             }
 
             if (group.class === apiutil.BOOKABLE) {
-                return group.devices.reduce((promise, serial) => {
+                return group.devices.reduce((promise, serial: string) => {
                     return promise.then(() => {
                         return AllModel.isDeviceBooked(serial)
-                            .then(function(isBooked) {
-                                return isBooked ? Promise.reject('booked') : true
+                            .then(async function(isBooked) {
+                                if (isBooked) {
+                                    throw 'booked'
+                                }
                             })
                     })
                 }, Promise.resolve())
@@ -769,10 +783,10 @@ function deleteGroups(req, res) {
         })
     }
 
-    function removeGroups(ids) {
-        let results: any[] = []
+    function removeGroups(ids: string[]) {
+        let results: unknown[] = []
 
-        return ids.reduce((promise, id) => {
+        return ids.reduce((promise, id: string) => {
             return promise.then(() => {
                 return removeGroup(id).then(function(result) {
                     log.info('Remove group result: ' + result)
@@ -792,7 +806,7 @@ function deleteGroups(req, res) {
                 }
                 return apiutil.respond(res, 200, `Deleted (${target})`)
             })
-            .catch(function(err) {
+            .catch(function(err: unknown) {
                 if (err !== 'busy') {
                     throw err
                 }
@@ -806,20 +820,20 @@ function deleteGroups(req, res) {
             )
             return removeGroups(ids)
         })
-    ).catch((err) => {
+    ).catch((err: Error) => {
         apiutil.internalError(res, `Failed to delete ${target}: `, err.stack)
     })
 }
 
-function deleteGroup(req, res) {
+function deleteGroup(req: ApiRequest, res: Response) {
     apiutil.redirectApiWrapper('id', deleteGroups, req, res)
 }
 
-function updateGroup(req, res) {
+function updateGroup(req: ApiRequest, res: Response) {
     const id = req.params.id
     const isInternal = req.isInternal
 
-    function updateUserGroup(group, data) {
+    function updateUserGroup(group: WithId<GroupDocument>, data: { name?: string; state?: string; class?: string; isActive?: boolean; repetitions?: number; dates?: GroupDocument['dates']; duration: number }) {
         return GroupModel.updateUserGroup(group, data)
             .then(function(group) {
                 if (group && typeof group !== 'boolean') {
@@ -837,7 +851,7 @@ function updateGroup(req, res) {
             })
     }
 
-    GroupModel.getUserGroup(req.user.email, id).then(function(group) {
+    GroupModel.getUserGroup(req.user.email, id).then(async function(group) {
         if (!group) {
             apiutil.respond(res, 404, 'Not Found (group)')
             return false
@@ -855,7 +869,7 @@ function updateGroup(req, res) {
             req.body.repetitions
         const start = new Date(req.body.startTime || group.dates[0].start)
         const stop = new Date(req.body.stopTime || group.dates[0].stop)
-        let state, isActive
+        let state: string, isActive: boolean
 
         if (group.state !== apiutil.PENDING) {
             // only name can be updated
@@ -891,11 +905,8 @@ function updateGroup(req, res) {
             state = typeof req.body.state === 'undefined' ? apiutil.PENDING : req.body.state
             isActive = false
         }
-        if (group.state === apiutil.READY && state === apiutil.PENDING) {
-            return apiutil.respond(res, 403, 'Forbidden (group is ready)')
-        }
         return checkSchedule(res, group, _class, group.owner.email, repetitions, group.privilege, start, stop)
-            .then(function(checkingSuccessed) {
+            .then(async function(checkingSuccessed) {
                 if (checkingSuccessed !== true) {
                     return checkingSuccessed
                 }
@@ -914,8 +925,8 @@ function updateGroup(req, res) {
                     }
                 }
                 const duration = apiutil.isOriginGroup(_class) ?
-                    // @ts-ignore
-                    0 : group.devices.length * (stop - start) * (repetitions + 1)
+
+                    0 : group.devices.length * (stop.getTime() - start.getTime()) * (repetitions + 1)
                 const dates = apiutil.computeGroupDates({start: start, stop: stop}, _class, repetitions)
 
                 if (
@@ -925,7 +936,7 @@ function updateGroup(req, res) {
                     _class !== group.class
                 ) {
                     return checkConflicts(id, group.devices, dates)
-                        .then(function(conflicts) {
+                        .then(async function(conflicts) {
                             if (!conflicts.length) {
                                 return updateUserGroup(group, {
                                     name: name,
@@ -956,7 +967,7 @@ function updateGroup(req, res) {
         })
 }
 
-function getGroupDevices(req, res) {
+function getGroupDevices(req: ApiRequest, res: Response) {
     const id = req.params.id
     const bookable = req.query.bookable
     GroupModel.getUserGroup(req.user.email, id).then(function(group) {
@@ -977,7 +988,7 @@ function getGroupDevices(req, res) {
                 Promise.all(devices.map(function(device) {
                     return device.serial
                 }))
-                    .then(function(serials) {
+                    .then(function(serials: string[]) {
                         return checkConflicts(group.id, serials, group.dates)
                             .then(function(conflicts) {
                                 let bookableSerials = serials
@@ -988,7 +999,7 @@ function getGroupDevices(req, res) {
                             })
                     })
                     .then(function(bookableSerials) {
-                        const deviceList: any[] = []
+                        const deviceList: ReturnType<typeof apiutil.filterDevice>[] = []
                         devices.forEach(function(device) {
                             if (bookableSerials.indexOf(device.serial) > -1) {
                                 deviceList.push(apiutil.filterDevice(req, device))
@@ -1001,8 +1012,8 @@ function getGroupDevices(req, res) {
         else {
             DeviceModel.loadDevicesBySerials(group.devices)
                 .then(function(devices) {
-                    devices = devices.map(device => apiutil.filterDevice(req, device))
-                    apiutil.respond(res, 200, 'Devices Information', {devices: devices})
+                    const publishedDevices = devices.map(device => apiutil.filterDevice(req, device))
+                    apiutil.respond(res, 200, 'Devices Information', {devices: publishedDevices})
                 })
                 .catch(function(err) {
                     apiutil.internalError(res, 'Failed to get group devices: ', err.stack)
@@ -1014,7 +1025,7 @@ function getGroupDevices(req, res) {
         })
 }
 
-function addGroupModerator(req, res) {
+function addGroupModerator(req: ApiRequest, res: Response) {
     const id = req.params.id
     const email = req.params.email
 
@@ -1048,7 +1059,7 @@ function addGroupModerator(req, res) {
         })
 }
 
-function removeGroupModerator(req, res) {
+function removeGroupModerator(req: ApiRequest, res: Response) {
     const id = req.params.id
     const email = req.params.email
 
@@ -1082,27 +1093,7 @@ function removeGroupModerator(req, res) {
         })
 }
 
-export {createGroup}
-export {createGroupFunc}
-export {updateGroup}
-export {deleteGroup}
-export {deleteGroups}
-export {getGroup}
-export {getGroups}
-export {getGroupUser}
-export {getGroupUsers}
-export {addGroupUser}
-export {addGroupUsers}
-export {removeGroupUser}
-export {removeGroupUsers}
-export {getGroupDevice}
-export {getGroupDevices}
-export {addGroupDevice}
-export {addGroupDevices}
-export {removeGroupDevice}
-export {removeGroupDevices}
-export {addGroupModerator}
-export {removeGroupModerator}
+export { addGroupDevice,addGroupDevices,addGroupModerator,addGroupUser,addGroupUsers,createGroup,createGroupFunc,deleteGroup,deleteGroups,getGroup,getGroupDevice,getGroupDevices,getGroups,getGroupUser,getGroupUsers,removeGroupDevice,removeGroupDevices,removeGroupModerator,removeGroupUser,removeGroupUsers,updateGroup }
 export default {
     createGroup: createGroup,
     createGroupFunc: createGroupFunc,

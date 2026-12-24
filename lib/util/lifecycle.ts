@@ -1,3 +1,4 @@
+import {errorStack as caughtErrorStack} from './validation.js'
 import EventEmitter from 'node:events'
 import logger from './logger.ts'
 
@@ -60,8 +61,8 @@ export default new (class Lifecycle {
         )
     }
 
-    // @ts-ignore
-    fatal(err?: Error | string): never {
+
+    fatal(err?: Error | string): void {
         log.fatal(`Shutting down due to fatal error ${err || ''}`)
         this.ending = true
         // process.exit(1)
@@ -81,8 +82,8 @@ export default new (class Lifecycle {
             try {
                 await fn()
             }
-            catch (err: any) {
-                log.error(`Shutdown observer failed ${err?.stack || err}`)
+            catch (err: unknown) {
+                log.error(`Shutdown observer failed ${caughtErrorStack(err) || err}`)
             }
         })).then(() => {})
 

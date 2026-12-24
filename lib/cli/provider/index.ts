@@ -1,16 +1,19 @@
-import type {Argv} from 'yargs'
-import os from 'os'
+import { fork, spawn } from 'child_process'
 import ip from 'my-local-ip'
+import os from 'os'
 import path from 'path'
 import provider from '../../units/provider/index.js'
-import {fork, spawn} from 'child_process'
 import logger from '../../util/logger.js'
 import {EmulatorPool, emulatorSerial, FIRST_CONSOLE_PORT} from '../../units/provider/emulator-pool.js'
 import type {WorkerConnectRequest} from '../../units/provider/remote-devices/request.js'
+import type { DeviceForkOverrides } from '../../units/provider/remote-devices/manager.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'provider [serial..]'
 export const describe = 'Start a provider unit.'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
+    const defaultSerials: string[] = []
     return yargs
+        .positional('serial', {type: 'string', array: true, default: defaultSerials})
         .env('DH')
         .option('adb-host', {
             describe: 'The ADB server host.',
@@ -90,8 +93,9 @@ export const builder = function(yargs: Argv) {
             describe: 'Android emulator (AVD name) to start and keep running; give it several ' +
             'times for several emulators. Each runs headless and read-only on its own console port ' +
             'from 5554 on, so it shows up as emulator-5554, emulator-5556 and so on.',
-            type: 'array',
-            default: []
+            type: 'string',
+            array: true,
+            default: [] as string[]
         })
         .option('emulator-binary', {
             describe: 'The emulator binary.',
@@ -112,14 +116,14 @@ export const builder = function(yargs: Argv) {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
             'e.g. "--cleanup-folder /sdcard/Download /data/local/tmp". Can be given several times. ' +
             'System folders are refused.',
-            type: 'array',
+            type: 'string', array: true,
             default: []
         })
-        .option('connect-processor', {
+        .option('connect-processor', {type: 'string',
             alias: 'p',
             describe: 'Processor ZeroMQ ROUTER endpoint the forked devices connect to.',
             array: true,
-            demand: true
+            demandOption: true
         })
         .option('connect-url-pattern', {
             describe: 'The URL pattern to use for `adb connect`.',
@@ -159,7 +163,7 @@ export const builder = function(yargs: Argv) {
             describe: 'Whether to mute master volume.',
             choices: ['always', 'inuse', 'never'],
             default: 'never',
-            coerce: val => {
+            coerce: (val: boolean ) => {
                 if (val === true) {
                     return 'inuse' // For backwards compatibility.
                 }
@@ -184,12 +188,12 @@ export const builder = function(yargs: Argv) {
             describe: 'The frame rate (frames/s) to be used for screen transport on the network. ' +
             'Float value must be > 0.0 otherwise the default behavior is kept',
             type: 'number',
-            default: process.env.SCREEN_FRAME_RATE || 20
+            default: Number(process.env.SCREEN_FRAME_RATE || 20)
         })
         .option('screen-jpeg-quality', {
             describe: 'The JPG quality to use for the screen.',
             type: 'number',
-            default: process.env.SCREEN_JPEG_QUALITY || 80
+            default: Number(process.env.SCREEN_JPEG_QUALITY || 80)
         })
         .option('screen-grabber', {
             describe: 'The tool to be used for screen capture. ' +
@@ -218,13 +222,13 @@ export const builder = function(yargs: Argv) {
             alias: 'r',
             describe: 'The URL to the storage unit.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('vnc-initial-size', {
             describe: 'The initial size to use for the experimental VNC server.',
             type: 'string',
             default: '600x800',
-            coerce: function(val) {
+            coerce: function(val: string) {
                 return val.split('x').map(Number)
             }
         })
@@ -238,18 +242,18 @@ export const builder = function(yargs: Argv) {
             describe: 'Video bit rate (bits/s) of the scrcpy screen stream at screen quality 80, ' +
             'the highest in the UI; lower qualities scale it down.',
             type: 'number',
-            default: process.env.SCRCPY_BIT_RATE || 4000000
+            default: Number(process.env.SCRCPY_BIT_RATE || 4000000)
         })
         .option('vnc-port', {
             describe: 'Port allocated to VNC connections.',
             type: 'number',
-            demand: true,
+            demandOption: true,
             default: 5900
         })
         .option('device-name', {
             describe: 'Device name',
             type: 'string',
-            default: false
+            default: ''
         })
         .option('device-type', {
             describe: 'Device type',
@@ -259,7 +263,7 @@ export const builder = function(yargs: Argv) {
         .option('host', {
             describe: 'Provider hostname.',
             type: 'string',
-            demand: true,
+            demandOption: true,
             default: '127.0.0.1'
         })
         .option('url-without-adb-port', {
@@ -279,7 +283,7 @@ export const builder = function(yargs: Argv) {
         })
         .option('silent-allowed-email', {
             describe: 'Email allowed to access a silent device (repeatable; empty allows all authenticated users).',
-            type: 'array',
+            type: 'string', array: true,
             string: true,
             default: []
         })
@@ -289,7 +293,7 @@ export const builder = function(yargs: Argv) {
                 'it safe.',
             type: 'string',
             default: process.env.SECRET || 'kute kittykat',
-            demand: true
+            demandOption: true
         })
         .option('disable-logs-over-wire', {
             describe: 'Disable sending logs over wire',
@@ -331,12 +335,12 @@ export const builder = function(yargs: Argv) {
  * Arguments of a forked device worker. Devices connected through the provider
  * API carry their own settings in `overrides`.
  */
-export const deviceArgs = function(argv: any, serial: string, ports: number[], processorEndpoint: string, overrides?: any) {
+export const deviceArgs = function(argv: CommandArguments<typeof builder>, serial: string, ports: number[], processorEndpoint: string, overrides?: DeviceForkOverrides) {
     const silent = overrides?.silent ?? argv.silent
     const silentAllowedEmail = overrides?.silentAllowedEmail ?? argv.silentAllowedEmail
     return [
         'device',
-        ...silentAllowedEmail.flatMap(email => ['--silent-allowed-email', email]),
+        ...silentAllowedEmail.flatMap((email ) => ['--silent-allowed-email', email]),
         '--serial', serial,
         '--device-name', argv.deviceName,
         '--provider', argv.name,
@@ -386,7 +390,7 @@ export const deviceArgs = function(argv: any, serial: string, ports: number[], p
  * Command line of the worker of a VNC or Tizen device connected through the
  * provider API. A VNC password goes through the environment, never argv.
  */
-export const workerCommand = function(argv, serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) {
+export const workerCommand = function(argv: CommandArguments<typeof builder>, serial: string, request: WorkerConnectRequest, ports: number[], processorEndpoint: string) {
     const common = [
         '--serial', serial,
         '--provider', argv.name,
@@ -433,10 +437,10 @@ export const workerCommand = function(argv, serial: string, request: WorkerConne
 }
 
 // The serials of the emulators the provider runs, in the order of --emulator-avd
-export const emulatorSerials = (argv: any): string[] =>
+export const emulatorSerials = (argv: {emulatorAvd?: string[]}): string[] =>
     (argv.emulatorAvd ?? []).map((_avd: string, index: number) => emulatorSerial(FIRST_CONSOLE_PORT + index * 2))
 
-export const handler = function(argv: any) {
+export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
     const cli = path.resolve(import.meta.dirname, '..')
     function range(from: number, to: number) {
         const items: number[] = []
@@ -445,7 +449,7 @@ export const handler = function(argv: any) {
         }
         return items
     }
-    return provider({
+     await (provider({
         name: argv.name,
         killTimeout: 30000,
         ports: range(argv.minPort, argv.maxPort),
@@ -463,9 +467,9 @@ export const handler = function(argv: any) {
         filter: function(serial) {
             return argv.serial === undefined || argv.serial.length === 0 || argv.serial.indexOf(serial) !== -1
         },
-        allowRemote: argv.allowRemote,
+        allowRemote: argv.allowRemote ?? false,
         fork: function(serial, ports, processorEndpoint, overrides) {
-            return fork(cli, deviceArgs(argv, serial, ports, processorEndpoint, overrides))
+            return fork(cli, deviceArgs(argv, serial, ports, processorEndpoint, overrides).map(String))
         },
         forkWorker: function(serial, request, ports, processorEndpoint) {
             const {args, env} = workerCommand(argv, serial, request, ports, processorEndpoint)
@@ -486,5 +490,5 @@ export const handler = function(argv: any) {
             port: argv.apiPort,
             recoveryTimeoutMs: argv.apiRecoveryTimeout * 1000
         } : null
-    })
+    })); return
 }

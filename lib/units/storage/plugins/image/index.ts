@@ -1,5 +1,7 @@
 import http from 'http'
 import express from 'express'
+import type {Readable} from 'node:stream'
+import {errorStack} from '../../../../util/validation.js'
 import logger from '../../../../util/logger.js'
 import * as requtil from '../../../../util/requtil.js'
 import parseCrop from './param/crop.js'
@@ -16,14 +18,14 @@ export interface ImagePluginOptions {
     // serves only GET requests and keeps no session.
     ssid?: string
     secret?: string
-    [key: string]: any
+    cacheDir?: string
 }
 
 export default function(options: ImagePluginOptions): void {
     const log = logger.createLogger('storage:plugins:image')
     const app = express()
     const server = http.createServer(app)
-    // eslint-disable-next-line new-cap
+
     const route = express.Router()
     app.use(rateLimitConfig)
     app.set('strict routing', true)
@@ -34,19 +36,19 @@ export default function(options: ImagePluginOptions): void {
         const orig = `/s/blob/${req.params.id}/${req.params.name}`
         log.info('Transforming image %s', orig)
         return get(orig, options, req)
-            .then((stream: NodeJS.ReadableStream) => transform(stream, {
-                crop: parseCrop(req.query.crop),
-                gravity: parseGravity(req.query.gravity)
+            .then((stream: Readable) => transform(stream, {
+                crop: parseCrop(typeof req.query.crop === 'string' ? req.query.crop : undefined),
+                gravity: parseGravity(typeof req.query.gravity === 'string' ? req.query.gravity : undefined)
             }))
-            .then((out: NodeJS.ReadableStream) => {
+            .then((out: Readable) => {
                 res.status(200)
                 if (typeof req.query.download !== 'undefined') {
                     res.set('Content-Disposition', 'attachment; filename="' + req.params.name.replace(/["\\]/g, '_') + '"')
                 }
                 out.pipe(res)
             })
-            .catch((err: any) => {
-                log.error('Unable to transform resource "%s": %s', req.params.id, err?.stack)
+            .catch((err: unknown) => {
+                log.error('Unable to transform resource "%s": %s', req.params.id, errorStack(err))
                 res.status(500)
                     .json({
                         success: false

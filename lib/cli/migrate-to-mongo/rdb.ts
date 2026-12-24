@@ -1,109 +1,81 @@
 import r from 'rethinkdb'
-import logger from '../../util/logger.js'
 import lifecycle from '../../util/lifecycle.js'
+import logger from '../../util/logger.js'
 import srv from '../../util/srv.js'
-const db = Object.create(null)
+
 const log = logger.createLogger('rdb')
-function connect() {
-    let options = {
-        // These environment variables are exposed when we --link to a
-        // RethinkDB container.
-        url: process.env.RETHINKDB_PORT_28015_TCP || 'tcp://127.0.0.1:28015',
-        db: process.env.RETHINKDB_ENV_DATABASE || 'stf',
-        authKey: process.env.RETHINKDB_ENV_AUTHKEY,
-        adbPortsRange: process.env.adbPortsRange || '29000-29999'
-    }
-    return srv.resolve(options.url)
-        .then(function(records) {
-            function next() {
-                let record = records.shift()
-                if (!record) {
-                    throw new Error('No hosts left to try')
-                }
-                log.info('Connecting to %s:%s', record.name, String(record.port))
-                return r.connect({
-                    host: record.name,
-                    port: record.port,
-                    db: options.db,
-                    authKey: options.authKey
-                })
-                    .catch(r.Error.RqlDriverError, function() {
-                        log.info('Unable to connect to %s:%s', record.name, String(record.port))
-                        return next()
-                    })
+
+async function openConnection(): globalThis.Promise<r.Connection> {
+    const records = await srv.resolve(process.env.RETHINKDB_PORT_28015_TCP || 'tcp://127.0.0.1:28015')
+    for (const record of records) {
+        log.info('Connecting to %s:%d', record.name, record.port)
+        try {
+            const options: r.ConnectionOptions & {authKey: string} = {
+                host: record.name,
+                port: Number(record.port),
+                db: process.env.RETHINKDB_ENV_DATABASE || 'stf',
+                authKey: process.env.RETHINKDB_ENV_AUTHKEY || ''
             }
-            return next()
-        })
-}
-// Export connection as a Promise
-db.connect = function() {
-    let connection
-    const queue: {resolve: (conn: any) => void, reject: (err: unknown) => void}[] = []
-    let goingDown = false
-    lifecycle.observe(function() {
-        goingDown = true
-        if (connection) {
-            return connection.close()
+            return await r.connect(options)
         }
+        catch (error) {
+            if (!(error instanceof Error) || !['ReqlDriverError', 'RqlDriverError'].includes(error.name)) {
+                throw error
+            }
+            log.info('Unable to connect to %s:%d', record.name, record.port)
+        }
+    }
+    throw new Error('No hosts left to try')
+}
+
+function connect(): Promise<r.Connection> {
+    let connection: r.Connection | null = null
+    const queue: ((connection: r.Connection) => void)[] = []
+    let goingDown = false
+    lifecycle.observe(() => {
+        goingDown = true
+        return connection?.close()
     })
-    function createConnection() {
-        return connect()
-            .then(function(conn) {
-                connection = conn
-                conn.on('close', function closeListener() {
-                    log.warn('Connection closed')
-                    connection = null
-                    conn.removeListener('close', closeListener)
-                    if (!goingDown) {
-                        createConnection()
-                    }
-                })
-                queue.splice(0).forEach(function(resolver) {
-                    resolver.resolve(conn)
-                })
-                return conn
+    function createConnection(): void {
+        void openConnection().then(conn => {
+            connection = conn
+            conn.on('close', () => {
+                if (connection !== conn) {
+                    return
+                }
+                log.warn('Connection closed')
+                connection = null
+                if (!goingDown) {
+                    createConnection()
+                }
             })
-            .catch(function(err) {
-                log.fatal(err.message)
-                lifecycle.fatal()
-            })
+            queue.splice(0).forEach(resolve => resolve(conn))
+        }).catch((error: unknown) => {
+            log.fatal(error instanceof Error ? error.message : String(error))
+            lifecycle.fatal()
+        })
     }
     createConnection()
-    return new Promise(function(resolve, reject) {
+    return new Promise(resolve => {
         if (connection) {
             resolve(connection)
         }
         else {
-            queue.push({
-                resolve: resolve,
-                reject: reject
-            })
+            queue.push(resolve)
         }
     })
 }
-// Verifies that we can form a connection. Useful if it's necessary to make
-// sure that a handler doesn't run at all if the database is on a break. In
-// normal operation connections are formed lazily. In particular, this was
-// an issue with the processor unit, as it started processing messages before
-// it was actually truly able to save anything to the database. This lead to
-// lost messages in certain situations.
-db.ensureConnectivity = function(fn) {
-    return function(...args) {
-        return db.connect().then(function() {
-            return fn(...args)
-        })
-    }
+
+function ensureConnectivity<Args extends unknown[], Result>(fn: (...args: Args) => Result) {
+    return (...args: Args) => connect().then(() => fn(...args))
 }
-// Close connection, we don't really care if it hasn't been created yet or not
-db.close = function() {
-    return db.connect().then(function(conn) {
-        return conn.close()
-    })
+
+function close() {
+    return connect().then(connection => connection.close())
 }
-// Small utility for running queries without having to acquire a connection
-db.run = function(q, options) {
-    return db.connect().then(function(conn) {
-        return q.run(conn, options)
-    })
+
+function run<Result>(query: r.Operation<Result>, options?: r.OperationOptions): Promise<Result> {
+    return connect().then(connection => options ? query.run(connection, options) : query.run(connection))
 }
-export default db
+
+export default {connect, ensureConnectivity, close, run}

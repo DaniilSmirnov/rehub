@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
-import { createColumnHelper } from '@tanstack/react-table'
+
 
 import { getNetworkString } from '@/components/ui/device-table/helpers'
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
 import { isRootGroup } from '@/lib/utils/is-root-group.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { useAddDeviceToGroup } from '@/lib/hooks/use-add-device-to-group.hook'
@@ -28,7 +29,7 @@ export const GroupDevicesTable = observer(() => {
   const groupItemService = useInjection(CONTAINER_IDS.groupItemService)
   const { devicesQueryResult } = groupItemService
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<DataWithGroupStatus<GroupDevice>>[]>(
     () => [
       columnHelper.accessor((row) => row.isInGroup, {
         id: GroupDevicesColumnIds.IS_IN_GROUP,
@@ -57,7 +58,7 @@ export const GroupDevicesTable = observer(() => {
             }}
           />
         ),
-        cell: ({ getValue, row }) => {
+        cell: ({ row, getValue }) => {
           const { serial } = row.original
 
           return (
@@ -160,7 +161,7 @@ export const GroupDevicesTable = observer(() => {
       }),
     ],
     [devicesQueryResult]
-  ) as ColumnDef<DataWithGroupStatus<GroupDevice>>[]
+  )
 
   return (
     <GroupTable

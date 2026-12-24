@@ -228,7 +228,7 @@ stf local --need-scrcpy
 
 - The browser decodes the stream with WebCodecs: a recent Chrome, Edge, Safari or Firefox, over HTTPS (or `localhost`).
 - `--scrcpy-bit-rate` sets the video bit rate at quality 80, the top of the quality slider (default 4 Mbit/s); lower qualities scale it down, and changing the quality restarts the stream. `--screen-frame-rate` caps the frame rate.
-- The Docker image ships the scrcpy server. Elsewhere, download it once with `node scripts/fetch-scrcpy-server.mjs`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
+- The Docker image ships the scrcpy server. Elsewhere, download it once with `node --import tsx scripts/fetch-scrcpy-server.mts`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
 
 ## Testing
 
@@ -247,3 +247,26 @@ If you still have questions try to [![Ask DeepWiki](https://deepwiki.com/badge.s
 For licensing information, please see [LICENSE](LICENSE).
 
 Copyright © 2024 V Kontakte LLC. Licensed under the Apache License 2.0 (see the [LICENSE](LICENSE) file for the full list of copyright holders).
+
+### Android device audio
+
+The Android device toolbar has a **Listen to device** button. It starts a separate,
+shared audio-only scrcpy session on demand; enabling audio does not restart video
+and also works when the screen uses minicap. Only the device session owner can
+listen. Muting, leaving the page, hiding the browser tab, or ending/changing the
+device lease stops playback and releases capture when the last listener leaves.
+
+The provider must have the bundled scrcpy server available (see above). Android
+11 or newer is required; unlock Android 11 before enabling audio. Device/app audio
+capture restrictions still apply; call audio is not guaranteed. The `output` source
+redirects captured playback away from the phone's speaker while capture is active.
+iOS audio and forwarding microphone audio to the device are not implemented here.
+
+Audio travels through an authenticated WebSocket at the display URL with
+`audio=1`, using the same access-token subprotocol as video. After `auth_success`,
+`audio_start` announces `pcm-s16le`, 48000 Hz, two interleaved channels. Each binary
+message contains complete PCM frames. Web Audio plays it after the user's click;
+no browser audio-codec extension is needed. PCM costs approximately 1.54 Mbit/s
+per listener before transport overhead. Playback queues are bounded and slow
+listeners are disconnected instead of accumulating delayed audio. Audio has its
+own playback clock and is not precisely synchronized with screen video.

@@ -1,3 +1,5 @@
+import {isRecord} from '../../../util/validation.js'
+import { NamedError } from '../../../util/named-error.js'
 /*
  * Body of `POST /api/v1/remote-devices`. Only `host` and `port` are required;
  * every other field may be omitted, null or empty.
@@ -22,7 +24,7 @@ export interface ConnectRequest {
     webhook?: string
 }
 
-export class ValidationError extends Error {}
+export class ValidationError extends NamedError {}
 
 const isAbsent = (value: unknown) => value === undefined || value === null || value === ''
 
@@ -64,7 +66,8 @@ const parseEmails = (value: unknown) => {
     return [...new Set(emails)]
 }
 
-export const parseConnectRequest = (body: any): ConnectRequest => {
+export const parseConnectRequest = (body: unknown): ConnectRequest => {
+    if (!isRecord(body)) {throw new ValidationError('Request body must be an object')}
     const host = optionalString(body?.host)
     if (!host) {
         throw new ValidationError('"host" is required')
@@ -130,15 +133,16 @@ export interface WorkerConnectRequest {
 const SERIAL = /^[\w.:-]{1,128}$/
 
 /* `type` absent or "adb": an `adb connect` device; otherwise one of WORKER_DEVICE_TYPES */
-export const requestType = (body: any): 'adb' | WorkerDeviceType => {
-    const type = optionalString(body?.type)?.toLowerCase() ?? 'adb'
+export const requestType = (body: unknown): 'adb' | WorkerDeviceType => {
+    const type = optionalString(isRecord(body) ? body.type : undefined)?.toLowerCase() ?? 'adb'
     if (type !== 'adb' && !WORKER_DEVICE_TYPES.includes(type as WorkerDeviceType)) {
         throw new ValidationError(`"type" must be one of: adb, ${WORKER_DEVICE_TYPES.join(', ')}`)
     }
     return type as 'adb' | WorkerDeviceType
 }
 
-export const parseWorkerConnectRequest = (body: any): WorkerConnectRequest => {
+export const parseWorkerConnectRequest = (body: unknown): WorkerConnectRequest => {
+    if (!isRecord(body)) {throw new ValidationError('Request body must be an object')}
     const type = requestType(body)
     if (type === 'adb') {
         throw new ValidationError('"type" must be a worker device type')

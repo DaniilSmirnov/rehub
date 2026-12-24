@@ -136,7 +136,7 @@ export class ReverseForwards {
     /** Check whether `local` is in the allow-list (used before sending A_OPEN). */
     isLocalConfigured(local: string): boolean {
         for (const v of this.byRemote.values()) {
-            if (v === local) return true
+            if (v === local) {return true}
         }
         return false
     }

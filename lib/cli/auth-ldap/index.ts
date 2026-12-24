@@ -1,15 +1,15 @@
-import type {Argv} from 'yargs'
 import ldap from '../../units/auth/ldap.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'auth-ldap'
 export const describe = 'Start an LDAP auth unit.'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
             alias: 'a',
             describe: 'URL to the app unit.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('ldap-bind-credentials', {
             describe: 'LDAP bind credentials.',
@@ -30,17 +30,18 @@ export const builder = function(yargs: Argv) {
             describe: 'LDAP search DN.',
             type: 'string',
             default: process.env.LDAP_SEARCH_DN,
-            demand: true
+            demandOption: true
         })
         .option('ldap-search-field', {
             describe: 'LDAP search field.',
             type: 'string',
             default: process.env.LDAP_SEARCH_FIELD,
-            demand: true
+            demandOption: true
         })
         .option('ldap-search-scope', {
             describe: 'LDAP search scope.',
             type: 'string',
+            choices: ['sub', 'base', 'one'] as const,
             default: process.env.LDAP_SEARCH_SCOPE || 'sub'
         })
         .option('ldap-search-filter', {
@@ -52,20 +53,20 @@ export const builder = function(yargs: Argv) {
             alias: 't',
             describe: 'LDAP timeout.',
             type: 'number',
-            default: process.env.LDAP_TIMEOUT || 1000
+            default: Number(process.env.LDAP_TIMEOUT || 1000)
         })
         .option('ldap-url', {
             alias: 'u',
             describe: 'URL to the LDAP server (e.g. `ldap://127.0.0.1`).',
             type: 'string',
             default: process.env.LDAP_URL,
-            demand: true
+            demandOption: true
         })
         .option('ldap-username-field', {
             describe: 'LDAP username field.',
             type: 'string',
             default: process.env.LDAP_USERNAME_FIELD || 'cn',
-            demand: true
+            demandOption: true
         })
         .option('ldap-privilege-mapping', {
             describe: 'LDAP group to privilege mapping in JSON format (e.g. \'{"admin_group":"admin","user_group":"user"}\').',
@@ -76,7 +77,7 @@ export const builder = function(yargs: Argv) {
             alias: 'p',
             describe: 'The port to bind to.',
             type: 'number',
-            default: process.env.PORT || 7120
+            default: Number(process.env.PORT || 7120)
         })
         .option('secret', {
             alias: 's',
@@ -85,7 +86,7 @@ export const builder = function(yargs: Argv) {
             'it safe.',
             type: 'string',
             default: process.env.SECRET,
-            demand: true
+            demandOption: true
         })
         .option('ssid', {
             alias: 'i',
@@ -111,7 +112,7 @@ export const builder = function(yargs: Argv) {
         'deprecated.')
 }
 // What the auth unit takes, from the command line
-export const options = (argv: any) => ({
+export const options = (argv: CommandArguments<typeof builder>) => ({
     port: argv.port,
     secret: argv.secret,
     ssid: argv.ssid,
@@ -127,7 +128,7 @@ export const options = (argv: any) => ({
         },
         search: {
             dn: argv.ldapSearchDn,
-            scope: argv.ldapSearchScope,
+            scope: ldapSearchScope(argv.ldapSearchScope),
             objectClass: argv.ldapSearchClass,
             field: argv.ldapSearchField,
             filter: argv.ldapSearchFilter
@@ -139,6 +140,13 @@ export const options = (argv: any) => ({
     }
 })
 
-export const handler = function(argv: any) {
-    return ldap(options(argv))
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await ldap(options(argv))
+}
+
+function ldapSearchScope(value: string): 'sub' | 'base' | 'one' {
+    if (value === 'sub' || value === 'base' || value === 'one') {
+        return value
+    }
+    throw new Error('Invalid LDAP search scope: ' + value)
 }

@@ -1,4 +1,5 @@
 import passport from 'passport'
+import type {VerifyCallback} from 'passport-oauth2'
 import logger from '../../../util/logger.js'
 import * as urlutil from '../../../util/urlutil.js'
 import * as jwtutil from '../../../util/jwtutil.js'
@@ -6,13 +7,21 @@ import Strategy from './strategy.js'
 import {isEmailAllowed} from './email.js'
 import {ONE_DAY} from '../../../util/apiutil.js'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from '../common.js'
+import type {AuthWebOptions} from '../types.js'
+import type {OAuth2Profile} from './email.js'
 
 const log = logger.createLogger('auth-oauth2')
 
-export function oauth2Strategy(options: any): AuthStrategy {
+export interface OAuth2AuthOptions extends AuthWebOptions {
+    // Only e-mail addresses of this domain may sign in, when set
+    domain?: string
+    oauth: ConstructorParameters<typeof Strategy>[0]
+}
+
+export function oauth2Strategy(options: OAuth2AuthOptions): AuthStrategy {
     const router = strategyRouter()
-    const verify = (_accessToken: string, _refreshToken: string, profile: any, done: (err: unknown, user?: any) => void) => {
-        done(null, profile)
+    const verify = (_accessToken: string, _refreshToken: string, profile: unknown, done: VerifyCallback) => {
+        done(null, profile as Express.User)
     }
     passport.use(new Strategy(options.oauth, verify) as unknown as passport.Strategy)
     // Every request under /auth/oauth starts or completes a login
@@ -20,8 +29,8 @@ export function oauth2Strategy(options: any): AuthStrategy {
         failureRedirect: '/auth/oauth/',
         session: false
     }))
-    router.get('/auth/oauth/callback', (req: any, res) => {
-        const user = req.user
+    router.get('/auth/oauth/callback', (req, res) => {
+        const user = req.user as OAuth2Profile | undefined
         if (isEmailAllowed(user, options.domain)) {
             res.redirect(urlutil.addParams(options.appUrl, {
                 jwt: jwtutil.encode({
@@ -45,8 +54,8 @@ export function oauth2Strategy(options: any): AuthStrategy {
     return {name: 'oauth2', label: 'OAuth 2.0', loginPath: '/auth/oauth/', router, needsDb: true}
 }
 
-export const createApp = (options: any) =>
+export const createApp = (options: OAuth2AuthOptions) =>
     createAuthApp({...options, unitName: 'auth-oauth2', strategies: [oauth2Strategy(options)]})
 
-export default (options: any) =>
+export default (options: OAuth2AuthOptions & {port: number}) =>
     startAuthServer({...options, unitName: 'auth-oauth2', strategies: [oauth2Strategy(options)]})

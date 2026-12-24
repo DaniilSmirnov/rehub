@@ -1,7 +1,9 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import logger from '../../../util/logger.js'
-import {deviceSerial, type ADBObserver} from '../ADBObserver.js'
-import type {ConnectRequest} from './request.js'
-import {WebhookHub} from './webhooks.js'
+import { NamedError } from '../../../util/named-error.js'
+import { deviceSerial,type ADBObserver } from '../ADBObserver.js'
+import type { ConnectRequest } from './request.js'
+import { WebhookHub } from './webhooks.js'
 
 const log = logger.createLogger('provider:remote-devices')
 
@@ -51,7 +53,7 @@ export type LossReason = 'connection_lost' | 'stuck'
 /* Why a device that failed to recover is disconnected */
 export type RecoveryFailure = 'offline' | 'worker_failed'
 
-export class ConflictError extends Error {}
+export class ConflictError extends NamedError {}
 
 export interface RemoteDeviceManagerOptions {
     providerName: string
@@ -316,12 +318,12 @@ export class RemoteDeviceManager {
         this.webhooks.emit(device.serial, 'device.connected')
     }
 
-    private async failConnect(device: RemoteDeviceEntry, err: any, isCurrent: () => boolean) {
+    private async failConnect(device: RemoteDeviceEntry, err: unknown, isCurrent: () => boolean) {
         if (!isCurrent()) {
             return
         }
 
-        const reason = err?.message || String(err)
+        const reason = formatCaughtError(err)
         log.warn('Unable to connect remote device "%s": %s', device.serial, reason)
         await this.release(device.serial, {reason}, 'device.connect_failed')
     }
@@ -378,15 +380,15 @@ export class RemoteDeviceManager {
         try {
             await this.removeWorker(device.serial)
         }
-        catch (err: any) {
-            log.error('Error removing worker of remote device "%s": %s', device.serial, err?.message || err)
+        catch (err: unknown) {
+            log.error('Error removing worker of remote device "%s": %s', device.serial, formatCaughtError(err) || err)
         }
 
         try {
             await this.tracker.disconnect(device.host, device.port)
         }
-        catch (err: any) {
-            log.warn('Unable to disconnect remote device "%s": %s', device.serial, err?.message || err)
+        catch (err: unknown) {
+            log.warn('Unable to disconnect remote device "%s": %s', device.serial, formatCaughtError(err) || err)
         }
     }
 }

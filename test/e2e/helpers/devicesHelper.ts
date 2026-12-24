@@ -1,11 +1,12 @@
 import { generateAdminToken } from './tokensHelper'
 import playwrightConfig from '../playwright.config';
+import { readJson, type DeviceResponse, type DevicesResponse } from './api'
 
 const baseUrl = playwrightConfig?.use?.baseURL
 
 export async function generateDevice(number: string) {
     const token = await generateAdminToken()
-    let devicesResp = await fetch(`${baseUrl}/api/v1/devices/fake?number=${number}`, {
+    const devicesResp = await fetch(`${baseUrl}/api/v1/devices/fake?number=${number}`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${token}`,
@@ -16,16 +17,16 @@ export async function generateDevice(number: string) {
 
 export async function removeAllDevices() {
     const token = await generateAdminToken()
-    let devicesResp = await fetch(`${baseUrl}/api/v1/devices`, {
+    const devicesResp = await fetch(`${baseUrl}/api/v1/devices`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${token}`,
         }
     });
-    let devicesJson = await devicesResp.json()
+    const devicesJson = await readJson<DevicesResponse>(devicesResp)
     if (devicesJson.devices.length > 0) {
         for (const device of devicesJson.devices) {
-            let deviceDeleteResp = await fetch(`${baseUrl}/api/v1/devices/${device.serial}`, {
+            const deviceDeleteResp = await fetch(`${baseUrl}/api/v1/devices/${device.serial}`, {
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -40,7 +41,7 @@ export async function removeAllDevices() {
 
 export async function freeDevice(serial: string) {
     const token = await generateAdminToken()
-    let devicesResp = await fetch(`${baseUrl}/api/v1/user/devices/${serial}`, {
+    const devicesResp = await fetch(`${baseUrl}/api/v1/user/devices/${serial}`, {
         method: 'DELETE',
         headers: {
             'Authorization': `Bearer ${token}`,
@@ -81,9 +82,8 @@ export async function isDeviceInUse(serial: string): Promise<boolean> {
         return false
     }
 
-    const deviceData = await response.json()
-    const device = deviceData.device
+    const {device} = await readJson<DeviceResponse>(response)
 
     // Device is not in use if it's not being used and has no owner
-    return device.using && device.owner && device.present && device.ready
+    return Boolean(device.using && device.owner && device.present && device.ready)
 }

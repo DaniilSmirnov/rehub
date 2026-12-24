@@ -1,9 +1,9 @@
 import syrup from '@devicefarmer/stf-syrup'
 import wireutil from '../../../wire/util.js'
-import transport from '../../base-device/support/transport.js'
+import { DeviceDisplayMessage,DeviceIdentityMessage,DevicePhoneMessage,ProbeMessage } from '../../../wire/wire.js'
 import router from '../../base-device/support/router.js'
+import transport from '../../base-device/support/transport.js'
 import identity from './util/identity.js'
-import {DeviceDisplayMessage, DeviceIdentityMessage, DevicePhoneMessage, ProbeMessage} from '../../../wire/wire.js'
 
 // Answers the processor's probe with what the Android device is. The channel and readiness
 // come from the shared base-device solo plugin.
@@ -11,7 +11,7 @@ export default syrup.serial()
     .dependency(transport)
     .dependency(router)
     .dependency(identity)
-    .define((options: {serial: string}, transport: any, router: any, identity: any) => {
+    .define((options, transport, router, identity) => {
         router.on(ProbeMessage, () => {
             transport.send([
                 wireutil.global,

@@ -1,13 +1,17 @@
-import os from 'os'
-import util from 'util'
-import path from 'path'
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import Promise from 'bluebird'
+import os from 'os'
+import path from 'path'
+import util from 'util'
 import logger from '../../util/logger.js'
 import * as procutil from '../../util/procutil.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'local [serial..]'
 export const describe = 'Start a complete local development environment.'
-export const builder = function(yargs) {
+export const builder = function(yargs: import("yargs").Argv) {
+    const defaultSerials: string[] = []
     return yargs
+        .positional('serial', {type: 'string', array: true, default: defaultSerials})
         .env('DH')
         .option('adb-host', {
             describe: 'The ADB server host.',
@@ -131,7 +135,7 @@ export const builder = function(yargs) {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
             'e.g. "--cleanup-folder /sdcard/Download /data/local/tmp". Can be given several times. ' +
             'System folders are refused.',
-            type: 'array',
+            type: 'string', array: true,
             default: []
         })
         .option('group-timeout', {
@@ -157,7 +161,7 @@ export const builder = function(yargs) {
             describe: 'Whether to mute master volume.',
             choices: ['always', 'inuse', 'never'],
             default: 'never',
-            coerce: val => {
+            coerce: (val: boolean ) => {
                 if (val === true) {
                     return 'inuse' // For backwards compatibility.
                 }
@@ -221,7 +225,7 @@ export const builder = function(yargs) {
         })
         .option('serial', {
             describe: 'Only use devices with these serial numbers.',
-            type: 'array'
+            type: 'string', array: true
         })
         .option('storage-options', {
             describe: 'JSON array of options to pass to the storage unit.',
@@ -257,7 +261,7 @@ export const builder = function(yargs) {
             describe: 'The initial size to use for the experimental VNC server.',
             type: 'string',
             default: '600x800',
-            coerce: function(val) {
+            coerce: function(val: string) {
                 return val.split('x').map(Number)
             }
         })
@@ -320,13 +324,13 @@ export const builder = function(yargs) {
         'underscores and prefixing it with `DH_` (e.g. ' +
         '`DH_ALLOW_REMOTE`).')
 }
-export const handler = function(argv) {
-    const log = logger.createLogger('cli:local')
+export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
+    let log = logger.createLogger('cli:local')
     // Each forked process waits for signals to stop, and so we run over the
     // default limit of 10. So, it's not a leak, but a refactor wouldn't hurt.
     process.setMaxListeners(20)
     const __filename = import.meta.dirname
-    const stages = [
+    const stages: (string | number | boolean)[][][] = [
         [ // stage 0
             [
                 'migrate'
@@ -361,7 +365,7 @@ export const handler = function(argv) {
                 }[argv.authType] || argv.authType),
                 '--websocket-url', argv.websocketUrl || util.format('http://%s:%d/', argv.publicIp, argv.websocketPort)
             ].concat((function() {
-                const extra: string[] = []
+                let extra: string[] = []
                 if (argv.userProfileUrl) {
                     extra.push('--user-profile-url', argv.userProfileUrl)
                 }
@@ -473,20 +477,20 @@ export const handler = function(argv) {
     }
 
     async function run() {
-        const procs: any[] = []
+        const procs: ReturnType<typeof procutil.fork>[] = []
         function shutdown() {
             log.info('Shutting down all child processes')
             return Promise.all(
-                procs.map(proc => proc.cancel().catch(() => {}))
+                procs.map(proc => {proc.cancel(); return proc.catch(() => {})})
             )
         }
         for (const stage of stages) {
-            const forks = stage.map((args) => procutil.fork(path.join(__filename, '../index.js'), args))
+            const forks = stage.map((args) => procutil.fork(path.join(__filename, '../index.js'), args.map(String)))
             procs.push(...forks)
             await Promise.all(forks).timeout(5000).catch(Promise.TimeoutError, () => {
                 log.info('Timeout exceded, moving on to next stage')
-            }).catch((err: any) => {
-                log.fatal('Child process had an error: %s', err?.stack)
+            }).catch((err: unknown) => {
+                log.fatal('Child process had an error: %s', caughtErrorStack(err))
                 return shutdown()
                     .then(function() {
                         process.exit(1)
@@ -503,8 +507,8 @@ export const handler = function(argv) {
             .then(function() {
                 process.exit(0)
             })
-            .catch(function(err: any) {
-                log.fatal('Child process had an error: %s', err?.stack)
+            .catch(function(err: unknown) {
+                log.fatal('Child process had an error: %s', caughtErrorStack(err))
                 return shutdown()
                     .then(function() {
                         process.exit(1)

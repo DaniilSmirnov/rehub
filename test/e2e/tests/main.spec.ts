@@ -10,13 +10,13 @@ test.describe('Main page tests', () => {
         await deviceHubMainPage.goto()
     })
 
-    test('open settings page by click in header', async({page}) => {
+    test('open settings page by click in header', async() => {
         const settingPage = await deviceHubMainPage.openSettings()
         await settingPage.isPageDisplayed()
     })
 
     test.describe('Tests with devices', () => {
-        test('check that page is fully displayed with devices', async({page}) => {
+        test('check that page is fully displayed with devices', async() => {
             await deviceHubMainPage.isPageFullyDisplayedWithDevices()
         })
 
@@ -25,7 +25,7 @@ test.describe('Main page tests', () => {
             try {
                 const deviceHubMainPage = new DeviceHubMainPage(page)
 
-                let devicePage = await deviceHubMainPage.useDevice(deviceSerial)
+                const devicePage = await deviceHubMainPage.useDevice(deviceSerial)
                 await devicePage.pageHeader.openDevicesListButton.click()
 
                 await deviceHubMainPage.isPageDisplayed()

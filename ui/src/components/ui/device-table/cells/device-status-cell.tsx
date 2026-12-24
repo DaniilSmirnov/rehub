@@ -5,6 +5,7 @@ import { useInjection } from 'inversify-react'
 import { Button, Tooltip } from '@vkontakte/vkui'
 import { Icon16WarningTriangle } from '@vkontakte/icons'
 
+import { DeviceDiagnosticsButton } from '@/components/ui/device-diagnostics/device-diagnostics'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
 import { DeviceState } from '@/types/enums/device-state.enum'
@@ -16,11 +17,12 @@ import type { ListDevice } from '@/types/list-device.type'
 
 type DeviceStatusCellProps = {
   serial: ListDevice['serial']
+  platform?: string
   deviceState: DeviceState
   quarantineReason?: string
 }
 
-export const DeviceStatusCell = memo(({ serial, deviceState, quarantineReason }: DeviceStatusCellProps) => {
+export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantineReason }: DeviceStatusCellProps) => {
   const { t } = useTranslation()
 
   const deviceDisconnection = useInjection(CONTAINER_IDS.deviceDisconnection)
@@ -108,6 +110,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState, quarantineReason }:
           />
         </Tooltip>
       </ConditionalRender>
+      {(platform === 'Android' || platform === 'iOS') && <DeviceDiagnosticsButton serial={serial} />}
     </>
   )
 })

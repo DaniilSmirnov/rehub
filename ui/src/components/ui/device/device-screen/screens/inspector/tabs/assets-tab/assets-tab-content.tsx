@@ -31,7 +31,7 @@ export const AssetsTabContent = observer<AssetsTabContentProps>(
           id: asset.url,
           name: extractFilename(asset.url),
           subtitle: asset.mimeType,
-          data: { url: asset.url, mimeType: asset.mimeType } as { url: string; mimeType: string },
+          data: { url: asset.url, mimeType: asset.mimeType },
         })),
       [assetsList]
     )
@@ -49,7 +49,7 @@ export const AssetsTabContent = observer<AssetsTabContentProps>(
     }
 
     const renderAssetItem = (item: ScreenListItem) => {
-      const url = (item.data as { url: string }).url
+      const url = item.id
       const isDownloading = downloadingAsset === url
       const isDisabled = downloadingAsset !== null
 

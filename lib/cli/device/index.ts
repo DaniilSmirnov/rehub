@@ -1,8 +1,9 @@
-import type {Argv} from 'yargs'
-import device from '../../units/device/index.js'
+import {hostname} from 'os'
 import ip from 'my-local-ip'
+import device from '../../units/device/index.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'device'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
     return yargs
         .env('DH')
         .option('adb-host', {
@@ -40,8 +41,9 @@ export const builder = function(yargs: Argv) {
         .option('cleanup-clear-packages', {
             describe: 'Packages whose data is cleared (pm clear) during cleanup, ' +
             'e.g. "--cleanup-clear-packages com.android.chrome". System packages are refused.',
-            type: 'array',
-            default: []
+            type: 'string',
+            array: true,
+            default: [] as string[]
         })
         .option('cleanup-reset-settings', {
             describe: 'Whether to reset font size, animation scales and rotation during cleanup.',
@@ -63,19 +65,19 @@ export const builder = function(yargs: Argv) {
             describe: 'Folder on the device whose contents are removed during cleanup, ' +
             'e.g. "--cleanup-folder /sdcard/Download /data/local/tmp". Can be given several times. ' +
             'System folders are refused.',
-            type: 'array',
+            type: 'string', array: true,
             default: []
         })
         .option('connect-port', {
             describe: 'Port allocated to adb connections.',
             type: 'number',
-            demand: true
+            demandOption: true
         })
-        .option('connect-processor', {
+        .option('connect-processor', {type: 'string',
             alias: 'p',
             describe: 'Processor ZeroMQ ROUTER endpoint to connect to.',
             array: true,
-            demand: true
+            demandOption: true
         })
         .option('connect-url-pattern', {
             describe: 'The URL pattern to use for `adb connect`.',
@@ -109,7 +111,7 @@ export const builder = function(yargs: Argv) {
             describe: 'Whether to mute master volume.',
             choices: ['always', 'inuse', 'never'],
             default: 'never',
-            coerce: val => {
+            coerce: (val: boolean ) => {
                 if (val === true) {
                     return 'inuse' // For backwards compatibility.
                 }
@@ -122,23 +124,24 @@ export const builder = function(yargs: Argv) {
         .option('provider', {
             alias: 'n',
             describe: 'Name of the provider.',
-            type: 'string'
+            type: 'string',
+            default: hostname()
         })
         .option('public-ip', {
             describe: 'The IP or hostname to use in URLs.',
             type: 'string',
-            default: ip()
+            default: ip() || '127.0.0.1'
         })
         .option('screen-frame-rate', {
             describe: 'The frame rate (frames/s) to be used for screen transport on the network. ' +
             'Float value must be > 0.0 otherwise the default behavior is kept',
             type: 'number',
-            default: process.env.SCREEN_FRAME_RATE || 20
+            default: Number(process.env.SCREEN_FRAME_RATE || 20)
         })
         .option('screen-jpeg-quality', {
             describe: 'The JPG quality to use for the screen.',
             type: 'number',
-            default: process.env.SCREEN_JPEG_QUALITY || 80
+            default: Number(process.env.SCREEN_JPEG_QUALITY || 80)
         })
         .option('screen-grabber', {
             describe: 'The tool to be used for screen capture. ' +
@@ -155,7 +158,7 @@ export const builder = function(yargs: Argv) {
         .option('screen-port', {
             describe: 'Port allocated to the screen WebSocket.',
             type: 'number',
-            demand: true
+            demandOption: true
         })
         .option('screen-reset', {
             describe: 'Go back to home screen and reset screen rotation ' +
@@ -171,26 +174,26 @@ export const builder = function(yargs: Argv) {
         .option('serial', {
             describe: 'The USB serial number of the device.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('storage-url', {
             alias: 'r',
             describe: 'The URL to the storage unit.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('vnc-initial-size', {
             describe: 'The initial size to use for the experimental VNC server.',
             type: 'string',
             default: '600x800',
-            coerce: function(val) {
+            coerce: function(val: string) {
                 return val.split('x').map(Number)
             }
         })
         .option('vnc-port', {
             describe: 'Port allocated to VNC connections.',
             type: 'number',
-            demand: true
+            demandOption: true
         })
         .option('need-scrcpy', {
             describe: 'Stream the screen as H.264 with scrcpy instead of JPEG frames with minicap. ' +
@@ -202,17 +205,17 @@ export const builder = function(yargs: Argv) {
             describe: 'Video bit rate (bits/s) of the scrcpy screen stream at screen quality 80, ' +
             'the highest in the UI; lower qualities scale it down.',
             type: 'number',
-            default: process.env.SCRCPY_BIT_RATE || 4000000
+            default: Number(process.env.SCRCPY_BIT_RATE || 4000000)
         })
         .option('device-name', {
             describe: 'Device name.',
             type: 'string',
-            default: false
+            default: ''
         })
         .option('host', {
             describe: 'Provider hostname.',
             type: 'string',
-            demand: true,
+            demandOption: true,
             default: '127.0.0.1'
         })
         .option('url-without-adb-port', {
@@ -246,7 +249,7 @@ export const builder = function(yargs: Argv) {
         })
         .option('silent-allowed-email', {
             describe: 'Email allowed to access a silent device (repeatable; empty allows all authenticated users).',
-            type: 'array',
+            type: 'string', array: true,
             string: true,
             default: []
         })
@@ -256,14 +259,14 @@ export const builder = function(yargs: Argv) {
                 'it safe.',
             type: 'string',
             default: process.env.SECRET || 'kute kittykat',
-            demand: true
+            demandOption: true
         })
 }
-export const handler = function(argv: any) {
-    return device({
+export const handler = async function(argv: CommandArguments<typeof builder>): globalThis.Promise<void> {
+     await (device({
         silent: argv.silent,
         groupId: argv.groupId,
-        silentAllowedEmail: [...new Set(argv.silentAllowedEmail.map(email => email.trim()).filter(Boolean))],
+        silentAllowedEmail: [...new Set(argv.silentAllowedEmail.map((email ) => email.trim()).filter(Boolean))],
         serial: argv.serial,
         provider: argv.provider,
         publicIp: argv.publicIp,
@@ -307,5 +310,5 @@ export const handler = function(argv: any) {
         deviceCode: argv.deviceCode,
         secret: argv.secret,
         disableLogsOverWire: argv.disableLogsOverWire
-    })
+    })); return
 }

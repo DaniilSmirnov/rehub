@@ -89,7 +89,7 @@ docker compose -f docker-compose-vnc-e2e.yaml down --volumes --remove-orphans
 
 ```sh
 node .build/bin/stf.mjs local --without-provider --public-ip 127.0.0.1
-node test/e2e/vnc/fake-rfb.mjs
+node test/e2e/vnc/fake-rfb.ts
 node .build/bin/stf.mjs vnc-device \
   --serial vnc-e2e --device-name 'VNC E2E Desktop' --device-os Linux \
   --vnc-host 127.0.0.1 --vnc-port 5905 --screen-port 7409 \

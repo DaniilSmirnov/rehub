@@ -1,14 +1,14 @@
-import util from 'util'
 import syrup from '@devicefarmer/stf-syrup'
+import { Adb } from '@u4/adbkit'
 import semver from 'semver'
-import {vendor} from '../../../util/pathutil.js'
-import * as streamutil from '../../../util/streamutil.js'
+import util from 'util'
 import logger from '../../../util/logger.js'
-import {Adb} from '@u4/adbkit'
+import { vendor } from '../../../util/pathutil.js'
+import * as streamutil from '../../../util/streamutil.js'
 import adb from '../support/adb.js'
 export default syrup.serial()
     .dependency(adb)
-    .define(function(options: {serial: string}, adb: any) {
+    .define(function(options, adb) {
         const log = logger.createLogger('device:resources:service')
         // The messages of its protocol are in ./stfservice/wire.ts, generated from
         // vendor/STFService/wire.proto (npm run protoc)
@@ -27,7 +27,7 @@ export default syrup.serial()
         function getPath(): Promise<string> {
             log.info('Calling getPath()')
             return adb.getDevice(options.serial).shell(['pm', 'path', STFServiceResource.pkg])
-                .then(function(out: any) {
+                .then(function(out) {
                     return streamutil.findLine(out, (/^package:/))
                         .timeout(15000)
                         .then(function(line: string) {
@@ -42,7 +42,7 @@ export default syrup.serial()
                 .then(function(installedPath: string) {
                     log.info('Running version check')
                     return adb.getDevice(options.serial).shell(util.format("CLASSPATH='%s' exec app_process /system/bin '%s' --version 2>/dev/null", installedPath, STFServiceResource.main))
-                        .then(function(out: any) {
+                        .then(function(out) {
                             return streamutil.readAll(out)
                                 .timeout(10000)
                                 .then(function(buffer: Buffer) {
@@ -62,12 +62,13 @@ export default syrup.serial()
                         .then(function() {
                             log.info('Installed sucessfully')
                             return getPath()
-                        }).catch((e: any) => {
+                        }).catch((e: unknown) => {
                             log.error('INSTALLING ERROR' + e)
                         })
                 })
         }
-        function setPermission(path: string) {
+        function setPermission(path: string | void) {
+            if (!path) {throw new Error('STFService installation returned no path')}
             return adb.getDevice(options.serial).shell([
                 'pm', 'grant', STFServiceResource.pkg,
                 'android.permission.BLUETOOTH_CONNECT',

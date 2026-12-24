@@ -1,4 +1,5 @@
 import syrup from '@devicefarmer/stf-syrup'
+import Promise from 'bluebird'
 import logger from '../../../util/logger.js'
 import group from './group.js'
 import service from './service.js'

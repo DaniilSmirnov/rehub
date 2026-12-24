@@ -5,15 +5,22 @@
 import type {Request, Response} from 'express'
 import {recordAudit} from '../../../db/audit.js'
 
+interface AuditedUser {
+    email?: string
+    name?: string
+    privilege?: string
+}
+
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 export function auditApiRequest(req: Request, res: Response): void {
     if (READ_METHODS.has(req.method)) {
         return
     }
-    const operationId: string | undefined = (req as any).operationDoc?.operationId
+    // express-openapi puts the operation on the request; the security handler puts the user
+    const {operationDoc, user} = req as Request & {operationDoc?: {operationId?: string}, user?: AuditedUser}
+    const operationId = operationDoc?.operationId
     const params: Record<string, string> = {...req.params}
-    const user = (req as any).user
     const path = req.path
     res.once('finish', () => {
         void recordAudit({

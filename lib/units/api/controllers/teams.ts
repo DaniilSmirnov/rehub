@@ -1,28 +1,23 @@
-import * as apiutil from '../../../util/apiutil.js'
+import { Response } from 'express'
 import TeamModel from '../../../db/models/team/index.js'
-import {publishTeam} from '../../../util/apiutil.js'
-import util from 'util'
-import {v4 as uuidv4} from 'uuid'
+import * as apiutil from '../../../util/apiutil.js'
+import { publishTeam } from '../../../util/apiutil.js'
+import { compactId } from '../../../util/id.js'
+import type { ApiRequest } from '../types.js'
 
 
-async function getTeams(req, res) {
+async function getTeams(req: ApiRequest, res: Response) {
     const teams = await TeamModel.getTeams()
-    let response: any[] = []
-    teams?.forEach((team) => {
-        response.push(publishTeam(team))
-    })
+    const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'Teams Information', {teams: response})
 }
 
-function getTeamById(req, res) {
+function getTeamById(req: ApiRequest, res: Response) {
     const teamId = req.params.id
-    TeamModel.getTeamById(teamId)
+    return TeamModel.getTeamById(teamId)
         .then((team) => {
             if (!team) {
-                apiutil.respond(res, 400, 'Not Found')
-            }
-            if (team?.length === 0) {
-                apiutil.respond(res, 400, 'Not Found')
+                return apiutil.respond(res, 404, 'Not Found')
             }
             apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
         })
@@ -31,9 +26,9 @@ function getTeamById(req, res) {
         })
 }
 
-async function createTeam(req, res) {
-    const teamName = req.body.name ?? 'New_team_' + util.format('%s', uuidv4()).replace(/-/g, '')
-        
+async function createTeam(req: ApiRequest, res: Response) {
+    const teamName = req.body.name ?? 'New_team_' + compactId()
+
     let users = req.body.users
     let groups = req.body.groups
 
@@ -48,15 +43,15 @@ async function createTeam(req, res) {
     return apiutil.respond(res, 200, 'Team info (created)', {team: publishTeam(team)})
 }
 
-async function updateTeam(req, res) {
+async function updateTeam(req: ApiRequest, res: Response) {
     return groupBulkOperations(req, res, 'update')
 }
 
-async function removeFromTeam(req, res) {
+async function removeFromTeam(req: ApiRequest, res: Response) {
     return groupBulkOperations(req, res, 'delete')
 }
 
-async function groupBulkOperations(req, res, operation) {
+async function groupBulkOperations(req: ApiRequest, res: Response, operation: string) {
     const teamId = req.params.id
     let users = req.body.users
     let groups = req.body.groups
@@ -64,7 +59,7 @@ async function groupBulkOperations(req, res, operation) {
 
     let team = await TeamModel.getTeamById(teamId)
     if (!team) {
-        apiutil.respond(res, 400, 'Not Found')
+        return apiutil.respond(res, 404, 'Not Found')
     }
 
     if (!users) {
@@ -95,7 +90,7 @@ async function groupBulkOperations(req, res, operation) {
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
-async function removeUserFromTeam(req, res) {
+async function removeUserFromTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
     const email = req.params.email
 
@@ -105,7 +100,7 @@ async function removeUserFromTeam(req, res) {
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
-async function removeGroupFromTeam(req, res) {
+async function removeGroupFromTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
     const group = req.params.group
 
@@ -115,34 +110,28 @@ async function removeGroupFromTeam(req, res) {
     apiutil.respond(res, 200, 'Team info', {team: publishTeam(team)})
 }
 
-async function getUserTeams(req, res) {
+async function getUserTeams(req: ApiRequest, res: Response) {
     const email = req.params.email
 
     const teams = await TeamModel.getTeamsByUser(email)
-    let response: any[] = []
-    teams?.forEach((team) => {
-        response.push(publishTeam(team))
-    })
+    const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'User team info', {teams: response})
 }
 
-async function getGroupsTeams(req, res) {
+async function getGroupsTeams(req: ApiRequest, res: Response) {
     const group = req.params.id
     const teams = await TeamModel.getTeamsByGroup(group)
-    let response: any[] = []
-    teams?.forEach((team) => {
-        response.push(publishTeam(team))
-    })
+    const response = teams?.map(team => publishTeam(team)) ?? []
     apiutil.respond(res, 200, 'Groups team info', {teams: response})
 }
 
-async function deleteTeam(req, res) {
+async function deleteTeam(req: ApiRequest, res: Response) {
     const teamId = req.params.id
     await TeamModel.deleteTeam(teamId)
     apiutil.respond(res, 200, 'Team deleted')
 }
 
-export {getTeams, getTeamById, createTeam, updateTeam, removeFromTeam, removeUserFromTeam, removeGroupFromTeam, getUserTeams, getGroupsTeams, deleteTeam}
+export { createTeam,deleteTeam,getGroupsTeams,getTeamById,getTeams,getUserTeams,removeFromTeam,removeGroupFromTeam,removeUserFromTeam,updateTeam }
 export default {
     getTeams: getTeams,
     getTeamById: getTeamById,

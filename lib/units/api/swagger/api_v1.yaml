@@ -26,6 +26,50 @@ tags:
 - name: autotests
   description: Autotests Operations
 paths:
+  /devices/{serial}/diagnostics:
+    x-swagger-router-controller: device-diagnostics
+    get:
+      operationId: getDeviceDiagnostics
+      tags: [devices]
+      parameters:
+        - name: serial
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Provider diagnostics and recovery history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  diagnostics: {type: object}
+        default:
+          description: Diagnostics unavailable or recovery rejected
+  /devices/{serial}/reconnect:
+    x-swagger-router-controller: device-diagnostics
+    post:
+      operationId: retryDeviceConnection
+      tags: [devices]
+      parameters:
+        - name: serial
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Provider diagnostics and recovery history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  diagnostics: {type: object}
+        default:
+          description: Diagnostics unavailable or recovery rejected
   /silent-devices/{provider}/{serial}:
     x-swagger-router-controller: silent-devices
     get:

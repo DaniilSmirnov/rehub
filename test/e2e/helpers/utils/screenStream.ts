@@ -59,7 +59,7 @@ export class ScreenStreamRecorder {
             socket.on('framereceived', ({ payload }) => {
                 if (typeof payload === 'string') {
                     if (payload.startsWith('start ')) {
-                        stream.banner = JSON.parse(payload.substring('start '.length))
+                        stream.banner = JSON.parse(payload.substring('start '.length)) as Record<string, unknown>
                         if (!this.streams.includes(stream)) {
                             this.streams.push(stream)
                         }

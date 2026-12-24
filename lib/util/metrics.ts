@@ -1,6 +1,6 @@
 import client from 'prom-client'
+import { DeviceStatus } from '../wire/wire.js'
 import * as apiutil from './apiutil.js'
-import {DeviceStatus} from '../wire/wire.js'
 
 type Counts = Record<string, number>
 

@@ -1,37 +1,40 @@
-// @ts-nocheck
+import {requireOptions} from '../../../../types/device-options.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import {WebSocketServer} from 'ws'
-import {Writable} from 'stream'
 import MjpegConsumer from 'mjpeg-consumer'
 import http from 'node:http'
+import { Writable } from 'stream'
+import {WebSocket, WebSocketServer} from 'ws'
+import { NoGroupError } from '../../../../util/grouputil.js'
+import { decode } from '../../../../util/jwtutil.js'
 import logger from '../../../../util/logger.js'
-import * as iosutil from '../util/iosutil.js'
-import solo from '../../../base-device/plugins/solo.js'
-import wdaClient from '../wda/client.js'
-import transport from '../../../base-device/support/transport.js'
+import { screenRole } from '../../../../util/watchutil.js'
 import group from '../../../base-device/plugins/group.js'
-import {NoGroupError} from '../../../../util/grouputil.js'
-import {decode} from '../../../../util/jwtutil.js'
-import {screenRole} from '../../../../util/watchutil.js'
+import solo from '../../../base-device/plugins/solo.js'
+import transport from '../../../base-device/support/transport.js'
+import * as iosutil from '../util/iosutil.js'
+import wdaClient from '../wda/client.js'
 export default syrup.serial()
     .dependency(solo)
     .dependency(wdaClient)
     .dependency(transport)
     .dependency(group)
-    .define(function(options, solo, WdaClient, transport, group) {
+    .define(function(rawOptions, solo, WdaClient, transport, group) {
+        requireOptions(rawOptions, ['screenWsUrlPattern', 'secret', 'wdaHost', 'mjpegPort'])
+        const options = rawOptions
         const log = logger.createLogger('device:plugins:screen:stream')
         const wss = new WebSocketServer({port: options.screenPort})
         // Viewers watch one automation lease; any change of owner ends it for them
-        const watchers = new Set()
+        const watchers = new Set<WebSocket>()
         const endWatching = () => {
-            for (const client of watchers) client.close(1008, 'Automation finished')
+            for (const client of watchers) {client.close(1008, 'Automation finished')}
             watchers.clear()
         }
         group.on('join', endWatching)
         group.on('leave', endWatching)
-        if (options.silent) group.on('leave', () => {
-            for (const client of wss.clients) client.close(1008, 'Device session ended')
-        })
+        if (options.silent) {group.on('leave', () => {
+            for (const client of wss.clients) {client.close(1008, 'Device session ended')}
+        })}
         const url = iosutil.getUri(options.wdaHost, options.mjpegPort)
 
         wss.on('connection', async(ws, req) => {
@@ -80,13 +83,13 @@ export default syrup.serial()
                         message: 'Authentication successful'
                     }))
                 }
-                catch (err: any) {
+                catch (err: unknown) {
                     if (!fail && err instanceof NoGroupError) {
                         await new Promise(r => setTimeout(r, 1000))
                         return tryCheckDeviceGroup(true)
                     }
 
-                    log.error('WebSocket authentication error for device %s: %s', options.serial, err.message)
+                    log.error('WebSocket authentication error for device %s: %s', options.serial, formatCaughtError(err))
                     ws.send(JSON.stringify({
                         type: 'auth_error',
                         message: 'Authentication error'
@@ -96,7 +99,7 @@ export default syrup.serial()
             }
 
             await tryCheckDeviceGroup()
-            if (!authed || ws.readyState !== ws.OPEN) return
+            if (!authed || ws.readyState !== ws.OPEN) {return}
 
             const stream = new Writable({
                 write(chunk, encoding, callback) {
@@ -107,22 +110,21 @@ export default syrup.serial()
                 }
             })
 
-            stream.socket = ws
 
             const consumer = new MjpegConsumer()
 
-            let frameStream = null
+            let frameStream: http.ClientRequest | null = null
             let chain = Promise.resolve()
             let isConnectionAlive = true
 
-            function handleSocketError(err, message) {
+            function handleSocketError(err: unknown, message: string) {
                 log.error(`${message} %s`, err)
                 ws.close()
             }
 
             /** @returns {Promise<void>} */
             const handleRequestStream = () => {
-                return new Promise((resolve, reject) => {
+                return new Promise<void>((resolve, reject) => {
                     setTimeout(() => {
                         if (!isConnectionAlive) { reject(); return }
                         if (frameStream !== null) {
@@ -130,10 +132,11 @@ export default syrup.serial()
                         }
                         // WDA serves MJPEG over plain HTTP (iosutil.getUri)
                         frameStream = http.get(url)
-                        frameStream.on('response', response => {
+                        frameStream.on('response', (response ) => {
                             reject({response, frameStream})
                         })
-                        frameStream.on('error', err => {
+                        frameStream.on('error', (err ) => {
+                            log.debug('Screen stream connection failed: %s', err)
                             // checking for ws connection in order to stop chain promise if connection closed
                             if (isConnectionAlive) {
                                 resolve()
@@ -155,17 +158,17 @@ export default syrup.serial()
                         if (result) {
                             result.response.pipe(consumer).pipe(stream)
                             // [VD] We can't launch homeBtn otherwise opening in STF corrupt test automation run. Also no sense to execute connect
-                            if (!options.silent) await WdaClient.startSession()
+                            if (!options.silent) {await WdaClient.startSession()}
                             // WdaClient.homeBtn() //no existing session detected so we can press home button to wake up device automatically
                             // override already existing error handler
-                            result.frameStream.on('error', function(err) {
+                            result.frameStream.on('error', function(err: Error) {
                                 handleSocketError(err, 'frameStream error')
                             })
                         }
                     })
             }
 
-            consumer.on('error', (err) => {
+            consumer.on('error', (err: Error) => {
                 handleSocketError(err, 'Consumer error')
                 frameStream?.destroy()
                 // doConnectionToMJPEGStream(fn)
@@ -174,7 +177,7 @@ export default syrup.serial()
                 // handleSocketError(err, 'Stream error ')
                 frameStream?.destroy()
             })
-            stream.socket.on('error', () => {
+            ws.on('error', () => {
                 // handleSocketError(err, 'Websocket stream error ')
                 frameStream?.destroy()
             })

@@ -1,65 +1,63 @@
 import _ from 'lodash'
-import util from 'util'
-import {v4 as uuidv4} from 'uuid'
+import GroupModel from '../../../db/models/group/index.js'
+import type { GroupDocument } from '../../../db/documents.js'
+import db from '../../../db/index.js'
+import { compactId } from '../../../util/id.js'
 import logger from '../../../util/logger.js'
 import timeutil from '../../../util/timeutil.js'
-import wireutil from '../../../wire/util.js'
+import type { AppTransport } from '../../../wire/app-transport.js'
 import wire from '../../../wire/index.js'
-import GroupModel from '../../../db/models/group/index.js'
-import db from '../../../db/index.js'
-import {UngroupMessage} from '../../../wire/wire.js'
+import type { TransactionManager } from '../../../wire/transmanager.js'
+import wireutil from '../../../wire/util.js'
+import { UngroupMessage } from '../../../wire/wire.js'
 
-/**
- * @param {import('../../../wire/app-transport.js').AppTransport} transport
- * @param {import('../../../wire/transmanager.js').TransactionManager} txmanager
- */
-export default (function(transport, txmanager) {
+interface WatchedGroup {
+    id: string
+    origin?: string
+    originName?: string
+    lifeTime?: {start: Date; stop: Date}
+}
+interface WatchedDevice {
+    serial: string
+    channel?: string
+    owner?: {email: string} | null
+    provider?: {name: string}
+    group: WatchedGroup
+    [field: string]: unknown
+}
+
+export default async function(transport: AppTransport, txmanager: TransactionManager) {
     const log = logger.createLogger('watcher-devices')
-    function sendDeviceGroupChange(id, group, serial, originName) {
-        transport.sendBroadcast(
-            wireutil.envelope(new wire.DeviceGroupChangeMessage(id, new wire.DeviceGroupMessage(group.id, group.name, new wire.DeviceGroupOwnerMessage(group.owner.email, group.owner.name), new wire.DeviceGroupLifetimeMessage(group.dates[0].start?.getTime(), group.dates[0].stop?.getTime()), group.class, group.repetitions, originName), serial))
-        )
+    const sendGroupChange = (id: string, group: GroupDocument, device: WatchedDevice) => {
+        const window = group.dates[0]
+        if (!window) {log.warn('Cannot publish group %s without dates', group.id); return}
+        transport.sendBroadcast(wireutil.envelope(new wire.DeviceGroupChangeMessage(
+            id, new wire.DeviceGroupMessage(group.id, group.name,
+                new wire.DeviceGroupOwnerMessage(group.owner.email, group.owner.name),
+                new wire.DeviceGroupLifetimeMessage(window.start.getTime(), window.stop.getTime()),
+                group.class, group.repetitions, device.group.originName ?? group.name), device.serial
+        )))
     }
-    function sendDeviceChange(device1, device2, action) {
-        function publishDevice() {
-            const device = _.cloneDeep(device1)
-            delete device.channel
-            delete device.owner
-            delete device.group.id
-            delete device.group.lifeTime
-            return device
-        }
-        transport.sendBroadcast(
-            wireutil.envelope(new wire.DeviceChangeMessage(publishDevice(), action, device2.group.origin, timeutil.now('nano')))
-        )
+    const sendDeviceChange = (current: WatchedDevice, previous: WatchedDevice, action: string) => {
+        const published = {..._.omit(_.cloneDeep(current), ['channel', 'owner']),
+            group: _.omit(current.group, ['id', 'lifeTime'])}
+        transport.sendBroadcast(wireutil.envelope(new wire.DeviceChangeMessage(
+            published, action, previous.group?.origin ?? '', timeutil.now('nano')
+        )))
     }
-    async function sendReleaseDeviceControlAndDeviceGroupChange(device, sendDeviceGroupChangeWrapper) {
-        // Address the device by (provider.name, serial); the Ungroup transaction
-        // resolving is the release confirmation.
-        if (device?.provider?.name) {
-            try {
-                await txmanager.runTransaction(device.provider.name, device.serial, UngroupMessage, {
-                    requirements: wireutil.toDeviceRequirements({
-                        serial: {
-                            value: device.serial,
-                            match: 'exact'
-                        }
-                    })
-                }, {timeout: 10000})
-            }
-            catch (err: any) {
-                log.warn('Ungroup transaction for %s failed: %s', device.serial, err?.message)
-            }
+    const releaseControl = async(device: WatchedDevice) => {
+        if (!device.provider?.name) {log.warn('Cannot release control of %s: no provider', device.serial); return}
+        try {
+            await txmanager.runTransaction(device.provider.name, device.serial, UngroupMessage, {
+                requirements: wireutil.toDeviceRequirements({serial: {value: device.serial, match: 'exact'}})
+            }, {timeout: 10000})
+        } catch (error) {
+            log.warn('Ungroup transaction for %s failed: %s', device.serial, error)
         }
-        else {
-            log.warn('Cannot release control of %s: no provider', device?.serial)
-        }
-        sendDeviceGroupChangeWrapper()
     }
-    let changeStream
-    db.connect().then(client => {
-        const devices = client.collection('devices')
-        changeStream = devices.watch([
+    const client = await db.connect()
+    const devices = client.collection<WatchedDevice>('devices')
+    const changeStream = devices.watch([
             {
                 $project: {
                     'fullDocument.serial': 1,
@@ -112,99 +110,49 @@ export default (function(transport, txmanager) {
                 }
             }
         ], {fullDocument: 'whenAvailable', fullDocumentBeforeChange: 'whenAvailable'})
-        changeStream.on('change', async(next) => {
-            log.info('Devices watcher next: %s', JSON.stringify(next))
-            try {
-                let newDoc, oldDoc
-                let operationType = next.operationType
-
-                // @ts-ignore
-                if (next.fullDocument) {
-                    // @ts-ignore
-                    newDoc = next.fullDocument
-                }
-                else {
-                    newDoc = null
-                }
-                // @ts-ignore
-                if (next.fullDocumentBeforeChange) {
-                    // @ts-ignore
-                    oldDoc = next.fullDocumentBeforeChange
-                }
-                else {
-                    oldDoc = null
-                }
-                if (newDoc === null && oldDoc === null) {
-                    log.info('New device doc and old device doc is NULL')
-                    return false
-                }
-                if (operationType === 'insert') {
-                    return sendDeviceChange(newDoc, newDoc, 'created')
-                }
-                else if (operationType === 'delete') {
-                    sendDeviceChange(oldDoc, oldDoc, 'deleted')
-                }
-                else if (operationType === 'update') {
-                    sendDeviceChange(newDoc, oldDoc, 'updated')
-                }
-                const isDeleted = newDoc === null
-                const id = isDeleted ? oldDoc.group.id : newDoc.group.id
-                const group = await GroupModel.getGroup(id)
-
-                function sendDeviceGroupChangeOnDeviceDeletion() {
-                    const fakeGroup = Object.assign({}, group)
-                    fakeGroup.id = util.format('%s', uuidv4()).replace(/-/g, '')
-                    fakeGroup.name = 'none'
-                    sendDeviceGroupChange(group?.id, fakeGroup, oldDoc.serial, oldDoc.group.originName)
-                }
-
-                function sendDeviceGroupChangeOnDeviceCurrentGroupUpdating() {
-                    sendDeviceGroupChange(oldDoc.group.id, group, newDoc.serial, newDoc.group.originName)
-                }
-                if (group) {
-                    if (isDeleted) {
-                        if (oldDoc.owner) {
-                            await sendReleaseDeviceControlAndDeviceGroupChange(oldDoc, sendDeviceGroupChangeOnDeviceDeletion)
-                            return
-                        }
-                        sendDeviceGroupChangeOnDeviceDeletion()
-                        return
-                    }
-                    const isChangeCurrentGroup = newDoc.group.id !== oldDoc.group.id
-                    const isChangeOriginGroup = newDoc.group.origin !== oldDoc.group.origin
-                    const isChangeLifeTime = newDoc.group.lifeTime?.start?.getTime() !==
-                        oldDoc.group.lifeTime?.start?.getTime()
-                    if (isChangeLifeTime && !isChangeCurrentGroup && !isChangeOriginGroup) {
-                        sendDeviceGroupChange(oldDoc.group.id, group, newDoc.serial, newDoc.group.originName)
-                        return
-                    }
-                    if (isChangeCurrentGroup) {
-                        if (newDoc.owner && group.users.indexOf(newDoc.owner.email) < 0) {
-                            await sendReleaseDeviceControlAndDeviceGroupChange(newDoc, sendDeviceGroupChangeOnDeviceCurrentGroupUpdating)
-                        }
-                        else {
-                            sendDeviceGroupChangeOnDeviceCurrentGroupUpdating()
-                        }
-                    }
-                    if (isChangeOriginGroup) {
-                        const oldOriginGroup = await GroupModel.getGroup(oldDoc.group.origin)
-                        if (oldOriginGroup) {
-                            await GroupModel.removeOriginGroupDevice(oldOriginGroup, newDoc.serial)
-                        }
-
-                        const newOriginGroup = await GroupModel.getGroup(newDoc.group.origin)
-                        if (newOriginGroup) {
-                            await GroupModel.addOriginGroupDevice(newOriginGroup, newDoc.serial)
-                        }
-                        if (!isChangeCurrentGroup) {
-                            sendDeviceGroupChange(newDoc.group.id, group, newDoc.serial, newDoc.group.originName)
-                        }
-                    }
-                }
+    changeStream.on('change', async(change) => {
+        try {
+            const current = 'fullDocument' in change ? change.fullDocument ?? null : null
+            const previous = 'fullDocumentBeforeChange' in change ? change.fullDocumentBeforeChange ?? null : null
+            if (change.operationType === 'insert') {
+                if (current) {sendDeviceChange(current, current, 'created')}
+                return
             }
-            catch (e) {
-                log.error('%s', e)
+            if (change.operationType === 'delete') {
+                if (!previous?.group) {return}
+                sendDeviceChange(previous, previous, 'deleted')
+                const group = await GroupModel.getGroup(previous.group.id)
+                if (!group) {return}
+                if (previous.owner) {await releaseControl(previous)}
+                sendGroupChange(group.id, {...group, id: compactId(), name: 'none'}, previous)
+                return
             }
-        })
+            if (change.operationType !== 'update' || !current?.group) {return}
+            sendDeviceChange(current, previous ?? current, 'updated')
+            // MongoDB's whenAvailable mode may omit the pre-image. A diff cannot
+            // be reconstructed from the current snapshot alone.
+            if (!previous?.group) {return}
+            const group = await GroupModel.getGroup(current.group.id)
+            if (!group) {return}
+            const changedCurrent = current.group.id !== previous.group.id
+            const changedOrigin = current.group.origin !== previous.group.origin
+            const changedLifetime = current.group.lifeTime?.start?.getTime() !== previous.group.lifeTime?.start?.getTime()
+            if (changedLifetime && !changedCurrent && !changedOrigin) {
+                sendGroupChange(previous.group.id, group, current)
+                return
+            }
+            if (changedCurrent) {
+                if (current.owner && !group.users.includes(current.owner.email)) {await releaseControl(current)}
+                sendGroupChange(previous.group.id, group, current)
+            }
+            if (changedOrigin) {
+                const oldOrigin = previous.group.origin && await GroupModel.getGroup(previous.group.origin)
+                if (oldOrigin) {await GroupModel.removeOriginGroupDevice(oldOrigin, current.serial)}
+                const newOrigin = current.group.origin && await GroupModel.getGroup(current.group.origin)
+                if (newOrigin) {await GroupModel.addOriginGroupDevice(newOrigin, current.serial)}
+                if (!changedCurrent) {sendGroupChange(current.group.id, group, current)}
+            }
+        } catch (error) {log.error('Unable to process device change: %s', error)}
     })
-})
+    return changeStream
+}

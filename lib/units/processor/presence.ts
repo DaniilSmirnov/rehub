@@ -9,9 +9,9 @@
 // {serial}). So the tracker remembers deviceKey -> serial and reports the right
 // serial on timeout.
 //
-import {EventEmitter} from 'events'
+import { EventEmitter } from 'events'
 import TTLSet from '../../util/ttlset.js'
-import {deviceKey} from '../../wire/frame.js'
+import { deviceKey } from '../../wire/frame.js'
 
 export interface PresenceEvent {
     serial: string
@@ -31,14 +31,14 @@ export class PresenceTracker extends EventEmitter {
         super()
         this.ttlset = new TTLSet(ttlMs)
 
-        this.ttlset.on('insert', (key: string) => {
+        this.ttlset.on('insert', (key) => {
             const e = this.meta.get(key)
             if (e) {
                 this.emit('present', e)
             }
         })
 
-        this.ttlset.on('drop', (key: string) => {
+        this.ttlset.on('drop', (key) => {
             const e = this.meta.get(key)
             this.meta.delete(key)
             if (e) {

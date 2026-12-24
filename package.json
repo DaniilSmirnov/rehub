@@ -21,7 +21,8 @@
   },
   "scripts": {
     "doc": "cli-docs-generator --cli=stf --pretty_cli_name=stf -o ./units.md",
-    "lint": "eslint ./lib",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config ./lib --max-warnings 0",
+    "test:e2e:ios": "tsx test/e2e/ios/run.mts",
     "test:unit": "vitest run --config ./vitest.config.ts",
     "test:unit:watch": "vitest --config ./vitest.config.ts",
     "typecheck": "tsc -p tsconfig.typecheck.json",
@@ -30,12 +31,12 @@
     "build:swagger:routes": "tsx scripts/gen-routes.ts",
     "build:swagger": "npm run build:swagger:routes && npm run build:swagger:ui",
     "build": "tsc -p ./tsconfig.node.json",
-    "protoc": "npx protoc --ts_out ./lib/wire --ts_opt generate_dependencies --proto_path ./lib/wire ./lib/wire/wire.proto && node scripts/prepare-wire-imports.mjs && npx protoc --ts_out ./lib/units/device/resources/stfservice --proto_path ./vendor/STFService ./vendor/STFService/wire.proto && tsx scripts/proto2-required.ts ./lib/units/device/resources/stfservice/wire.ts",
-    "copy-assets": "copyfiles -e '**/*.ts' -e '**/*.tsx' -e '**/*.js' -e '**/*.mjs' -e '**/*.jsx' 'lib/**/*' .build",
+    "protoc": "npx protoc --ts_out ./lib/wire --ts_opt generate_dependencies --proto_path ./lib/wire ./lib/wire/wire.proto ./lib/wire/provider-control.proto && tsx scripts/prepare-wire-imports.mts && npx protoc --ts_out ./lib/units/device/resources/stfservice --proto_path ./vendor/STFService ./vendor/STFService/wire.proto && tsx scripts/proto2-required.ts ./lib/units/device/resources/stfservice/wire.ts",
+    "copy-assets": "copyfiles -e '**/*.mts' -e '**/*.ts' -e '**/*.tsx' -e '**/*.js' -e '**/*.mjs' -e '**/*.jsx' 'lib/**/*' .build",
     "chmod-bin": "node -e \"require('fs').chmodSync('.build/bin/stf.mjs', 0o755)\"",
-    "postinstall": "node scripts/prepare-wda-network.mjs && tsc -p ./tsconfig.node.json && npm run copy-assets && npm run chmod-bin && cd ./ui && npm ci",
+    "postinstall": "tsx scripts/prepare-wda-network.mts && tsc -p ./tsconfig.node.json && npm run copy-assets && npm run chmod-bin && cd ./ui && npm ci",
     "prepare-wda-bundle-id": "LC_ALL=C sed -i '' -e 's/com\\.facebook\\.WebDriverAgentRunner/com.dhui.WebDriverAgentRunner/g' -e 's/com\\.facebook/com.dh/g' node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj/project.pbxproj",
-    "setup-wda": "node scripts/prepare-wda-network.mjs && npm run prepare-wda-bundle-id && echo \"Enable 'Automatically manage signing' for all targets and select your Development Team.\n\nOpening xcode project...\n\" && open node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj",
+    "setup-wda": "tsx scripts/prepare-wda-network.mts && npm run prepare-wda-bundle-id && echo \"Enable 'Automatically manage signing' for all targets and select your Development Team.\n\nOpening xcode project...\n\" && open node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj",
     "save-wda-sign": "npx patch-package appium-webdriveragent",
     "apply-wda-sign": "npx patch-package"
   },
@@ -123,19 +124,29 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
     "@eslint/js": "^9.33.0",
+    "@types/basic-auth": "^1.1.8",
     "@types/bluebird": "^3.5.42",
     "@types/chalk": "^0.4.31",
     "@types/cookie-session": "^2.0.49",
     "@types/eventemitter3": "^1.2.0",
     "@types/express": "^5.0.1",
+    "@types/gm": "^1.25.4",
     "@types/http-proxy": "^1.17.16",
+    "@types/js-yaml": "^4.0.9",
+    "@types/jws": "^3.2.11",
+    "@types/ldapjs": "^3.0.6",
     "@types/lodash": "^4.17.16",
     "@types/node": "^22.15.17",
+    "@types/passport-oauth2": "^1.8.0",
+    "@types/request": "^2.48.13",
     "@types/semver": "^7.7.1",
     "@types/split": "^1.0.5",
     "@types/temp": "^0.9.4",
     "@types/tmp": "^0.2.6",
     "@types/ws": "^8.18.2",
+    "@types/yargs": "^17.0.35",
+    "@types/yauzl": "^3.4.0",
+    "async": "2.6.4",
     "cli-docs-generator": "1.0.7",
     "copyfiles": "^2.4.1",
     "eslint": "^9.30.1",
@@ -144,7 +155,9 @@
     "tsx": "4.20.3",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.39.1",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "@types/rethinkdb": "^2.3.21",
+    "@types/formidable": "^1.2.8"
   },
   "overrides": {
     "busboy": "npm:@fastify/busboy@1.2.1",
@@ -158,7 +171,7 @@
     "axios": "1.12.0"
   },
   "engines": {
-    "node": ">= 20",
+    "node": ">=22.18.0",
     "npm": ">=8.5.2"
   },
   "preferGlobal": true

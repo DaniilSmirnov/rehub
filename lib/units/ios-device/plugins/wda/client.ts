@@ -1,11 +1,15 @@
-import net from 'net'
+import {requireOptions} from '../../../../types/device-options.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../../util/logger.js'
+import Promise from 'bluebird'
+import net from 'net'
 import lifecycle from '../../../../util/lifecycle.js'
+import logger from '../../../../util/logger.js'
 import WdaClient from './WDAClient.js'
 
 export default syrup.serial()
-    .define(async(options) => {
+    .define(async(rawOptions) => {
+        requireOptions(rawOptions, ['wdaHost', 'wdaPort', 'mjpegPort'])
+        const options = rawOptions
         const log = logger.createLogger('wda:wdaClient')
         log.info('Initializing WDA connection')
 
@@ -30,7 +34,7 @@ export default syrup.serial()
 
         // TODO: WDA MJPEG connection only on group
         //  & No fatal on error
-        const connectToWdaMjpeg = (options: any) => {
+        const connectToWdaMjpeg = (options: {mjpegPort: number; wdaHost: string}) => {
             log.info('Connecting to WdaMjpeg')
             socket.connect(options.mjpegPort, options.wdaHost, () => {
                 log.info(`Connected to WdaMjpeg ${options.wdaHost}:${options.mjpegPort}`)

@@ -1,13 +1,8 @@
-import {exec as exec$0} from 'child_process'
+import {exec} from 'node:child_process'
+import {promisify} from 'node:util'
 
-const exec = {exec: exec$0}.exec
-export function execShellCommand(cmd: string) {
-    return new Promise((resolve, reject) => {
-        exec(cmd, (error, stdout, stderr) => {
-            if (error) {
-                reject(error)
-            }
-            resolve(stdout)
-        })
-    })
+/** Run a shell command and resolve with its stdout; rejects when it exits non-zero. */
+export async function execShellCommand(cmd: string): Promise<string> {
+    const {stdout} = await promisify(exec)(cmd)
+    return stdout
 }

@@ -23,7 +23,7 @@ export default async function download(
         throw new Error(`Download of ${url} failed: HTTP ${response.status}${body ? ` ${body}` : ''}`)
     }
     try {
-        await pipeline(Readable.fromWeb(response.body as any), fs.createWriteStream(path))
+        await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream<Uint8Array>), fs.createWriteStream(path))
     }
     catch (err) {
         await fs.promises.unlink(path).catch(() => {})

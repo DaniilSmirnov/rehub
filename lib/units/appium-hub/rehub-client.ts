@@ -1,3 +1,4 @@
+import {isRecord} from '../../util/validation.js'
 import type {DeviceRequest} from './capabilities.js'
 
 // Takes and releases devices through the rehub REST API, with the user's own token, so that
@@ -18,9 +19,13 @@ export class RehubError extends Error {
 }
 
 type Fetch = typeof fetch
+type Json = Record<string, unknown>
 
-const platformOf = (device: any): 'android' | 'ios' =>
-    device?.ios || String(device?.platform).toLowerCase() === 'ios' ? 'ios' : 'android'
+const record = (value: unknown): Json => isRecord(value) ? value : {}
+const string = (value: unknown): string | undefined => typeof value === 'string' && value ? value : undefined
+
+const platformOf = (device: Json): 'android' | 'ios' =>
+    device.ios || String(device.platform).toLowerCase() === 'ios' ? 'ios' : 'android'
 
 export class RehubClient {
     private readonly apiUrl: string
@@ -29,7 +34,7 @@ export class RehubClient {
         this.apiUrl = apiUrl.replace(/\/+$/, '')
     }
 
-    private async call(token: string, method: string, path: string, body?: unknown): Promise<any> {
+    private async call(token: string, method: string, path: string, body?: unknown): Promise<Json> {
         const response = await this.fetchImpl(`${this.apiUrl}${path}`, {
             method,
             headers: {
@@ -38,15 +43,15 @@ export class RehubClient {
             },
             body: body === undefined ? undefined : JSON.stringify(body),
         })
-        let json: any = {}
+        let json: Json = {}
         try {
-            json = await response.json()
+            json = record(await response.json())
         }
         catch {
             // Not JSON: the status says enough
         }
-        if (!response.ok || json?.success === false) {
-            throw new RehubError(json?.description || `rehub answered HTTP ${response.status}`, response.status)
+        if (!response.ok || json.success === false) {
+            throw new RehubError(string(json.description) || `rehub answered HTTP ${response.status}`, response.status)
         }
         return json
     }
@@ -54,7 +59,7 @@ export class RehubClient {
     async acquire(token: string, request: DeviceRequest, run: string): Promise<Lease> {
         let serial = request.udid
         let groupId: string | undefined
-        let device: any
+        let device: Json | undefined
         if (!serial) {
             const query = new URLSearchParams({
                 amount: '1',
@@ -74,9 +79,10 @@ export class RehubClient {
                 query.set('wait', String(request.wait))
             }
             const result = await this.call(token, 'GET', `/autotests?${query}`)
-            groupId = result?.group?.id
-            device = result?.group?.devices?.[0]
-            serial = device?.serial
+            const group = record(result.group)
+            groupId = string(group.id)
+            device = Array.isArray(group.devices) ? record(group.devices[0]) : {}
+            serial = string(device.serial)
             if (!serial) {
                 await this.releaseGroup(token, groupId)
                 throw new RehubError('No free device matches the capabilities', 404)
@@ -84,13 +90,14 @@ export class RehubClient {
         }
         try {
             if (!device) {
-                device = (await this.call(token, 'GET', `/devices/${encodeURIComponent(serial)}`))?.device
+                device = record((await this.call(token, 'GET', `/devices/${encodeURIComponent(serial)}`)).device)
             }
             const used = await this.call(token, 'POST', '/autotests/useDevice', {serial})
-            if (!used?.remoteConnectUrl) {
+            const remoteConnectUrl = string(used.remoteConnectUrl)
+            if (!remoteConnectUrl) {
                 throw new RehubError('The device gave no remote connection', 502)
             }
-            return {serial, platform: platformOf(device), remoteConnectUrl: used.remoteConnectUrl, groupId}
+            return {serial, platform: platformOf(device), remoteConnectUrl, groupId}
         }
         catch (err) {
             await this.releaseGroup(token, groupId)

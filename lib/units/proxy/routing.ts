@@ -14,7 +14,7 @@
 //
 // The proxy never decodes the Envelope body.
 //
-import {KIND, pushReplyPath, popReplyPath, classifyFrames, encodeInit} from '../../wire/frame.js'
+import { classifyFrames,encodeInit,KIND,popReplyPath,pushReplyPath } from '../../wire/frame.js'
 
 export interface Send {
     target: Buffer

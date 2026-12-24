@@ -1,35 +1,37 @@
-import * as apiutil from '../../../util/apiutil.js'
+import {errorStack as caughtErrorStack} from '../../../util/validation.js'
 import * as Sentry from '@sentry/node'
+import * as apiutil from '../../../util/apiutil.js'
+import logger from '../../../util/logger.js'
 import AllModel from '../../models/all/index.js'
 import DeviceModel from '../../models/device/index.js'
 import GroupModel from '../../models/group/index.js'
 import db from '../../index.js'
-import logger from '../../../util/logger.js'
 
 import * as _mongo from 'mongodb'
+import { GroupDocument } from '../../documents.ts'
 import UserModel from '../../models/user/index.js'
 
 const log = logger.createLogger('groups-scheduler')
 
-const debounce = (fn, wait) => {
-    let timeout
-    return (...args) => {
+const debounce = <Args extends unknown[]>(fn: (...args: Args) => unknown, wait?: number) => {
+    let timeout: NodeJS.Timeout | undefined
+    return (...args: Args) => {
         clearTimeout(timeout)
-        timeout = setTimeout(fn, wait, ...args)
+        timeout = setTimeout(() => fn(...args), wait)
     }
 }
 
 export default class GroupsScheduler {
-    currentTimeout = null
+    declare changeStream: _mongo.ChangeStream<GroupDocument>
+
+    currentTimeout: NodeJS.Timeout | null = null
     taskQueue: symbol[] = []
-    changeStream: any
     scheduledTasks = new Map()
 
     /** @type {_mongo.Collection<_mongo.Document>} */
-    // @ts-ignore
-    groupsClient
+    declare groupsClient: _mongo.Collection<GroupDocument>
 
-    setScheduledTask({groupId, type, time = 0, job}) {
+    setScheduledTask({groupId, type, time = 0, job}: {groupId: string; type: string; time?: number; job: (group: GroupDocument) => unknown}) {
         if (Date.now() >= time) {
             this.processTask({groupId, type, time, job})
         }
@@ -38,15 +40,15 @@ export default class GroupsScheduler {
         this.scheduledTasks.set(key, {groupId, type, time, job})
         for (const i in this.taskQueue) {
             if (this.scheduledTasks.get(this.taskQueue[i])?.time > time) {
-                // @ts-ignore
-                this.taskQueue.push(key, ...this.taskQueue.splice(i, this.taskQueue.length - i))
+
+                this.taskQueue.push(key, ...this.taskQueue.splice(Number(i), this.taskQueue.length - Number(i)))
                 return
             }
         }
         this.taskQueue.push(key)
     }
 
-    scheduleNextTask() {
+    scheduleNextTask(): void {
         if (this.currentTimeout) {
             clearTimeout(this.currentTimeout)
             this.currentTimeout = null
@@ -77,7 +79,7 @@ export default class GroupsScheduler {
             }s`
         )
 
-        // @ts-ignore
+
         this.currentTimeout = setTimeout(async() => {
             this.scheduledTasks.delete(key)
 
@@ -87,7 +89,7 @@ export default class GroupsScheduler {
         }, delay)
     }
 
-    async processTask(task) {
+    async processTask(task: {groupId: string; type: string; time?: number; job: (group: GroupDocument) => unknown}) {
         try {
             const group = await GroupModel.getGroup(task.groupId)
             if (!group) {
@@ -98,14 +100,14 @@ export default class GroupsScheduler {
 
             return await task.job(group)
         }
-        catch (err) {
+        catch (err: unknown) {
             Sentry.captureException(err)
-            // @ts-ignore
-            log.error(`Error processing task ${task.type} for group ${task.groupId}:`, err?.stack || err)
+
+            log.error(`Error processing task ${task.type} for group ${task.groupId}:`, caughtErrorStack(err) || err)
         }
     }
 
-    processGroup(group) {
+    processGroup(group: GroupDocument) {
         if (!group.dates?.length) {
             log.warn(`Dates list is empty in group with id "${group.id}"`)
             return
@@ -116,11 +118,11 @@ export default class GroupsScheduler {
         const isOrigin = apiutil.isOriginGroup(group.class)
         const lastWindow = group.dates[group.dates.length - 1]
 
-        if (now >= lastWindow.stop) {
+        if (now >= lastWindow.stop.getTime()) {
             this.setScheduledTask({
                 groupId, type: 'HANDLE_EXPIRED_GROUP_WINDOW',
                 time: lastWindow.stop.getTime(),
-                job: (group) => isOrigin ?
+                job: (group: GroupDocument) => isOrigin ?
                     this.updateOriginGroupLifetime(group) :
                     this.deleteUserGroup(group)
             })
@@ -132,12 +134,12 @@ export default class GroupsScheduler {
         }
 
         if (group.class !== apiutil.ONCE) {
-            const windowIndex = group.dates.findIndex((w, i) => i > group.repetitions - 1 && now < w.stop)
+            const windowIndex = group.dates.findIndex((w, i) => i > group.repetitions - 1 && now < w.stop.getTime())
             if (windowIndex > 0) { // only immediately update length of group.dates
                 this.setScheduledTask({
                     groupId, type: 'HANDLE_EXPIRED_GROUP_WINDOW',
                     time: group.dates[windowIndex - 1].stop.getTime(),
-                    job: (group) => this.updateGroupDates(group, windowIndex, group.isActive)
+                    job: (group: GroupDocument) => this.updateGroupDates(group, windowIndex, group.isActive)
                 })
                 group.dates.slice(windowIndex)
             }
@@ -146,7 +148,7 @@ export default class GroupsScheduler {
         const window = group.dates[0]
         const isLastRepetition = group.dates.length === 1
 
-        if (now < window.stop && !group.isActive) { // if not, then the next task onExpire will be executed immediately
+        if (now < window.stop.getTime() && !group.isActive) { // if not, then the next task onExpire will be executed immediately
             this.setScheduledTask({
                 groupId, type: 'ACTIVATE_GROUP',
                 time: window.start.getTime(),
@@ -157,7 +159,7 @@ export default class GroupsScheduler {
         this.setScheduledTask({
             groupId, type: 'HANDLE_EXPIRED_GROUP_WINDOW',
             time: window.stop.getTime(),
-            job: (group) => (
+            job: (group: GroupDocument) => (
                 group.class === apiutil.ONCE || isLastRepetition
             ) ? this.deleteUserGroup(group) : this.doBecomeUnactiveGroup(group)
         })
@@ -168,22 +170,22 @@ export default class GroupsScheduler {
         this.genIndexesLoop()
     }, apiutil.ONE_HOUR * 8)
 
-    doBecomeActiveGroup = (group) => Promise.all([
+    doBecomeActiveGroup = (group: GroupDocument) => Promise.all([
         db.groups.updateOne({id: group.id}, {$set: {isActive: true}}),
         AllModel.updateDevicesCurrentGroup(group.devices, group)
     ])
 
-    doBecomeUnactiveGroup = (group, windowIndex = 0) =>
+    doBecomeUnactiveGroup = (group: GroupDocument, windowIndex = 0) =>
         this.updateGroupDates(group, windowIndex, true)
 
-    updateOriginGroupLifetime(group) {
+    updateOriginGroupLifetime(group: GroupDocument) {
         const now = Date.now()
         return this.groupsClient.updateOne({id: group.id}, {
             $set: {
                 dates: [{
                     start: new Date(now),
                     stop: new Date(Math.max(
-                        now + (group.dates[0].stop - group.dates[0].start)
+                        now + (group.dates[0].stop.getTime() - group.dates[0].start.getTime())
                         , apiutil.ONE_HOUR
                     ))
                 }]
@@ -191,14 +193,14 @@ export default class GroupsScheduler {
         }).then(() => this.scheduleAllGroupsTasks())
     }
 
-    deleteUserGroup(group) {
+    deleteUserGroup(group: GroupDocument) {
         return GroupModel.deleteUserGroup(group.id)
     }
 
-    async updateGroupDates(group, windowIndex, isActive) {
+    async updateGroupDates(group: GroupDocument, windowIndex: number, isActive: boolean) {
         const repetitions = group.repetitions - (windowIndex)
         const dates = group.dates.slice(windowIndex)
-        const duration = group.devices.length * (dates[0].stop - dates[0].start) * (repetitions + 1)
+        const duration = group.devices.length * (dates[0].stop.getTime() - dates[0].start.getTime()) * (repetitions + 1)
 
         try {
             await this.groupsClient.updateOne({id: group.id}, {
@@ -218,7 +220,7 @@ export default class GroupsScheduler {
             await UserModel.updateUserGroupDuration(group.owner.email, group.duration, duration)
             await this.scheduleAllGroupsTasks()
         }
-        catch (err) {
+        catch (err: unknown) {
             throw err
         }
     }
@@ -235,10 +237,10 @@ export default class GroupsScheduler {
 
                 this.scheduleNextTask()
             }
-            catch (err) {
+            catch (err: unknown) {
                 Sentry.captureException(err)
-                // @ts-ignore
-                log.error('Error loading groups and scheduling tasks:', err?.stack || err)
+
+                log.error('Error loading groups and scheduling tasks:', caughtErrorStack(err) || err)
             }
         }), 3000)
 
@@ -250,7 +252,7 @@ export default class GroupsScheduler {
             await AllModel.unlockBookingObjects()
             await this.scheduleAllGroupsTasks()
         }
-        catch (err) {
+        catch (err: unknown) {
             throw err
         }
     }
@@ -264,7 +266,7 @@ export default class GroupsScheduler {
             await this.setupChangeStream()
             this.genIndexesLoop()
         }
-        catch (err) {
+        catch (err: unknown) {
             throw err
         }
     }
@@ -274,7 +276,7 @@ export default class GroupsScheduler {
             this.changeStream = this.groupsClient.watch()
 
             this.changeStream.on('change', async(change) => {
-                log.info('Detected change in groups collection: %s', change.operationType)
+                log.info('Detected change in groups collection:', change.operationType)
 
                 // Reload all groups and reschedule
                 await this.scheduleAllGroupsTasks()
@@ -282,7 +284,7 @@ export default class GroupsScheduler {
 
             this.changeStream.on('error', (error) => {
                 Sentry.captureException(error)
-                log.error('Error in change stream: %s', error)
+                log.error('Error in change stream:', error)
             })
 
             this.changeStream.on('close', () => {
@@ -292,10 +294,10 @@ export default class GroupsScheduler {
 
             log.info('MongoDB change stream set up successfully')
         }
-        catch (err) {
+        catch (err: unknown) {
             Sentry.captureException(err)
-            // @ts-ignore
-            log.error('Error setting up change stream:', err?.stack || err)
+
+            log.error('Error setting up change stream:', caughtErrorStack(err) || err)
 
             setTimeout(this.setupChangeStream, 5000)
         }

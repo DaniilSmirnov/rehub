@@ -38,7 +38,7 @@ export const Launcher = observer<LauncherProps>(
     )
 
     const handleItemClick = async (item: ScreenListItem) => {
-      const pkg = (item.data as { packageName: string })?.packageName
+      const pkg = item.id
       const appState = appStates[pkg] || 'idle'
 
       if (appState === 'running') {
@@ -61,7 +61,7 @@ export const Launcher = observer<LauncherProps>(
     }
 
     const renderAppItem = (item: ScreenListItem) => {
-      const pkg = (item.data as { packageName: string })?.packageName
+      const pkg = item.id
       const appState = appStates[pkg] || 'idle'
       const isRunning = launchedApp === pkg
 

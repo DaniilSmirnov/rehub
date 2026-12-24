@@ -1,6 +1,7 @@
 import os from 'os'
 import type {Argv} from 'yargs'
 import processor from '../../units/processor/index.js'
+import type { CommandArguments } from '../types.js'
 import {DEFAULT_HEALTH_POLICY} from '../../util/device-health.js'
 import {NOTIFY_EVENTS} from '../../util/notify.js'
 export const command = 'processor [name]'
@@ -12,8 +13,9 @@ export const builder = function(yargs: Argv) {
         .option('connect-proxy', {
             alias: 'p',
             describe: 'Proxy ZeroMQ DEALER endpoint to connect to.',
+            type: 'string',
             array: true,
-            demand: true
+            demandOption: true
         })
         .option('bind-router', {
             alias: 'r',
@@ -91,8 +93,8 @@ export const builder = function(yargs: Argv) {
         'underscores and prefixing it with `DH_PROCESSOR_` (e.g. ' +
         '`DH_PROCESSOR_CONNECT_PROXY`).')
 }
-export const handler = function(argv: any) {
-    return processor({
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await processor({
         name: argv.name,
         endpoints: {
             proxy: argv.connectProxy,
@@ -112,7 +114,7 @@ export const handler = function(argv: any) {
             telegramBotToken: argv.notifyTelegramBotToken,
             telegramChatId: argv.notifyTelegramChatId,
             // DH_NOTIFY_EVENTS comes in as one comma-separated string
-            events: (argv.notifyEvents ?? []).flatMap((value: string) => String(value).split(',')).map((value: string) => value.trim()).filter(Boolean),
+            events: (argv.notifyEvents ?? []).flatMap(value => String(value).split(',')).map((value: string) => value.trim()).filter(Boolean),
             publicUrl: argv.notifyPublicUrl
         }
     })

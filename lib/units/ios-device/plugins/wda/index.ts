@@ -1,11 +1,9 @@
-import logger from '../../../../util/logger.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import {WireRouter} from '../../../../wire/router.js'
+import { Readable } from 'stream'
+import logger from '../../../../util/logger.js'
+import { WireRouter } from '../../../../wire/router.js'
 import wireutil from '../../../../wire/util.js'
-import * as iosutil from '../util/iosutil.js'
-import transport from '../../../base-device/support/transport.js'
-import wdaClient from './client.js'
-import {Esp32Touch} from '../touch/esp32touch.js'
 import {
     BrowserOpenMessage,
     CapabilitiesMessage,
@@ -21,8 +19,11 @@ import {
     TouchUpMessage,
     TypeMessage
 } from '../../../../wire/wire.js'
-import {Readable} from 'stream'
 import storage from '../../../base-device/support/storage.js'
+import transport from '../../../base-device/support/transport.js'
+import { Esp32Touch } from '../touch/esp32touch.js'
+import * as iosutil from '../util/iosutil.js'
+import wdaClient from './client.js'
 
 export default syrup.serial()
     .dependency(transport)
@@ -35,7 +36,9 @@ export default syrup.serial()
         let cursorIsPaired = false
 
         if (options.esp32Path) {
-            cursorDevice = new Esp32Touch(options.deviceInfo.screenSize.width, options.deviceInfo.screenSize.height, options.esp32Path)
+            const size = options.deviceInfo?.screenSize
+            if (!size) {throw new Error('ESP32 touch requires the device screen size')}
+            cursorDevice = new Esp32Touch(size.width, size.height, options.esp32Path)
 
             cursorDevice.on('paired', () => {
                 cursorIsPaired = true
@@ -63,7 +66,7 @@ export default syrup.serial()
             })
 
             cursorDevice.on('ready', () => {
-                cursorDevice?.setName(options.deviceName)
+                cursorDevice?.setName((options.deviceName || options.serial))
             })
         }
 
@@ -77,10 +80,10 @@ export default syrup.serial()
 
                 wdaClient.pressButton(message.key)
             })
-            .on(DashboardOpenMessage, (channel, message) => {
+            .on(DashboardOpenMessage, () => {
                 wdaClient.pressButton('settings')
             })
-            .on(PhysicalIdentifyMessage, (channel, message) => {
+            .on(PhysicalIdentifyMessage, (_channel, _message) => {
                 wdaClient.pressButton('finder')
             })
             .on(TouchDownMessage, (channel, message) => {
@@ -99,7 +102,7 @@ export default syrup.serial()
 
                 wdaClient.touchMove(message)
             })
-            .on(TouchUpMessage, (channel, message) => {
+            .on(TouchUpMessage, (_channel, _message) => {
                 if(cursorIsPaired) {
                     cursorDevice!.release()
                     return
@@ -137,7 +140,7 @@ export default syrup.serial()
                     await wdaClient.openUrl(message.url)
                     transport.send([channel, reply.okay()])
                 }
-                catch (err: any) { transport.send([channel, reply.fail(err?.message || 'fail')]) }
+                catch (err: unknown) { transport.send([channel, reply.fail(formatCaughtError(err) || 'fail')]) }
             })
             .on(RotateMessage, async(channel, message) => {
                 const orientation = iosutil.degreesToOrientation(message.rotation)
@@ -155,6 +158,7 @@ export default syrup.serial()
                 const reply = wireutil.reply(options.serial)
                 try {
                     const response = await wdaClient.screenshot()
+                    if (typeof response?.value !== 'string') {throw new Error('Invalid WDA screenshot')}
                     const imageBuffer = Buffer.from(response.value, 'base64')
 
                     const transfer = Readable.from(imageBuffer)
@@ -166,9 +170,9 @@ export default syrup.serial()
                         jwt: message.jwt
                     })
                     transport.send([channel, reply.okay('success', file)])
-                } catch (err: any) {
-                    log.error('iOS ScreenCaptureMessage error: %s', err?.message)
-                    transport.send([channel, reply.fail(err?.message)])
+                } catch (err: unknown) {
+                    log.error('iOS ScreenCaptureMessage error: %s', formatCaughtError(err))
+                    transport.send([channel, reply.fail(formatCaughtError(err))])
                 }
             })
             .handler()

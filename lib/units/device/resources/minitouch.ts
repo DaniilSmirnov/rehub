@@ -1,26 +1,23 @@
-import util from 'util'
-import fs from 'fs'
 import syrup from '@devicefarmer/stf-syrup'
-import type {Client} from '@u4/adbkit'
-import logger from '../../../util/logger.js'
-import {requiredMatch, module} from '../../../util/pathutil.js'
+import fs from 'fs'
+import util from 'util'
 import devutil from '../../../util/devutil.js'
-import Resource from './util/resource.js'
-import adb from '../support/adb.js'
-import abi from '../support/abi.js'
 import lifecycle from '../../../util/lifecycle.js'
+import logger from '../../../util/logger.js'
+import { module,requiredMatch } from '../../../util/pathutil.js'
+import abi from '../support/abi.js'
+import adb from '../support/adb.js'
+import Resource from './util/resource.js'
 
-interface MinitouchOptions {
-    serial: string
-}
+
 
 interface MinitouchResource {
     bin: Resource
 }
 
-interface MinitouchResult {
+export interface MinitouchResult {
     bin: string
-    run: (cmd?: string) => Promise<NodeJS.ReadableStream>
+    run: (cmd?: string) => Promise<import('stream').Duplex>
     stop: () => Promise<void>
 }
 
@@ -28,11 +25,11 @@ export default syrup.serial()
     .dependency(adb)
     .dependency(abi)
     .dependency(devutil)
-    .define(async (options: MinitouchOptions, adb: Client, abi: any, devutil: any): Promise<MinitouchResult> => {
+    .define(async (options, adb, abi, devutil): Promise<MinitouchResult> => {
         const log = logger.createLogger('device:resources:minitouch')
         const resources: MinitouchResource = {
             bin: new Resource({
-                src: requiredMatch(abi.all.map((supportedAbi: string) =>
+                src: requiredMatch(abi.all.map((supportedAbi) =>
                     module(util.format('@devicefarmer/minitouch-prebuilt/prebuilt/%s/bin/minitouch%s', supportedAbi, abi.pie ? '' : '-nopie'))
                 )),
                 dest: [
@@ -49,6 +46,7 @@ export default syrup.serial()
         }
 
         const pushResource = async (res: Resource) => {
+            if (res.src === undefined) {throw new Error('Minitouch source is unavailable')}
             const transfer = await adb.getDevice(options.serial).push(res.src, res.dest, res.mode)
             await transfer.waitForEnd()
         }
@@ -57,13 +55,13 @@ export default syrup.serial()
             try {
                 const stats = await adb.getDevice(options.serial).stat(res.dest)
                 return (stats.mode & fs.constants.S_IXUSR) === fs.constants.S_IXUSR
-            } catch (err: any) {
+            } catch (_err: unknown) {
                 return false
             }
         }
 
         const installResource = async (res: Resource): Promise<void> => {
-            if (await checkExecutable(res)) return;
+            if (await checkExecutable(res)) {return;}
 
             log.info('Installing "%s" as "%s"', res.src, res.dest)
 
@@ -85,7 +83,7 @@ export default syrup.serial()
 
             stop: async () => {
                 const pid = (await adb.getDevice(options.serial).execOut('pidof minitouch')).toString().trim()
-                if (!pid?.length) return;
+                if (!pid?.length) {return;}
 
                 log.info('Stopping minitouch process %s', pid)
                 await adb.getDevice(options.serial).execOut(['kill', '-9', pid])
@@ -97,7 +95,7 @@ export default syrup.serial()
                 while (Date.now() < deadline) {
                     await new Promise(r => setTimeout(r, 100))
                     const free = await devutil.ensureUnusedLocalSocket('localabstract:minitouch')
-                    if (free) break
+                    if (free) {break}
                 }
             }
         }

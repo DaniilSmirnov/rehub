@@ -1,8 +1,8 @@
-import type {Argv} from 'yargs'
 import oauth2 from '../../units/auth/oauth2/index.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'auth-oauth2'
 export const describe = 'Start an OAuth 2.0 auth unit.'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -63,13 +63,13 @@ export const builder = function(yargs: Argv) {
                 'e.g. "example.org". Subdomains are allowed too.',
             type: 'string',
             default: process.env.OAUTH_DOMAIN,
-            demand: false
+            demandOption: false
         })
         .option('port', {
             alias: 'p',
             describe: 'The port to bind to.',
             type: 'number',
-            default: process.env.PORT || 7120
+            default: Number(process.env.PORT || 7120)
         })
         .option('secret', {
             alias: 's',
@@ -106,7 +106,7 @@ export const builder = function(yargs: Argv) {
         'deprecated.')
 }
 // What the auth unit takes, from the command line
-export const options = (argv: any) => ({
+export const options = (argv: CommandArguments<typeof builder>) => ({
     port: argv.port,
     secret: argv.secret,
     ssid: argv.ssid,
@@ -126,6 +126,6 @@ export const options = (argv: any) => ({
     }
 })
 
-export const handler = function(argv: any) {
-    return oauth2(options(argv))
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await oauth2(options(argv))
 }

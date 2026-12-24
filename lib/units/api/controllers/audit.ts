@@ -1,7 +1,9 @@
-import type {Request, Response} from 'express'
+import {errorStack as caughtErrorStack} from '../../../util/validation.js'
+import type {Response} from 'express'
 import * as apiutil from '../../../util/apiutil.js'
 import {queryAudit} from '../../../db/audit.js'
 import {parsePeriod} from '../helpers/period.js'
+import type {ApiRequest} from '../types.js'
 
 const text = (value: unknown) => typeof value === 'string' && value ? value : undefined
 const integer = (value: unknown) => {
@@ -9,9 +11,9 @@ const integer = (value: unknown) => {
     return value !== undefined && value !== '' && Number.isInteger(number) ? number : undefined
 }
 
-export async function getAuditLog(req: Request, res: Response) {
+export async function getAuditLog(req: ApiRequest, res: Response) {
     // The admin tag is enforced by the security handler for access tokens only
-    if ((req as any).user?.privilege !== apiutil.ADMIN) {
+    if (req.user?.privilege !== apiutil.ADMIN) {
         return apiutil.respond(res, 403, 'Forbidden: privileged operation (admin)')
     }
     const period = parsePeriod(req.query)
@@ -30,8 +32,8 @@ export async function getAuditLog(req: Request, res: Response) {
         })
         return apiutil.respond(res, 200, 'Audit log', {total, entries})
     }
-    catch (err: any) {
-        apiutil.internalError(res, 'Failed to read the audit log: %s', err?.stack)
+    catch (err: unknown) {
+        apiutil.internalError(res, 'Failed to read the audit log: %s', caughtErrorStack(err))
     }
 }
 

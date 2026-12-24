@@ -13,7 +13,7 @@ import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import styles from '../device-screen.module.css'
 
-import type { ChangeEvent, ClipboardEvent, KeyboardEvent, MouseEvent, TouchEvent, RefObject } from 'react'
+import type { ChangeEvent, ClipboardEvent, KeyboardEvent, RefObject } from 'react'
 
 interface ScreenProps {
   canvasWrapperRef: RefObject<HTMLDivElement>
@@ -30,7 +30,7 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
   useScreenStreaming({ canvasRef, canvasWrapperRef })
   useScreenAutoQuality()
 
-  const onMouseDown = useCallbackWithErrorHandling((event: MouseEvent<HTMLDivElement>) => {
+  const onMouseDown = useCallbackWithErrorHandling((event: MouseEvent) => {
     event.preventDefault()
 
     touchService.mouseDownListener({
@@ -43,7 +43,7 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
     })
   })
 
-  const onMouseMove = useCallbackWithErrorHandling((event: MouseEvent<HTMLDivElement>) => {
+  const onMouseMove = useCallbackWithErrorHandling((event: MouseEvent) => {
     event.preventDefault()
 
     touchService.mouseMoveListener({
@@ -54,7 +54,7 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
     })
   })
 
-  const onMouseUp = useCallbackWithErrorHandling((event: MouseEvent<HTMLDivElement>) => {
+  const onMouseUp = useCallbackWithErrorHandling((event: MouseEvent) => {
     event.preventDefault()
 
     touchService.mouseUpListener({
@@ -66,21 +66,21 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
     touchService.mouseUpBugWorkaroundListener(event)
   })
 
-  const onTouchEnd = useCallbackWithErrorHandling((event: TouchEvent<HTMLDivElement>) => {
+  const onTouchEnd = useCallbackWithErrorHandling((event: TouchEvent) => {
     touchService.touchEndListener({
-      touches: event.nativeEvent.touches,
-      changedTouches: event.nativeEvent.changedTouches,
+      touches: event.touches,
+      changedTouches: event.changedTouches,
     })
   })
 
-  const onTouchMove = useCallbackWithErrorHandling((event: TouchEvent<HTMLDivElement>) => {
-    touchService.touchMoveListener({ changedTouches: event.nativeEvent.changedTouches })
+  const onTouchMove = useCallbackWithErrorHandling((event: TouchEvent) => {
+    touchService.touchMoveListener({ changedTouches: event.changedTouches })
   })
 
-  const onTouchStart = useCallbackWithErrorHandling((event: TouchEvent<HTMLDivElement>) => {
+  const onTouchStart = useCallbackWithErrorHandling((event: TouchEvent) => {
     touchService.touchStartListener({
-      touches: event.nativeEvent.touches,
-      changedTouches: event.nativeEvent.changedTouches,
+      touches: event.touches,
+      changedTouches: event.changedTouches,
     })
   })
 
@@ -129,22 +129,24 @@ export const StreamingScreen = observer(({ canvasWrapperRef }: ScreenProps) => {
   })
 
   useEffect(() => {
-    const wrapper = canvasWrapperRef.current
+    const element = canvasWrapperRef.current
 
-    wrapper?.addEventListener('mousedown', onMouseDown)
-    wrapper?.addEventListener('mousemove', onMouseMove)
-    wrapper?.addEventListener('mouseup', onMouseUp)
-    wrapper?.addEventListener('touchend', onTouchEnd)
-    wrapper?.addEventListener('touchmove', onTouchMove)
-    wrapper?.addEventListener('touchstart', onTouchStart)
+    if (!element) return () => {}
+
+    element.addEventListener('mousedown', onMouseDown)
+    element.addEventListener('mousemove', onMouseMove)
+    element.addEventListener('mouseup', onMouseUp)
+    element.addEventListener('touchend', onTouchEnd)
+    element.addEventListener('touchmove', onTouchMove)
+    element.addEventListener('touchstart', onTouchStart)
 
     return () => {
-      wrapper?.removeEventListener('mousedown', onMouseDown)
-      wrapper?.removeEventListener('mousemove', onMouseMove)
-      wrapper?.removeEventListener('mouseup', onMouseUp)
-      wrapper?.removeEventListener('touchend', onTouchEnd)
-      wrapper?.removeEventListener('touchmove', onTouchMove)
-      wrapper?.removeEventListener('touchstart', onTouchStart)
+      element.removeEventListener('mousedown', onMouseDown)
+      element.removeEventListener('mousemove', onMouseMove)
+      element.removeEventListener('mouseup', onMouseUp)
+      element.removeEventListener('touchend', onTouchEnd)
+      element.removeEventListener('touchmove', onTouchMove)
+      element.removeEventListener('touchstart', onTouchStart)
     }
   }, [])
 

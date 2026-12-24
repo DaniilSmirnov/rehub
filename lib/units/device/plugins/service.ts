@@ -1,4 +1,6 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import util from 'util'
+import {KeyCodesMap} from '@u4/adbkit'
 import syrup from '@devicefarmer/stf-syrup'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
@@ -92,10 +94,10 @@ interface Service {
 const encode = <T extends object>(type: ProtoType<T>, message: PartialMessage<T>): Uint8Array =>
     type.toBinary(type.create(message))
 
-class Deferred<T = any> {
+class Deferred<T = Uint8Array> {
     promise: Promise<T>
     resolve!: (value: T | PromiseLike<T>) => void
-    reject!: (reason?: any) => void
+    reject!: (reason?: unknown) => void
 
     timeout = setTimeout(
         this.reject || (() => {}),
@@ -122,7 +124,7 @@ class MessageResolver {
         return resolver.promise
     }
 
-    resolve = (id: number, value: any) => {
+    resolve = (id: number, value: Uint8Array) => {
         if (!this.resolvers[id]) {
             return
         }
@@ -166,7 +168,7 @@ export default syrup.serial()
             try {
                 return await streamutil.findLine(out, /^Error/)
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (err instanceof streamutil.NoSuchLineError) { // success
                     return null
                 }
@@ -222,7 +224,7 @@ export default syrup.serial()
             let message
             switch (envelope.type) {
             case STFMessage.EVENT_AIRPLANE_MODE:
-                message = AirplaneModeEvent.fromBinary(envelope.message) as any
+                message = AirplaneModeEvent.fromBinary(envelope.message)
                 transport.send([
                     wireutil.global,
                     wireutil.envelope(new wire.AirplaneModeEvent(options.serial, message.enabled))
@@ -293,8 +295,8 @@ export default syrup.serial()
                 // Give it a little bit of time to settle.
                 await new Promise(r => setTimeout(r, 500))
                 keyEvent({
-                    event: KeyEvent.PRESS, // @ts-ignore
-                    keyCode: adb.Keycode.KEYCODE_V,
+                    event: KeyEvent.PRESS,
+                    keyCode: KeyCodesMap.KEYCODE_V,
                     ctrlKey: true
                 })
             }
@@ -432,7 +434,7 @@ export default syrup.serial()
                         throw new Error('Unable to get mobile services')
                     })
 
-            getProperties = (properties: any) =>
+            getProperties = (properties: string[]) =>
                 runServiceCommand(STFMessage.GET_PROPERTIES, encode(GetPropertiesRequest, {properties}))
                     .then(async(data) => {
                         const response = GetPropertiesResponse.fromBinary(data)
@@ -441,7 +443,7 @@ export default syrup.serial()
                         }
 
                         const rawMapped = (response.properties || []).reduce(
-                            (acc: any, property: any) => {
+                            (acc: Record<string, string>, property: {name: string; value: string}) => {
                                 acc[property.name] = property.value
                                 return acc
                             },
@@ -474,8 +476,8 @@ export default syrup.serial()
                             }
                             return mapped
                         }
-                        catch (err: any) {
-                            log.error('Get device properties error: %s', err.message)
+                        catch (err: unknown) {
+                            log.error('Get device properties error: %s', formatCaughtError(err))
                             log.info('setting secured imei because of error')
                             mapped.imei = 'secured'
                             return mapped
@@ -610,14 +612,14 @@ export default syrup.serial()
                     log.important('Agent relaunched in %sms', Date.now() - startTime)
                     resolve()
                 }
-                catch (err: any) {
-                    log.fatal('Agent connection could not be relaunched: %s', err.message)
+                catch (err: unknown) {
+                    log.fatal('Agent connection could not be relaunched: %s', formatCaughtError(err))
                     lifecycle.fatal()
                 }
             })
 
-            conn.on('error', (err: any) => {
-                log.fatal('Agent connection had an error: %s', err.message)
+            conn.on('error', (err: unknown) => {
+                log.fatal('Agent connection had an error: %s', formatCaughtError(err))
                 lifecycle.fatal()
             })
         })
@@ -628,7 +630,6 @@ export default syrup.serial()
             await stopAgent()
             await devutil.ensureUnusedLocalSocket(agent.sock)
 
-            // @ts-ignore
             const out = await adb.getDevice(options.serial).shell(util.format("CLASSPATH='%s' exec app_process /system/bin '%s'", apk.path, apk.main))
             streamutil.talk(log, 'Agent says: "%s"', out)
 
@@ -648,8 +649,8 @@ export default syrup.serial()
                 await openService()
                 log.important('Service relaunched in %sms', Date.now() - startTime)
             }
-            catch (err: any) {
-                log.fatal('[prepareForServiceDeath] Service connection could not be relaunched: %s', err?.message)
+            catch (err: unknown) {
+                log.fatal('[prepareForServiceDeath] Service connection could not be relaunched: %s', formatCaughtError(err))
                 lifecycle.fatal()
             }
         }
@@ -696,8 +697,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(KeyUpMessage, (channel, message) => {
@@ -707,8 +708,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(KeyPressMessage, (channel, message) => {
@@ -718,8 +719,8 @@ export default syrup.serial()
                         keyCode: keyutil.namedKey(message.key)
                     })
                 }
-                catch (e: any) {
-                    log.warn(e.message)
+                catch (e: unknown) {
+                    log.warn(formatCaughtError(e))
                 }
             })
             .on(TypeMessage, (channel, message) =>
@@ -728,7 +729,7 @@ export default syrup.serial()
             .on(RotateMessage, (channel, message) =>
                 plugin.rotate(message.rotation)
             )
-            .on(UnlockDeviceMessage, (channel, message) =>
+            .on(UnlockDeviceMessage, () =>
                 plugin.unlockDevice()
             )
         return plugin

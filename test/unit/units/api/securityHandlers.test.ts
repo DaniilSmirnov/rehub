@@ -11,14 +11,17 @@ vi.mock('../../../../lib/db/api.js', () => ({
 import dbapi from '../../../../lib/db/api.js'
 import * as jwtutil from '../../../../lib/util/jwtutil.js'
 import {accessTokenAuth} from '../../../../lib/units/api/helpers/securityHandlers.js'
+import type {Document, WithId} from 'mongodb'
+import type {DeviceDocument, UserDocument} from '../../../../lib/db/documents.js'
+import {partial} from '../../support/partial.js'
 
 const secret = 'secret'
-const user = {email: 'owner@example.com', name: 'Owner', privilege: 'user'}
+const user = partial<WithId<UserDocument>>({email: 'owner@example.com', name: 'Owner', privilege: 'user'})
 
 describe('accessTokenAuth', () => {
     beforeEach(() => {
         vi.clearAllMocks()
-        vi.mocked(dbapi.loadDeviceBySerial).mockResolvedValue({serial: 'S1', owner: user})
+        vi.mocked(dbapi.loadDeviceBySerial).mockResolvedValue(partial<WithId<DeviceDocument>>({serial: 'S1', owner: user}))
         vi.mocked(dbapi.loadUser).mockResolvedValue(user)
     })
 
@@ -59,7 +62,7 @@ describe('accessTokenAuth', () => {
 
     it('accepts a legacy token id looked up in the database', async () => {
         const jwt = jwtutil.encode({payload: {email: user.email}, secret})
-        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue({jwt})
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({jwt}))
         const req: any = {headers: {authorization: 'Bearer legacy-id'}, options: {secret}}
         await expect(accessTokenAuth(req)).resolves.toBe(true)
         expect(req.user).toBe(user)
@@ -75,24 +78,26 @@ describe('accessTokenAuth', () => {
 })
 
 describe('accessTokenAuth with token scopes', () => {
-    const admin = {email: 'admin@example.com', name: 'Admin', privilege: 'admin'}
+    const admin = partial<WithId<UserDocument>>({email: 'admin@example.com', name: 'Admin', privilege: 'admin'})
     beforeEach(() => {
         vi.clearAllMocks()
         vi.mocked(dbapi.loadUser).mockResolvedValue(admin)
-        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue({id: 'x'})
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({id: 'x'}))
     })
     const request = (scope: string | undefined, method: string, path: string, tags: string[]) => ({
         headers: {authorization: `Bearer ${jwtutil.encode({payload: {email: admin.email, name: admin.name, jti: 'id', ...(scope && {scope})}, secret})}`},
         options: {secret},
         method,
         path: `/api/v1${path}`,
-        operationDoc: {tags}
-    }) as any
+        operationDoc: {tags},
+        user: undefined as unknown
+    })
+    const privilegeOf = (user: unknown) => (user as Partial<UserDocument> | undefined)?.privilege
 
     it('lets a token without a scope do admin operations as before', async() => {
         const req = request(undefined, 'DELETE', '/users/a@b', ['admin'])
         await expect(accessTokenAuth(req)).resolves.toBe(true)
-        expect(req.user.privilege).toBe('admin')
+        expect(privilegeOf(req.user)).toBe('admin')
     })
 
     it('refuses writes with a read token', async() => {
@@ -104,7 +109,7 @@ describe('accessTokenAuth with token scopes', () => {
     it('lets a devices token book devices but never act as admin', async() => {
         const req = request('devices', 'POST', '/user/devices', ['user'])
         await expect(accessTokenAuth(req)).resolves.toBe(true)
-        expect(req.user.privilege).toBe('user')
+        expect(privilegeOf(req.user)).toBe('user')
         await expect(accessTokenAuth(request('devices', 'PUT', '/devices/s1', ['admin'])))
             .rejects.toMatchObject({status: 403})
         await expect(accessTokenAuth(request('devices', 'GET', '/user/fullAccessTokens', ['user'])))

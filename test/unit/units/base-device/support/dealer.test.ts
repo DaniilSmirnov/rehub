@@ -72,6 +72,9 @@ describe('DeviceWire: reply round-trip (the tracer bullet)', () => {
         // Support layer records the reply-path keyed by correlationId and
         // hands the plugin (channel, envelope) as before.
         const inbound = wire.receiveCommand(command)
+        if (!inbound) {
+            throw new Error('the command was not decoded')
+        }
         expect(inbound.channel).toBe(correlationId)
 
         // Plugin replies: push.send([correlationId, reply.okay()]).

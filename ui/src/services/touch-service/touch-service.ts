@@ -20,7 +20,6 @@ import type {
   TouchMoveListenerArgs,
   TouchStartEndListenerArgs,
 } from './types'
-import type { MouseEvent as ReactMouseEvent } from 'react'
 
 @injectable()
 @deviceConnectionRequired()
@@ -56,8 +55,8 @@ export class TouchService {
     })
   }
 
-  mouseUpBugWorkaroundListener(event: ReactMouseEvent): void {
-    this.lastPossiblyBuggyMouseUpEvent = event.nativeEvent
+  mouseUpBugWorkaroundListener(event: MouseEvent): void {
+    this.lastPossiblyBuggyMouseUpEvent = event
   }
 
   mouseDownListener({

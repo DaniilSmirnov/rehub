@@ -1,31 +1,29 @@
-import util from 'util'
-import url from 'url'
+import {errorStack as caughtErrorStack} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../util/logger.js'
-import { createReadStream, createWriteStream } from 'fs'
-import { unlink } from 'fs/promises'
-import temp from 'tmp-promise'
-import { finished } from 'stream/promises'
-import https from "https"
-import http from "http"
 import FormData from 'form-data'
+import { createReadStream,createWriteStream } from 'fs'
+import { unlink } from 'fs/promises'
+import http from "http"
+import https from "https"
 import { Readable } from 'stream'
+import { finished } from 'stream/promises'
+import temp from 'tmp-promise'
+import url from 'url'
+import util from 'util'
+import logger from '../../../util/logger.js'
 
-interface StorageOptions {
-    storageUrl: string
-    serial: string
-}
+
 
 interface FileMetadata {
     jwt: string
     filename?: string
     contentType?: string
-    [key: string]: any
+    [key: string]: unknown
 }
 
 interface UploadedFile {
     href: string
-    [key: string]: any
+    [key: string]: unknown
 }
 
 interface DownloadedFile {
@@ -86,7 +84,7 @@ function uploadFile(
 }
 
 export default syrup.serial()
-    .define((options: StorageOptions) => {
+    .define((options) => {
         const log = logger.createLogger('base-device:support:storage')
 
         const plugin = {
@@ -112,12 +110,12 @@ export default syrup.serial()
                     const result = JSON.parse(body)
                     log.info('Uploaded to %s', result.resources.file.href)
                     return result.resources.file
-                } catch (err: any) {
+                } catch (err: unknown) {
                     if (err instanceof SyntaxError) {
                         log.error('Invalid JSON in response, err: %s', err)
                         throw err
                     }
-                    log.error('Upload to %s failed: %s', uploadUrl, err.stack)
+                    log.error('Upload to %s failed: %s', uploadUrl, caughtErrorStack(err))
                     throw err
                 }
             },
@@ -142,7 +140,21 @@ export default syrup.serial()
                     throw Error(`Could not download file. Server returned no body and status = ${res.status}`)
                 }
 
-                return Readable.fromWeb(res.body as any)
+                const reader = res.body.getReader()
+                return Readable.from((async function*() {
+                    let completed = false
+                    try {
+                        while (true) {
+                            const {done, value} = await reader.read()
+                            if (done) {completed = true; return}
+                            yield value
+                        }
+                    }
+                    finally {
+                        if (!completed) {await reader.cancel()}
+                        reader.releaseLock()
+                    }
+                })(), {objectMode: false})
             },
 
             download: async (
@@ -163,7 +175,7 @@ export default syrup.serial()
                 return {
                     path: file.path,
                     cleanup: () =>
-                        (file as any)?.cleanup ? (file as any).cleanup() : unlink(file.path)
+                        'cleanup' in file ? file.cleanup() : unlink(file.path)
                 }
             }
         }

@@ -1,6 +1,6 @@
-import type {MessageType} from '@protobuf-ts/runtime'
-import {Any} from '../../../wire/google/protobuf/any.js'
-import type {SilentDeviceState} from '../../../wire/silent-device-state.js'
+import type { MessageType } from '@protobuf-ts/runtime'
+import { Any } from '../../../wire/google/protobuf/any.js'
+import type { SilentDeviceState } from '../../../wire/silent-device-state.js'
 import * as wire from '../../../wire/wire.js'
 
 interface SnapshotUpdate {
@@ -16,8 +16,8 @@ const on = <T extends object>(type: MessageType<T>, reduce: (message: T, state: 
     reducers.set(Any.typeNameToUrl(type.typeName), (event, state) => reduce(Any.unpack(event, type), state))
 }
 
-const withoutIdentity = <T extends object>(message: T) => {
-    const {serial, id, ...value} = message as T & {serial?: string; id?: number}
+const withoutIdentity = <T extends object>(message: T & {serial?: string; id?: number | string}) => {
+    const {serial: _serial, id: _id, ...value} = message
     return value
 }
 

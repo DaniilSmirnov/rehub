@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
 import * as grouputil from '../../../util/grouputil.js'
@@ -12,10 +13,10 @@ export default syrup.serial()
     .dependency(identity)
     .dependency(service)
     .dependency(group)
-    .define(async(options: any, ident: any, service: any, group: any) => {
+    .define(async(options, ident, service, group) => {
         const log = logger.createLogger('device:plugins:group')
 
-        group.setCheckBeforeAction(async(message: any) =>
+        group.setCheckBeforeAction(async(message) =>
             !message.requirements || grouputil.match(ident, message.requirements)
         )
 
@@ -27,11 +28,11 @@ export default syrup.serial()
 
         group.on('leave', async() => {
             try {
-                Promise.all([
+                void Promise.all([
                     service.sendCommand('settings put system screen_brightness_mode 0'),
                     service.sendCommand('settings put system screen_brightness 0'),
                     service.sendCommand('input keyevent 223'), // KEYCODE_SLEEP
-                ])
+                ]).catch((err: unknown) => log.warn('Failed to put the screen to sleep: %s', formatCaughtError(err)))
 
                 if (options.screenReset) {
                     service.pressKey('home')
@@ -60,8 +61,8 @@ export default syrup.serial()
                     ])
                 }
             }
-            catch (err: any) {
-                log.error('Clear device on group.leave failed: %s', err?.message)
+            catch (err: unknown) {
+                log.error('Clear device on group.leave failed: %s', formatCaughtError(err))
             }
             finally {
                 service.releaseWakeLock()

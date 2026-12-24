@@ -1,22 +1,25 @@
+import {requireOptions} from '../../../../types/device-options.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../../util/logger.js'
-import wdaClient from './client.js'
 import httpProxy from 'http-proxy'
 import http from 'node:http'
-import {decode} from '../../../../util/jwtutil.js'
+import { decode } from '../../../../util/jwtutil.js'
+import logger from '../../../../util/logger.js'
 import group from '../../../base-device/plugins/group.js'
+import connector,{ DEVICE_TYPE } from '../../../base-device/support/connector.js'
 import urlformat from '../../../base-device/support/urlformat.js'
-import connector, {DEVICE_TYPE} from '../../../base-device/support/connector.js'
+import wdaClient from './client.js'
 
 export default syrup.serial()
     .dependency(wdaClient)
     .dependency(urlformat)
     .dependency(connector)
     .dependency(group)
-    .define((options, wdaClient, urlformat, connector, group) => {
+    .define((rawOptions, wdaClient, urlformat, connector, group) => {
+        requireOptions(rawOptions, ['connectUrlPattern', 'connectPort', 'secret'])
+        const options = rawOptions
         const log = logger.createLogger('ios-device:plugins:wda:connect')
 
-        let proxy: any = null
+        let proxy: ReturnType<typeof httpProxy.createProxyServer> | null = null
         let server: http.Server | null = null
         const sockets = new Set<import('node:net').Socket>()
         const plugin = {
@@ -31,7 +34,7 @@ export default syrup.serial()
                     .on('error', (err, _req, res) => {
                         log.error('WDA Proxy error: %s', err?.message)
                         if (res && 'writeHead' in res) {
-                            if (!res.headersSent) res.writeHead(502)
+                            if (!res.headersSent) {res.writeHead(502)}
                             res.end('WDA unavailable')
                         }
                         reject(err)
@@ -41,7 +44,7 @@ export default syrup.serial()
                         const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
                         const user = token && decode(token, options.secret)
                         const owner = await group.get()
-                        if (!user || user.watch !== undefined || owner?.email !== user.email) throw new Error('Unauthorized')
+                        if (!user || user.watch !== undefined || owner?.email !== user.email) {throw new Error('Unauthorized')}
                         group.keepalive()
                     }
                     catch { res.writeHead(403); res.end('Forbidden'); return }
@@ -56,11 +59,11 @@ export default syrup.serial()
             }),
 
             stop: async() => {
-                for (const socket of sockets) socket.destroy()
+                for (const socket of sockets) {socket.destroy()}
                 sockets.clear()
                 const current = server
                 server = null
-                if (current) await new Promise<void>(resolve => current.close(() => resolve()))
+                if (current) {await new Promise<void>(resolve => current.close(() => resolve()))}
                 proxy?.close()
                 proxy = null
             }

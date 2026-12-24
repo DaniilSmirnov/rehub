@@ -1,6 +1,5 @@
-// @ts-nocheck
 import {EventEmitter} from 'node:events'
-import {afterEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, describe, expect, it, vi, type Mock} from 'vitest'
 import {encode} from '../../../../lib/util/jwtutil.js'
 import {TouchUpMessage} from '../../../../lib/wire/wire.js'
 
@@ -8,18 +7,43 @@ vi.mock('../../../../lib/units/base-device/support/transport.js', () => ({defaul
 vi.mock('../../../../lib/units/base-device/support/router.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/vnc-device/plugins/info/index.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/plugins/group.js', () => ({default: {consume() {}}}))
-const {servers, sessions, shutdown} = vi.hoisted(() => ({servers: [], sessions: [], shutdown: []}))
+/** A viewer's WebSocket, as the screen server sees it. */
+type FakeViewer = EventEmitter & {
+    protocol: string
+    readyState: number
+    bufferedAmount: number
+    send: Mock
+    close: Mock
+    terminate: Mock
+    ping: Mock
+}
+interface FakeServer extends EventEmitter {
+    clients: Set<FakeViewer>
+}
+interface FakeSession extends EventEmitter {
+    start: Mock
+    close: Mock
+    reset: Mock
+    releasePointer: Mock
+}
+type RouterHandler = (channel: string, message: object) => void
+
+const {servers, sessions, shutdown} = vi.hoisted(() => ({
+    servers: [] as FakeServer[],
+    sessions: [] as FakeSession[],
+    shutdown: [] as Array<() => unknown>,
+}))
 vi.mock('ws', async() => {
     const {EventEmitter} = await import('node:events')
     class Server extends EventEmitter {
-        clients = new Set()
-        close = vi.fn(callback => callback())
+        clients = new Set<FakeViewer>()
+        close = vi.fn((callback: () => void) => callback())
         constructor() { super(); servers.push(this) }
     }
     return {WebSocketServer: Server, WebSocket: {OPEN: 1}}
 })
 vi.mock('../../../../lib/util/lifecycle.js', () => ({
-    default: {observe: fn => shutdown.push(fn), observeFatal: vi.fn(), fatal: vi.fn()}
+    default: {observe: (fn: () => unknown) => shutdown.push(fn), observeFatal: vi.fn(), fatal: vi.fn()}
 }))
 vi.mock('../../../../lib/units/vnc-device/support/session.js', async() => {
     const {EventEmitter} = await import('node:events')
@@ -44,11 +68,15 @@ afterEach(async() => {
 
 async function setup() {
     const group = Object.assign(new EventEmitter(), {get: vi.fn(async() => ({email: 'owner@test'}))})
-    const router = {on: vi.fn(), removeListener: vi.fn()}
-    await stream.invoke({serial: 'vnc', secret: 'secret'}, {send: vi.fn()}, router, group, {display: {url: 'ws://screen'}})
-    const server = servers.at(-1)
-    async function connect(email = 'owner@test', secret = 'secret', protocol = undefined) {
-        const ws = Object.assign(new EventEmitter(), {
+    const router = {on: vi.fn<(type: unknown, handler: RouterHandler) => void>(), removeListener: vi.fn()}
+    await stream.invoke({serial: 'vnc', secret: 'secret', deviceUrl: 'vnc://localhost:5900'}, {send: vi.fn()}, router, group, {display: {url: 'ws://screen'}})
+    const started = servers.at(-1)
+    if (!started) {
+        throw new Error('the plugin did not start a screen server')
+    }
+    const server: FakeServer = started
+    async function connect(email = 'owner@test', secret = 'secret', protocol?: string) {
+        const ws: FakeViewer = Object.assign(new EventEmitter(), {
             protocol: protocol ?? `access_token.${encode({payload: {email}, secret})}`,
             readyState: 1, bufferedAmount: 0, send: vi.fn(), close: vi.fn(), terminate: vi.fn(), ping: vi.fn()
         })
@@ -56,7 +84,15 @@ async function setup() {
         await server.listeners('connection')[0](ws)
         return ws
     }
-    return {group, router, connect}
+    /** The handler the plugin registered on the router for messages of `type`. */
+    function handlerFor(type: unknown): RouterHandler {
+        const handler = router.on.mock.calls.find(([registered]) => registered === type)?.[1]
+        if (!handler) {
+            throw new Error('no handler is registered for this message')
+        }
+        return handler
+    }
+    return {group, router, connect, handlerFor}
 }
 
 describe('VNC screen lifecycle', () => {
@@ -69,7 +105,7 @@ describe('VNC screen lifecycle', () => {
         expect(sessions).toHaveLength(0)
     })
     it('shares one VNC connection and installs command handlers only once', async() => {
-        const {connect, router} = await setup()
+        const {connect, router, handlerFor} = await setup()
         const first = await connect()
         const second = await connect()
         expect(sessions).toHaveLength(1)
@@ -78,7 +114,7 @@ describe('VNC screen lifecycle', () => {
         session.emit('frame', Buffer.from('jpeg'))
         expect(first.send).toHaveBeenCalledWith(Buffer.from('jpeg'), expect.any(Function))
         expect(second.send).toHaveBeenCalledWith(Buffer.from('jpeg'), expect.any(Function))
-        const up = router.on.mock.calls.find(([type]) => type === TouchUpMessage)[1]
+        const up = handlerFor(TouchUpMessage)
         up('channel', {seq: 1, contact: 0})
         expect(session.releasePointer).toHaveBeenCalledOnce()
         first.emit('close')

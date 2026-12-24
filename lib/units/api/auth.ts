@@ -1,8 +1,9 @@
 // import * as jwtutil from '../../util/jwtutil.js'
 // import * as urlutil from '../../util/urlutil.js'
-import {accessTokenAuth} from './helpers/securityHandlers.js'
-export function auth(options) {
-    return function(req, res, next) {
+// import dbapi from '../../db/api.js'
+import { accessTokenAuth } from './helpers/securityHandlers.js';
+export function auth(options: { secret: string; authUrl?: string }) {
+    return function(req: import('express').Request & {options?: {secret: string}}, res: import('express').Response, next: import('express').NextFunction) {
         if (req.headers.authorization) { // needed for /app/api/v1/ requests
             req.options = {
                 secret: options.secret

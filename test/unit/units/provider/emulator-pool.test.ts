@@ -5,6 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {BASE_ARGS, EmulatorPool} from '../../../../lib/units/provider/emulator-pool.js'
 import {consolePortOf, killEmulator} from '../../../../lib/units/device/plugins/util/emulator-console.js'
 import {deviceArgs, emulatorSerials} from '../../../../lib/cli/provider/index.js'
+import {partial} from '../../support/partial.js'
 
 // Fake processes and a fake clock whose timers run when the test says so
 function fakeDeps() {
@@ -97,7 +98,7 @@ describe('EmulatorPool', () => {
     })
 
     it('tells the device processes of its emulators to reset on release', () => {
-        const argv = {emulatorAvd: ['pixel', 'tablet'], emulatorResetOnRelease: true, vncInitialSize: [1, 1], silentAllowedEmail: []}
+        const argv = partial<Parameters<typeof deviceArgs>[0]>({emulatorAvd: ['pixel', 'tablet'], emulatorResetOnRelease: true, vncInitialSize: [1, 1], silentAllowedEmail: []})
         expect(emulatorSerials(argv)).toEqual(['emulator-5554', 'emulator-5556'])
         const flag = (serial: string) => {
             const args = deviceArgs(argv, serial, [1, 2], 'tcp://p')

@@ -1,7 +1,14 @@
 import EventEmitter from 'eventemitter3'
 
+// A screen client receiving frames
+export interface Viewer {
+    onStart(): PromiseLike<unknown>
+    onBanner(): PromiseLike<unknown>
+    onFrame(frame: Buffer): PromiseLike<unknown>
+}
+
 // The screen clients receiving frames, by connection id; 'nonempty'/'empty' start and stop the producer
-export default class BroadcastSet<T = any> extends EventEmitter {
+class BroadcastSet<T = Viewer> extends EventEmitter {
     private set: Record<string, T> = Object.create(null)
     count = 0
 
@@ -39,3 +46,7 @@ export default class BroadcastSet<T = any> extends EventEmitter {
         return this.set[id]
     }
 }
+
+export default BroadcastSet
+
+interface BroadcastSet {on: import('../../../../../types/emitter.js').ListenerRegistration<{insert: [string]; remove: [string]; nonempty: []; empty: []}, this>}

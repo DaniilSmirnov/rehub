@@ -1,41 +1,48 @@
-import path from 'path'
-import express from 'express'
-import {initialize as expressInitialize} from 'express-openapi'
-import _ from 'lodash'
-import logger from '../../util/logger.js'
-import {auth} from './auth.js'
-import lifecycle from '../../util/lifecycle.js'
-import srv from '../../util/srv.js'
-import rateLimitConfig from '../ratelimit/index.js'
+import {isRecord} from '../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import bodyParser from 'body-parser'
-import {accessTokenAuth} from './helpers/securityHandlers.js'
-import {auditApiRequest} from './helpers/audit.js'
+import express from 'express'
+import { initialize as expressInitialize } from 'express-openapi'
+import { Express } from 'express-serve-static-core'
+import _ from 'lodash'
+import path from 'path'
 import db from '../../db/index.js'
-import {DealerSocket} from '../../util/zmqsocket.js'
-import {AppTransport} from '../../wire/app-transport.js'
-import {TransactionManager} from '../../wire/transmanager.js'
+import lifecycle from '../../util/lifecycle.js'
+import logger from '../../util/logger.js'
+import srv from '../../util/srv.js'
+import { DealerSocket } from '../../util/zmqsocket.js'
+import { AppTransport } from '../../wire/app-transport.js'
+import { TransactionManager } from '../../wire/transmanager.js'
+import rateLimitConfig from '../ratelimit/index.js'
+import { auth } from './auth.js'
+import { accessTokenAuth } from './helpers/securityHandlers.js'
+import { auditApiRequest } from './helpers/audit.js'
 
 const basePath = '/api/v1'
-const expressOpenapiUse = (app: any, handler: express.RequestHandler) => (['get', 'post', 'put', 'delete', 'patch', 'options', 'head']).forEach(method => {
+const expressOpenapiUse = (app: Express, handler: express.RequestHandler) => (['get', 'post', 'put', 'delete', 'patch', 'options', 'head'] as const).forEach(method => {
     const appMethod = app[method].bind(app)
-    app[method] = (path: unknown, ...handlers: unknown[]) => {
+    Reflect.set(app, method, (path: string, ...handlers: express.RequestHandler[]) => {
         if (typeof path === 'string' && path.startsWith(basePath)) {
-            handlers.push(handler, handlers.pop())
+            const lastHandler = handlers.pop()
+            if (lastHandler) {handlers.push(handler, lastHandler)}
         }
         return appMethod(path, ...handlers)
-    }
+    })
 })
 
+// The HTTP status an error carries (express-openapi and http-errors set one), or 500
+const statusOf = (err: unknown): number =>
+    isRecord(err) && typeof err.status === 'number' ? err.status : 500
+
 export interface ApiOptions {
-    port: number
-    ssid?: string
+    endpoints: {proxy: string[]}
     secret: string
     authUrl?: string
+    port: number
+    ssid: string
     storageUrl?: string
+    // GET /api/v1/devices/fake creates fake devices; test environments only
     allowFakeDevices?: boolean
-    endpoints: {
-        proxy: string[]
-    }
 }
 
 export default (async function(options: ApiOptions) {
@@ -58,7 +65,7 @@ export default (async function(options: ApiOptions) {
     try {
         await Promise.all(options.endpoints.proxy.map((endpoint: string) =>
             srv.resolve(endpoint).then((records) =>
-                srv.attempt(records, (record: any) => {
+                srv.attempt(records, (record: {url: string}) => {
                     log.info('Sending commands to proxy "%s"', record.url)
                     dealer.connect(record.url)
                     return Promise.resolve(true)
@@ -66,8 +73,8 @@ export default (async function(options: ApiOptions) {
             )
         ))
     }
-    catch (err: any) {
-        log.fatal('Unable to connect to proxy endpoint: %s', err?.message || err)
+    catch (err: unknown) {
+        log.fatal('Unable to connect to proxy endpoint: %s', (err && formatCaughtError(err)) || err)
         return lifecycle.fatal()
     }
 
@@ -85,7 +92,8 @@ export default (async function(options: ApiOptions) {
     }))
 
     expressOpenapiUse(app, (req, res, next) => { // todo: create a proper auth middleware
-        (req as any).options = _.merge(options, {
+
+        req.options = _.merge(options, {
             transport: transport,
             txmanager: txmanager
         })
@@ -98,15 +106,15 @@ export default (async function(options: ApiOptions) {
                 auditApiRequest(req, res)
                 next()
             })
-            .catch((err: any) => {
+            .catch((err: unknown) => {
                 if (options.authUrl) {
                     res.status(303)
                     res.setHeader('Location', options.authUrl)
                 }
                 else {
-                    res.status(err.status || 500)
+                    res.status(statusOf(err))
                 }
-                res.json({message: err.message})
+                res.json({message: formatCaughtError(err)})
             })
     })
 
@@ -118,9 +126,9 @@ export default (async function(options: ApiOptions) {
         apiDoc: path.resolve(import.meta.dirname, 'swagger', 'api_v1.yaml'),
         paths: path.resolve(import.meta.dirname, 'paths'),
         docsPath: '/scheme',
-        errorMiddleware: function(err: any, req: express.Request, res: express.Response, next: express.NextFunction) { // only handles errors for /v3/*
-            if (err instanceof Object) {
-                return res.status(err.status || 500).json(err.errors || err.description || {message: 'Unhandled server error'})
+        errorMiddleware: function(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) { // only handles errors for /v3/*
+            if (isRecord(err)) {
+                return res.status(statusOf(err)).json(err.errors || err.description || {message: 'Unhandled server error'})
             }
             next(err)
         }
@@ -130,7 +138,7 @@ export default (async function(options: ApiOptions) {
         try {
             transport.close()
         }
-        catch {
+        catch (_err: unknown) {
             // No-op
         }
     })

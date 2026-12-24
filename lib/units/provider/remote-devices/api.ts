@@ -1,6 +1,6 @@
-import http from 'node:http'
-import {timingSafeEqual} from 'node:crypto'
 import express from 'express'
+import { timingSafeEqual } from 'node:crypto'
+import http from 'node:http'
 import logger from '../../../util/logger.js'
 import {ConflictError, type RemoteDeviceManager} from './manager.js'
 import {parseConnectRequest, parseWorkerConnectRequest, requestType, ValidationError} from './request.js'
@@ -84,7 +84,7 @@ export const createProviderApi = ({host, port, providerName, devices, workers, t
         res.status(202).json({provider: providerName, serial})
     })
 
-    app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    app.use((err: Error & {type?: string}, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
         if (err instanceof ValidationError) {
             res.status(400).json({error: err.message})
             return

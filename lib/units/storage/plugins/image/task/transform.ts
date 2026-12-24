@@ -1,6 +1,7 @@
-import gm from 'gm'
-export default (function(stream, options) {
-    return new Promise<NodeJS.ReadableStream>(function(resolve, reject) {
+import gm from 'gm';
+import type { Readable } from 'node:stream';
+export default (function(stream: Readable, options: {gravity?: string | null; crop?: {width: number; height: number} | null}) {
+    return new Promise<Readable>(function(resolve, reject) {
         let transform = gm(stream)
         if (options.gravity) {
             transform.gravity(options.gravity)

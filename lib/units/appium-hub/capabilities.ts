@@ -32,8 +32,12 @@ const VENDOR = 'rehub:'
 const isObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const text = (value: unknown): string | undefined =>
-    typeof value === 'string' && value.trim() ? value.trim() : typeof value === 'number' ? String(value) : undefined
+const text = (value: unknown): string | undefined => {
+    if (typeof value === 'number') {
+        return String(value)
+    }
+    return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
 
 const seconds = (value: unknown, fallback: number, max: number): number => {
     if (value === undefined || value === null) {

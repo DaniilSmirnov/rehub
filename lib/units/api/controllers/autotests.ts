@@ -1,13 +1,17 @@
-import * as apiutil from '../../../util/apiutil.js'
-import groups from './groups.js'
-import dbapi from '../../../db/api.js'
-import logger from '../../../util/logger.js'
+import {errorDetails} from '../../../util/validation.js'
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
 import * as Sentry from '@sentry/node'
+import { Response } from 'express'
 import _ from 'lodash'
-import {useDevice, UseDeviceError} from '../helpers/useDevice.js'
-import {InstallMessage} from '../../../wire/wire.js'
+import dbapi from '../../../db/api.js'
+import * as apiutil from '../../../util/apiutil.js'
+import logger from '../../../util/logger.js'
+import { InstallMessage } from '../../../wire/wire.js'
+import { useDevice,UseDeviceError } from '../helpers/useDevice.js'
+import type { ApiRequest } from '../types.js'
+import { deriveRequest } from '../types.js'
+import groups from './groups.js'
 import {AutotestQueue} from '../helpers/autotest-queue.js'
-import type {Request, Response} from 'express'
 
 const log = logger.createLogger('api:controllers:autotests')
 
@@ -16,13 +20,13 @@ export const MAX_WAIT_SECONDS = 3600
 
 export const autotestQueue = new AutotestQueue((groups, filters) => dbapi.countBookableDevicesWithFilters(groups, filters))
 
-const deviceFilters = (query: Record<string, any>): Record<string, unknown> =>
+const deviceFilters = (query: ApiRequest['query']): Record<string, unknown> =>
     _.pickBy({abi: query.abi, model: query.model, version: query.version, sdk: query.sdk, type: query.type},
         (value) => value !== undefined && value !== null && value !== '')
 
 const isTrue = (value: unknown) => value === true || value === 'true'
 
-async function captureDevices(req: any, res: Response) {
+async function captureDevices(req: ApiRequest, res: Response) {
     const wait = Number(req.query.wait ?? 0)
     if (!Number.isFinite(wait) || wait < 0 || wait > MAX_WAIT_SECONDS) {
         return apiutil.respond(res, 400, `Bad Request: wait must be from 0 to ${MAX_WAIT_SECONDS} seconds`)
@@ -50,10 +54,11 @@ async function captureDevices(req: any, res: Response) {
     return capture(req, res)
 }
 
-function capture(req, res) {
-    const amount = req.query.amount
-    const needAmount = req.query.need_amount
+function capture(req: ApiRequest, res: Response) {
+    const amount = Number(req.query.amount)
+    const needAmount = isTrue(req.query.need_amount)
     const runId = req.query.run // instead of group name
+    const runUrl = typeof req.query.runUrl === 'string' ? req.query.runUrl : undefined
     const abi = req.query.abi
     const model = req.query.model
     const type = req.query.type
@@ -77,10 +82,10 @@ function capture(req, res) {
     log.info('Need amount - %s', needAmount)
     log.info('Run Id - %s', runId)
     log.info('Timeout - %s', timeout)
-    groups.createGroupFunc(res, apiutil.ONCE, email, 0, runId, username, privilege, false, dates, start, stop, 0, state)
+    groups.createGroupFunc(res, apiutil.ONCE, email, 0, runId ?? 'Autotests', username, privilege, false, dates, start, stop, 0, state, runUrl)
         .then(function(group) {
             if (typeof group !== 'boolean' && group) {
-                const deviceReq = { // fucking hell
+                const deviceReq: ApiRequest = Object.assign(Object.create(req), {
                     params: {
                         id: group.id
                     },
@@ -96,7 +101,7 @@ function capture(req, res) {
                         type: type
                     },
                     user: req.user,
-                }
+                })
                 return dbapi.addAdminsToGroup(group.id).then(() => {
                     return groups.addGroupDevices(deviceReq, res)
                 })
@@ -110,9 +115,9 @@ function capture(req, res) {
         })
 }
 
-function addDevices(req, res) {
-    const amount = req.query.amount
-    const needAmount = req.query.need_amount
+function addDevices(req: ApiRequest, res: Response) {
+    const amount = Number(req.query.amount)
+    const needAmount = isTrue(req.query.need_amount)
     const abi = req.query.abi
     const model = req.query.model
     const type = req.query.type
@@ -120,7 +125,7 @@ function addDevices(req, res) {
     const version = req.query.version
     const groupId = req.params.id
 
-    const deviceReq = { // fucking hell
+    const deviceReq: ApiRequest = Object.assign(Object.create(req), {
         params: {
             id: groupId
         },
@@ -136,15 +141,15 @@ function addDevices(req, res) {
             type: type
         },
         user: req.user,
-    }
+    })
     return groups.addGroupDevices(deviceReq, res)
 }
 
-function freeDevices(req, res) {
+function freeDevices(req: ApiRequest, res: Response) {
     // Devices go back to the pool: let a waiting run look now rather than at the next tick
     setTimeout(() => autotestQueue.poke(), 1000).unref?.()
     const groupId = req.query.group
-    let request = {
+    let request = deriveRequest(req, {
         body: {
             ids: groupId
         },
@@ -153,16 +158,17 @@ function freeDevices(req, res) {
             redirected: true
         },
         options: req.options
-    }
+    })
     groups.deleteGroups(request, res)
 }
 
-function installOnDevice(req, res) {
+function installOnDevice(req: ApiRequest, res: Response) {
     const serial = req.params.serial
     const apkUrl = req.body.url.replace('apk', 'blob')
-    let installFlags = apiutil.getBodyParameter(req.body, 'installFlags')
-    if (installFlags) {
-        installFlags = _.without(installFlags.toString().split(','), '')
+    const rawInstallFlags = apiutil.getBodyParameter(req.body, 'installFlags')
+    let installFlags: string[] | undefined
+    if (rawInstallFlags) {
+        installFlags = _.without(rawInstallFlags.toString().split(','), '')
     }
     log.info(`Install apk from url: ${apkUrl}`)
     log.info('Adb install flags: ' + installFlags)
@@ -201,20 +207,23 @@ function installOnDevice(req, res) {
                 description: result.data
             })
         }
-        catch (err: any) {
-            log.info('Installation failed: ' + (err?.data ?? err?.message ?? err))
+        catch (err: unknown) {
+            log.info('Installation failed: ' + (errorDetails(err).data ?? formatCaughtError(err) ?? err))
             return res.status(400).json({
                 success: false,
-                description: err?.data ?? 'Installation failed'
+                description: errorDetails(err).data ?? 'Installation failed'
             })
         }
     })
 }
 
-async function useAndConnectDevice(req, res) {
+async function useAndConnectDevice(req: ApiRequest, res: Response) {
     const serial = req.hasOwnProperty('body') ? req.body.serial : req.query.serial
     try {
         const device = await dbapi.loadDevice(req.user.groups.subscribed, serial)
+        if (!device) {
+            return apiutil.respond(res, 404, 'Device not found')
+        }
         const remoteConnectUrl = await useDevice({
             user: req.user,
             device,
@@ -230,7 +239,7 @@ async function useAndConnectDevice(req, res) {
             remoteConnectUrl
         })
     }
-    catch (err: any) {
+    catch (err: unknown) {
         switch (err) {
         case UseDeviceError.NOT_FOUND:
             return res.status(404).json({
@@ -253,12 +262,12 @@ async function useAndConnectDevice(req, res) {
             return apiutil.respond(res, 504, 'Device is not responding (failed to connect to device)')
 
         default:
-            log.error('Failed to load device "%s": %s', req.params.serial, err.stack)
+            log.error('Failed to load device "%s": ', req.params.serial, caughtErrorStack(err))
             apiutil.respond(res, 500, 'Failed to load device', {deviceSerial: req.params.serial})
         }
     }
 }
-function getAutotestQueue(req: any, res: Response) {
+function getAutotestQueue(req: ApiRequest, res: Response) {
     const isAdmin = req.user.privilege === apiutil.ADMIN
     const queue = autotestQueue.list().map((entry) => isAdmin || entry.email === req.user.email
         ? entry
@@ -266,12 +275,7 @@ function getAutotestQueue(req: any, res: Response) {
     return apiutil.respond(res, 200, 'Autotest queue', {queue})
 }
 
-export {captureDevices}
-export {freeDevices}
-export {installOnDevice}
-export {useAndConnectDevice}
-export {addDevices}
-export {getAutotestQueue}
+export { addDevices,captureDevices,freeDevices,getAutotestQueue,installOnDevice,useAndConnectDevice }
 export default {
     getAutotestQueue,
     captureDevices: captureDevices,

@@ -1,3 +1,4 @@
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import type {Argv} from 'yargs'
 import db from '../../db/index.js'
 import logger from '../../util/logger.js'
@@ -27,8 +28,8 @@ export const handler = async(argv: {number: number, model?: string}) => {
         }
         process.exit(0)
     }
-    catch (err: any) {
-        log.fatal('Fake device creation had an error: %s', err?.stack)
+    catch (err: unknown) {
+        log.fatal('Fake device creation had an error: %s', caughtErrorStack(err))
         process.exit(1)
     }
 }

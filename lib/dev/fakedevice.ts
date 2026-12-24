@@ -1,9 +1,8 @@
-import util from 'util'
-import {v4 as uuidv4} from 'uuid'
 import dbapi from '../db/api.js'
+import { compactId } from '../util/id.js'
 export const generate = function(wantedModel?: string) {
     // no base64 because some characters as '=' or '/' are not compatible through API (delete devices)
-    const serial = 'fake-' + util.format('%s', uuidv4()).replace(/-/g, '')
+    const serial = 'fake-' + compactId()
     return dbapi.saveDeviceInitialState(serial, {
         provider: {
             name: 'FAKE/1',
@@ -14,8 +13,9 @@ export const generate = function(wantedModel?: string) {
         present: true
     })
         .then(function() {
-            const model = wantedModel || 'FakeDeviceModel'
+            let model = wantedModel || 'FakeDeviceModel'
             return dbapi.saveDeviceIdentity(serial, {
+                serial,
                 platform: 'Android',
                 manufacturer: 'Foo Electronics',
                 operator: 'Loss Networks',

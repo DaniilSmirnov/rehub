@@ -1,10 +1,11 @@
+import Promise from 'bluebird'
 import cp from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import * as yauzl from 'yauzl'
 import logger from './logger.js'
-export default (function(options): Promise<any> {
-    return new Promise(function(resolve, reject) {
+export default (function<T extends {path: string; isAab?: boolean}>(options: {file: T; bundletoolPath: string; keystore: Record<string, string>}) {
+    return new Promise<T>(function(resolve, reject) {
         let log = logger.createLogger('util:bundletool')
         let bundletoolFilePath = options.bundletoolPath
         let bundle = options.file
@@ -14,7 +15,7 @@ export default (function(options): Promise<any> {
         function checkIfJava() {
             return new Promise(function(resolve, reject) {
                 let check = cp.spawn('java', ['-version'])
-                let stderrChunks = []
+                let stderrChunks: Buffer[] = []
                 check.on('error', function(err) {
                     reject(err)
                 })

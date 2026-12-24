@@ -7,7 +7,7 @@
  * the user's id from their first A_OKAY.
  */
 
-import {assemble, A_OPEN, A_OKAY, A_WRTE, A_CLSE} from './packet.ts'
+import { A_CLSE,A_OKAY,A_OPEN,A_WRTE,assemble } from './packet.ts'
 
 /** The part of adbkit's tcpusb Socket we need; kept narrow so tests can fake it. */
 export interface ReverseSocket {

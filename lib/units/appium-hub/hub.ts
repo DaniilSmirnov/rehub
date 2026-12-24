@@ -1,3 +1,5 @@
+import {errorMessage as formatCaughtError, isRecord} from '../../util/validation.js'
+import http from 'node:http'
 import {randomUUID} from 'node:crypto'
 import express from 'express'
 import httpProxy from 'http-proxy'
@@ -35,7 +37,7 @@ export interface HubOptions {
 export interface HubDeps {
     rehub: RehubClient
     adb: AdbConnector
-    log: {info(...args: any[]): void, warn(...args: any[]): void, error(...args: any[]): void}
+    log: {info(...args: unknown[]): void, warn(...args: unknown[]): void, error(...args: unknown[]): void}
     fetch?: typeof fetch
 }
 
@@ -57,6 +59,10 @@ const W3C_STATUS: Record<string, number> = {
     'unknown error': 500,
 }
 
+// The proxy hands an express response for HTTP, and a raw socket for a websocket upgrade
+const isExpressResponse = (res: unknown): res is Response =>
+    res instanceof http.ServerResponse && typeof (res as {status?: unknown}).status === 'function'
+
 export function webdriverError(res: Response, error: string, message: string) {
     res.status(W3C_STATUS[error] ?? 500).json({value: {error, message, stacktrace: ''}})
 }
@@ -75,10 +81,10 @@ export function createHub(options: HubOptions, deps: HubDeps) {
     const usedPorts = new Set<number>()
     const proxy = httpProxy.createProxyServer({target: appiumUrl.origin, proxyTimeout: 0})
 
-    proxy.on('error', (err, _req, res: any) => {
-        deps.log.warn('Appium did not answer: %s', err.message)
-        if (res && !res.headersSent && typeof res.status === 'function') {
-            webdriverError(res, 'unknown error', `Appium did not answer: ${err.message}`)
+    proxy.on('error', (err, _req, res) => {
+        deps.log.warn('Appium did not answer: %s', formatCaughtError(err))
+        if (isExpressResponse(res) && !res.headersSent) {
+            webdriverError(res, 'unknown error', `Appium did not answer: ${formatCaughtError(err)}`)
         }
     })
 
@@ -96,7 +102,7 @@ export function createHub(options: HubOptions, deps: HubDeps) {
     const appium = (path: string, init: RequestInit = {}) =>
         fetchImpl(`${appiumUrl.origin}${appiumBase}${path}`, {
             ...init,
-            headers: {'content-type': 'application/json', ...(init.headers as any)},
+            headers: {'content-type': 'application/json', ...(init.headers as Record<string, string> | undefined)},
         })
 
     const releaseDevice = async(session: Pick<Session, 'token' | 'lease' | 'systemPort'>) => {
@@ -137,8 +143,8 @@ export function createHub(options: HubOptions, deps: HubDeps) {
             caps = mergeCapabilities(req.body)
             request = parseDeviceRequest(caps)
         }
-        catch (err: any) {
-            return webdriverError(res, 'invalid argument', err.message)
+        catch (err: unknown) {
+            return webdriverError(res, 'invalid argument', formatCaughtError(err))
         }
         const token = request.token ?? bearer(req)
         if (!token) {
@@ -151,17 +157,17 @@ export function createHub(options: HubOptions, deps: HubDeps) {
         try {
             systemPort = takePort()
         }
-        catch (err: any) {
-            return webdriverError(res, 'session not created', err.message)
+        catch (err: unknown) {
+            return webdriverError(res, 'session not created', formatCaughtError(err))
         }
 
         let lease: Lease
         try {
             lease = await deps.rehub.acquire(token, request, `appium-${randomUUID()}`)
         }
-        catch (err: any) {
+        catch (err: unknown) {
             usedPorts.delete(systemPort)
-            const reason = err instanceof RehubError ? err.message : `rehub is unreachable: ${err?.message}`
+            const reason = err instanceof RehubError ? formatCaughtError(err) : `rehub is unreachable: ${formatCaughtError(err)}`
             return webdriverError(res, 'session not created', `No device: ${reason}`)
         }
         deps.log.info('Took %s for a new session', lease.serial)
@@ -183,11 +189,12 @@ export function createHub(options: HubOptions, deps: HubDeps) {
                 body: JSON.stringify(body),
                 signal: AbortSignal.timeout(options.createTimeout),
             })
-            const answer: any = await response.json().catch(() => ({}))
-            const id = answer?.value?.sessionId ?? answer?.sessionId
+            const answer: unknown = await response.json().catch(() => ({}))
+            const value = isRecord(answer) && isRecord(answer.value) ? answer.value : undefined
+            const id = value?.sessionId ?? (isRecord(answer) ? answer.sessionId : undefined)
             if (!response.ok || typeof id !== 'string') {
                 await releaseDevice({token, lease, systemPort})
-                return res.status(response.ok ? 500 : response.status).json(answer?.value ? answer : {
+                return res.status(response.ok ? 500 : response.status).json(value ? answer : {
                     value: {error: 'session not created', message: 'Appium did not start a session', stacktrace: ''},
                 })
             }
@@ -197,9 +204,9 @@ export function createHub(options: HubOptions, deps: HubDeps) {
             deps.log.info('Session %s runs on %s', id, lease.serial)
             return res.status(response.status).json(answer)
         }
-        catch (err: any) {
+        catch (err: unknown) {
             await releaseDevice({token, lease, systemPort})
-            return webdriverError(res, 'session not created', `Appium could not start a session: ${err?.message}`)
+            return webdriverError(res, 'session not created', `Appium could not start a session: ${formatCaughtError(err)}`)
         }
     }
 

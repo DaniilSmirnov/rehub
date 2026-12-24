@@ -1,22 +1,22 @@
-import {v4 as uuidv4} from 'uuid'
-import {MessageType} from '@protobuf-ts/runtime'
+import { MessageType } from '@protobuf-ts/runtime'
 import * as Sentry from '@sentry/node'
+import { v4 as uuidv4 } from 'uuid'
 import apiutil from '../util/apiutil.js'
-import {WireRouter} from './router.js'
-import {TransactionDoneMessage, TransactionProgressMessage, Envelope} from './wire.js'
-import {Any} from './google/protobuf/any.js'
-import {CORRELATION_PREFIX} from './frame.js'
-import type {AppTransport} from './app-transport.js'
+import type { AppTransport } from './app-transport.js'
+import { CORRELATION_PREFIX } from './frame.js'
+import { Any } from './google/protobuf/any.js'
+import { WireRouter } from './router.js'
+import { Envelope,TransactionDoneMessage,TransactionProgressMessage } from './wire.js'
 
-const sentryTransactionSpan = <T = Promise<any>>(target: string, message: any, timeout: number, cb: () => T): T =>
+const sentryTransactionSpan = <T>(target: string, message: object, timeout: number, cb: () => T): T =>
     Sentry.startSpan({
         op: 'wireTransaction',
-        name: message?.$code,
-        attributes: {message, target, timeout},
+        name: 'wireTransaction',
+        attributes: {message: JSON.stringify(message), target, timeout},
         forceTransaction: true,
     }, cb)
 
-const sentryCaptureTimeout = (target: string, message: any, timeout: number) => {
+const sentryCaptureTimeout = (target: string, message: object, timeout: number) => {
     Sentry.addBreadcrumb({
         data: {target, message, timeout},
         message: 'Transaction context',
@@ -32,7 +32,7 @@ const sentryCaptureTimeout = (target: string, message: any, timeout: number) => 
 export interface TransactionResult {
     success: boolean
     data?: string
-    body: any
+    body: unknown
 }
 
 // A progress callback fires for every TransactionProgressMessage a device
@@ -63,12 +63,12 @@ export class TransactionManager {
 
     constructor(private transport: AppTransport) {
         const router = new WireRouter()
-            .on(TransactionProgressMessage, (correlationId: string, message: any) => {
+            .on(TransactionProgressMessage, (correlationId, message) => {
                 this.pending.get(correlationId)?.onProgress?.(
                     message.data, message.progress, message.seq
                 )
             })
-            .on(TransactionDoneMessage, (correlationId: string, message: any) => {
+            .on(TransactionDoneMessage, (correlationId, message) => {
                 this.settle(correlationId, message)
             })
             .handler()
@@ -86,7 +86,7 @@ export class TransactionManager {
         })
     }
 
-    private settle(correlationId: string, message: any) {
+    private settle(correlationId: string, message: TransactionDoneMessage) {
         const entry = this.pending.get(correlationId)
         if (!entry) {
             return
@@ -98,7 +98,7 @@ export class TransactionManager {
         // scalar — e.g. a connect url or install result string) and `body` (an
         // optional JSON blob). Surface both, plus `success`, so callers can pick
         // whichever their transaction produces.
-        let body
+        let body: unknown
         try {
             body = message.body ? JSON.parse(message.body) : {}
         }
@@ -152,7 +152,7 @@ export class TransactionManager {
                         true
                     )
                     Promise.resolve(sent).catch(error => {
-                        if (!this.pending.has(correlationId)) return
+                        if (!this.pending.has(correlationId)) {return}
                         clearTimeout(timer)
                         this.pending.delete(correlationId)
                         reject(error)

@@ -38,9 +38,9 @@ services:
         condition: service_healthy
     environment:
       VNC_FIXTURE_HOST: 0.0.0.0
-    command: node /app/vnc-fixture.mjs
+    command: node /app/vnc-fixture.ts
     volumes:
-      - ./test/e2e/vnc/fake-rfb.mjs:/app/vnc-fixture.mjs:ro
+      - ./test/e2e/vnc/fake-rfb.ts:/app/vnc-fixture.ts:ro
     ports:
       - '5911:5911'
     healthcheck:

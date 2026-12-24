@@ -1,4 +1,5 @@
-import type {Argv} from 'yargs'
+import type {Arguments, Argv, Options} from 'yargs'
+import type {CommandArguments} from '../types.js'
 import * as ldapCli from '../auth-ldap/index.js'
 import * as mockCli from '../auth-mock/index.js'
 import * as oauth2Cli from '../auth-oauth2/index.js'
@@ -16,7 +17,7 @@ import logger from '../../util/logger.js'
 // One auth unit with one or several login methods, e.g. --strategy ldap,oauth2. Each method
 // takes the options of its own auth-<method> command; those commands still work as before.
 
-const mockOptions = (argv: any) => ({
+const mockOptions = (argv: CommandArguments<typeof mockCli.builder>) => ({
     appUrl: argv.appUrl,
     secret: argv.secret,
     mock: {
@@ -28,19 +29,25 @@ const mockOptions = (argv: any) => ({
     }
 })
 
-interface StrategyCli {
-    builder: (yargs: Argv) => Argv
-    options: (argv: any) => any
-    create: (options: any) => AuthStrategy
+// The auth command has the options of every method: each method reads its own from them
+const strategyCli = <Builder extends (yargs: Argv) => Argv<object>, O>(
+    builder: Builder,
+    options: (argv: CommandArguments<Builder>) => O,
+    create: (options: O) => AuthStrategy
+) => {
+    const read = (argv: Arguments) => options(argv as CommandArguments<Builder>)
+    return {builder, options: read, strategy: (argv: Arguments) => create(read(argv))}
 }
 
-export const STRATEGIES: Record<string, StrategyCli> = {
-    ldap: {builder: ldapCli.builder as any, options: ldapCli.options, create: ldapStrategy},
-    mock: {builder: mockCli.builder as any, options: mockOptions, create: mockStrategy},
-    oauth2: {builder: oauth2Cli.builder as any, options: oauth2Cli.options, create: oauth2Strategy},
-    openid: {builder: openidCli.builder as any, options: openidCli.options, create: openidStrategy},
-    saml2: {builder: saml2Cli.builder as any, options: saml2Cli.options, create: saml2Strategy},
+export const STRATEGIES = {
+    ldap: strategyCli(ldapCli.builder, ldapCli.options, ldapStrategy),
+    mock: strategyCli(mockCli.builder, mockOptions, mockStrategy),
+    oauth2: strategyCli(oauth2Cli.builder, oauth2Cli.options, oauth2Strategy),
+    openid: strategyCli(openidCli.builder, openidCli.options, openidStrategy),
+    saml2: strategyCli(saml2Cli.builder, saml2Cli.options, saml2Strategy),
 }
+type StrategyName = keyof typeof STRATEGIES
+const isStrategyName = (name: string): name is StrategyName => Object.hasOwn(STRATEGIES, name)
 
 // Options every method shares; the unit sets them once
 const SHARED = new Set(['app-url', 'port', 'secret', 'ssid', 'support', 'docsUrl'])
@@ -49,12 +56,12 @@ const SHARED = new Set(['app-url', 'port', 'secret', 'ssid', 'support', 'docsUrl
  * Adds a method's options to yargs, none of them required, and returns the ones its own
  * command requires: they are checked only when the method is chosen.
  */
-export function addStrategyOptions(yargs: Argv, cli: StrategyCli): string[] {
+export function addStrategyOptions(yargs: Argv, cli: {builder: (yargs: Argv) => unknown}): string[] {
     const required: string[] = []
-    const proxy: any = new Proxy(yargs, {
-        get(target: any, prop) {
+    const proxy: Argv = new Proxy(yargs, {
+        get(target, prop) {
             if (prop === 'option' || prop === 'options') {
-                return (key: string, opts: any = {}) => {
+                return (key: string, opts: Options = {}) => {
                     if (opts.demand || opts.demandOption) {
                         required.push(key)
                     }
@@ -67,9 +74,9 @@ export function addStrategyOptions(yargs: Argv, cli: StrategyCli): string[] {
             if (prop === 'env' || prop === 'epilog' || prop === 'epilogue') {
                 return () => proxy
             }
-            const value = target[prop]
-            return typeof value === 'function' ? (...args: any[]) => {
-                const result = value.apply(target, args)
+            const value: unknown = Reflect.get(target, prop)
+            return typeof value === 'function' ? (...args: unknown[]) => {
+                const result: unknown = Reflect.apply(value, target, args)
                 return result === target ? proxy : result
             } : value
         },
@@ -84,7 +91,7 @@ export const command = 'auth'
 export const describe = 'Start an auth unit with one or more login methods.'
 const required: Record<string, string[]> = {}
 export const builder = function(yargs: Argv) {
-    yargs
+    const base = yargs
         .env('DH')
         .option('strategy', {
             describe: `Login methods, comma-separated or repeated: ${Object.keys(STRATEGIES).join(', ')}. ` +
@@ -131,12 +138,12 @@ export const builder = function(yargs: Argv) {
             default: 'example.com'
         })
     for (const [name, cli] of Object.entries(STRATEGIES)) {
-        required[name] = addStrategyOptions(yargs, cli)
+        required[name] = addStrategyOptions(base, cli)
     }
-    return yargs
-        .check((argv: any) => {
-            for (const name of argv.strategy as string[]) {
-                if (!STRATEGIES[name]) {
+    return base
+        .check((argv) => {
+            for (const name of argv.strategy) {
+                if (!isStrategyName(name)) {
                     throw new Error(`Unknown login method "${name}"; use ${Object.keys(STRATEGIES).join(', ')}`)
                 }
                 const missing = required[name].filter(key => argv[camel(key)] === undefined || argv[camel(key)] === '')
@@ -150,14 +157,16 @@ export const builder = function(yargs: Argv) {
             'to uppercase, replacing dashes with underscores and prefixing it with `DH_` (e.g. `DH_STRATEGY`).')
 }
 
-export const handler = function(argv: any) {
-    const names = [...new Set(argv.strategy as string[])]
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    // The builder checked the names
+    const names = [...new Set(argv.strategy)].filter(isStrategyName)
     if (names.includes('mock')) {
         const log = logger.createLogger('cli:auth')
+        const mock = mockOptions(argv as unknown as CommandArguments<typeof mockCli.builder>).mock
         const guard = checkMockAuth({
-            useBasicAuth: argv.useBasicAuth,
-            basicAuthUsername: argv.basicAuthUsername,
-            basicAuthPassword: argv.basicAuthPassword,
+            useBasicAuth: mock.useBasicAuth,
+            basicAuthUsername: mock.basicAuth.username,
+            basicAuthPassword: mock.basicAuth.password,
             nodeEnv: process.env.NODE_ENV
         })
         if (guard.error) {
@@ -168,11 +177,11 @@ export const handler = function(argv: any) {
             log.warn(guard.warning)
         }
     }
-    return startAuthServer({
+    await startAuthServer({
         port: argv.port,
         supportUrl: argv.support,
         docsUrl: argv.docsUrl,
         unitName: names.length === 1 ? `auth-${names[0]}` : 'auth',
-        strategies: names.map(name => STRATEGIES[name].create(STRATEGIES[name].options(argv))),
+        strategies: names.map(name => STRATEGIES[name].strategy(argv)),
     })
 }

@@ -1,5 +1,5 @@
 # -------- BUILDER --------
-FROM --platform=linux/amd64 node:20-bookworm-slim AS builder
+FROM --platform=linux/amd64 node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -10,14 +10,14 @@ RUN apt-get update && apt-get install -y \
 
 COPY . .
 
+# The scrcpy screen stream server (--need-scrcpy), checked against its SHA-256, is fetched
+# before the prune: the script runs through tsx, a dev dependency
 RUN npm ci --python="/usr/bin/python3" --loglevel http && \
+    node --import tsx scripts/fetch-scrcpy-server.mts && \
     npm prune --production
 
-# Server of the scrcpy screen stream (--need-scrcpy), checked against its SHA-256
-RUN node scripts/fetch-scrcpy-server.mjs
-
 # -------- RUNTIME --------
-FROM --platform=linux/amd64 node:20-bookworm-slim
+FROM --platform=linux/amd64 node:22-bookworm-slim
 
 LABEL org.opencontainers.image.source=https://github.com/VKCOM/devicehub
 LABEL org.opencontainers.image.title=DeviceHub

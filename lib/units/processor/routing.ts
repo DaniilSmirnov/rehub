@@ -17,7 +17,7 @@
 // to a device, it does NOT touch the reply-path — the return path to the proxy
 // is carried implicitly by the single DEALER link.
 //
-import {KIND, deviceKey, encodeAnnounce, classifyFrames} from '../../wire/frame.js'
+import { KIND,classifyFrames,deviceKey,encodeAnnounce } from '../../wire/frame.js'
 
 export interface Send {
     // 'router'  -> down to a device: router.send([target, ...frames]);

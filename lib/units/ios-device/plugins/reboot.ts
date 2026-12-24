@@ -1,11 +1,10 @@
-// @ts-nocheck
 import syrup from '@devicefarmer/stf-syrup'
+import { execFileSync } from 'child_process'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
-import {execFileSync} from 'child_process'
+import { RebootMessage } from '../../../wire/wire.js'
 import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
-import {RebootMessage} from '../../../wire/wire.js'
 export default syrup.serial()
     .dependency(router)
     .dependency(transport)

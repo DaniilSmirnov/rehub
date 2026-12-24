@@ -1,8 +1,8 @@
-import type {Argv} from 'yargs'
 import openid from '../../units/auth/openid.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'auth-openid'
 export const describe = 'Start an OpenID auth unit.'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
@@ -26,7 +26,7 @@ export const builder = function(yargs: Argv) {
             alias: 'p',
             describe: 'The port to bind to.',
             type: 'number',
-            default: process.env.PORT || 7120
+            default: Number(process.env.PORT || 7120)
         })
         .option('secret', {
             alias: 's',
@@ -73,7 +73,7 @@ export const builder = function(yargs: Argv) {
         'deprecated.')
 }
 // What the auth unit takes, from the command line
-export const options = (argv: any) => ({
+export const options = (argv: CommandArguments<typeof builder>) => ({
     port: argv.port,
     secret: argv.secret,
     appUrl: argv.appUrl,
@@ -87,6 +87,6 @@ export const options = (argv: any) => ({
     }
 })
 
-export const handler = function(argv: any) {
-    return openid(options(argv))
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await openid(options(argv))
 }

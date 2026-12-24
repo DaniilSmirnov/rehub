@@ -1,28 +1,30 @@
-import util from 'util'
+import {errorDetails} from '../../../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import type {Client} from '@u4/adbkit'
-import split from 'split'
+import type { Client } from '@u4/adbkit'
+import { Adb,Parser } from '@u4/adbkit'
 import EventEmitter from 'events'
-import {Parser, Adb} from '@u4/adbkit'
-import logger from '../../../../util/logger.js'
-import lifecycle from '../../../../util/lifecycle.js'
-import SeqQueue from '../../../../wire/seqqueue.js'
-import StateQueue from '../../../../util/statequeue.js'
-import RiskyStream from '../../../../util/riskystream.js'
+import split from 'split'
+import util from 'util'
 import FailCounter from '../../../../util/failcounter.js'
-import adb from '../../support/adb.js'
+import lifecycle from '../../../../util/lifecycle.js'
+import logger from '../../../../util/logger.js'
+import RiskyStream from '../../../../util/riskystream.js'
+import StateQueue from '../../../../util/statequeue.js'
+import SeqQueue from '../../../../wire/seqqueue.js'
+import {
+GestureStartMessage,
+GestureStopMessage,
+TouchCommitMessage,
+TouchDownMessage,
+TouchMoveMessage,
+TouchResetMessage,
+TouchUpMessage
+} from '../../../../wire/wire.js'
 import router from '../../../base-device/support/router.js'
 import minitouch from '../../resources/minitouch.js'
+import adb from '../../support/adb.js'
 import flags from '../util/flags.js'
-import {
-    GestureStartMessage,
-    GestureStopMessage,
-    TouchCommitMessage,
-    TouchDownMessage,
-    TouchMoveMessage,
-    TouchResetMessage,
-    TouchUpMessage
-} from '../../../../wire/wire.js'
 
 interface TouchPoint {
     contact: number
@@ -49,11 +51,7 @@ interface Banner {
     maxPressure: number
 }
 
-interface MinitouchService {
-    bin: string
-    run: (cmd?: string) => Promise<NodeJS.ReadableStream>
-    stop: () => Promise<void>
-}
+type MinitouchService = import('../../resources/minitouch.js').MinitouchResult
 
 interface TouchOptions {
     serial: string
@@ -69,14 +67,12 @@ const STATE_STOPPING = 4
 type TouchState = typeof STATE_STOPPED | typeof STATE_STARTING | typeof STATE_STARTED | typeof STATE_STOPPING
 
 class TouchConsumer extends EventEmitter {
-    private actionQueue: any[] = []
     private runningState: TouchState = STATE_STOPPED
     private desiredState: StateQueue
     private output: RiskyStream | null = null
     private socket: RiskyStream | null = null
     private banner: Banner | null = null
     private touchConfig: TouchConfig
-    private starter: Promise<any> = Promise.resolve(true)
     private failCounter: FailCounter
     private failed: boolean = false
     private readableListener: () => void
@@ -85,7 +81,7 @@ class TouchConsumer extends EventEmitter {
     private adb: Client
     private minitouch: MinitouchService
     private ensureStateLock: boolean = false
-    private splitStream: any = null
+    private splitStream: ReturnType<typeof split> | null = null
 
     constructor(config: TouchConfig, options: TouchOptions, adb: Client, minitouch: MinitouchService) {
         super()
@@ -128,7 +124,7 @@ class TouchConsumer extends EventEmitter {
         })
     }
 
-    touchUp(point: TouchPoint): void {
+    touchUp(point: Pick<TouchPoint, 'contact'>): void {
         this._queueWrite(() => {
             return this._write(`u ${point.contact}\n`)
         })
@@ -180,11 +176,11 @@ class TouchConsumer extends EventEmitter {
 
             this.runningState = STATE_STARTED
             this.emit('start')
-        } catch (err: any) {
+        } catch (err: unknown) {
             try {
                 await this._stop()
             } finally {
-                if (err.name !== 'CancellationError') {
+                if (errorDetails(err).name !== 'CancellationError') {
                     this.failCounter.inc()
                     this.emit('error', err)
                 }
@@ -286,7 +282,7 @@ class TouchConsumer extends EventEmitter {
         this.emit('error', new Error(util.format('Failed more than %d times in %dms', limit, time)))
     }
 
-    private async _startService(): Promise<NodeJS.ReadableStream> {
+    private async _startService(): Promise<import('stream').Duplex> {
         return await this.minitouch.run()
     }
 
@@ -297,7 +293,7 @@ class TouchConsumer extends EventEmitter {
             this.splitStream.destroy()
         }
 
-        this.splitStream = out.pipe(split()).on('data', (line: any) => {
+        this.splitStream = out.pipe(split()).on('data', (line) => {
             const trimmed = line.toString().trim()
             if (trimmed === '') {
                 return
@@ -310,13 +306,13 @@ class TouchConsumer extends EventEmitter {
         })
     }
 
-    private async _connectService(): Promise<any> {
-        const tryConnect = async (times: number, delay: number): Promise<any> => {
+    private async _connectService(): Promise<import('stream').Duplex> {
+        const tryConnect = async (times: number, delay: number): Promise<import('stream').Duplex> => {
             try {
                 const out = await this.adb.getDevice(this.options.serial).openLocal('localabstract:minitouch')
                 return out
-            } catch (err: any) {
-                if (err.message?.includes('closed') && times > 1) {
+            } catch (err: unknown) {
+                if (formatCaughtError(err)?.includes('closed') && times > 1) {
                     await new Promise(resolve => setTimeout(resolve, delay))
                     return tryConnect(times - 1, delay * 2)
                 }
@@ -428,8 +424,8 @@ class TouchConsumer extends EventEmitter {
 
         try {
             return await kindKill()
-        } catch (err: any) {
-            if (err.message === 'Timeout') {
+        } catch (err: unknown) {
+            if (formatCaughtError(err) === 'Timeout') {
                 try {
                     return await forceKill()
                 } catch {
@@ -440,7 +436,7 @@ class TouchConsumer extends EventEmitter {
         }
     }
 
-    private async _readBanner(socket: any): Promise<Banner> {
+    private async _readBanner(socket: import('stream').Duplex): Promise<Banner> {
         log.info('Reading minitouch banner')
 
         const parser = new Parser(socket)
@@ -498,7 +494,7 @@ class TouchConsumer extends EventEmitter {
         return banner
     }
 
-    private _readUnexpected(socket: any): void {
+    private _readUnexpected(socket: import('stream').Duplex): void {
         socket.on('readable', this.readableListener)
         // We may already have data pending.
         this.readableListener()
@@ -558,7 +554,7 @@ export default syrup.serial()
     .dependency(router)
     .dependency(minitouch)
     .dependency(flags)
-    .define(async (options: TouchOptions, adb: Client, router: any, minitouch: MinitouchService, flags: any) => {
+    .define(async (options, adb, router, minitouch, flags) => {
         const startConsumer = async (): Promise<TouchConsumer> => {
             const origin = flags.get('forceTouchOrigin', 'top left')
             log.info('Touch origin is %s', origin)
@@ -579,7 +575,8 @@ export default syrup.serial()
             const touchConsumer = new TouchConsumer({
                 // Usually the touch origin is the same as the display's origin,
                 // but sometimes it might not be.
-                origin: touchOrigins[origin]
+                origin: typeof origin === 'string' && Object.hasOwn(touchOrigins, origin)
+                    ? touchOrigins[origin] : touchOrigins['top left']
             }, options, adb, minitouch)
 
             touchConsumer.start()
@@ -597,41 +594,41 @@ export default syrup.serial()
         const touchConsumer = await startConsumer()
         const queue = new SeqQueue(100, 4)
 
-        touchConsumer.on('error', (err: Error) => {
+        touchConsumer.on('error', (err) => {
             log.fatal('Touch consumer had an error %s: %s', err?.message, err?.stack)
             lifecycle.fatal()
         })
 
         router
-            .on(GestureStartMessage, (channel: any, message: any) => {
+            .on(GestureStartMessage, (channel, message) => {
                 queue.start(message.seq)
             })
-            .on(GestureStopMessage, (channel: any, message: any) => {
+            .on(GestureStopMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     queue.stop()
                 })
             })
-            .on(TouchDownMessage, (channel: any, message: any) => {
+            .on(TouchDownMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     touchConsumer.touchDown(message)
                 })
             })
-            .on(TouchMoveMessage, (channel: any, message: any) => {
+            .on(TouchMoveMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     touchConsumer.touchMove(message)
                 })
             })
-            .on(TouchUpMessage, (channel: any, message: any) => {
+            .on(TouchUpMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     touchConsumer.touchUp(message)
                 })
             })
-            .on(TouchCommitMessage, (channel: any, message: any) => {
+            .on(TouchCommitMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     touchConsumer.touchCommit()
                 })
             })
-            .on(TouchResetMessage, (channel: any, message: any) => {
+            .on(TouchResetMessage, (channel, message) => {
                 queue.push(message.seq, () => {
                     touchConsumer.touchReset()
                 })

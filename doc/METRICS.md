@@ -71,7 +71,6 @@ Error reporting and tracing through Sentry are off unless `SENTRY_DSN` is set.
 | `SENTRY_DSN` | unset | Enables Sentry in every unit |
 | `SENTRY_ENVIRONMENT` | `unset` | Environment tag |
 | `SENTRY_TRACES_SAMPLE_RATE` | `0` | Share of requests traced |
-| `SENTRY_ENHANCED_DB_REPORTING` | `false` | Adds MongoDB query documents to spans. They can contain tokens and personal data, so enable it only for debugging |
 
 Database spans carry the model method name and the number of arguments, never the argument values.
 

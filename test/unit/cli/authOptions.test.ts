@@ -3,9 +3,10 @@ import yargs from 'yargs/yargs'
 import * as authOpenid from '../../../lib/cli/auth-openid/index.js'
 import * as authOauth2 from '../../../lib/cli/auth-oauth2/index.js'
 import * as authSaml2 from '../../../lib/cli/auth-saml2/index.js'
+import type {Argv} from 'yargs'
 
 function parseOptions(
-    command: {command: string; builder: (yargs: ReturnType<typeof yargs>) => unknown},
+    command: {command: string; builder: (yargs: Argv) => unknown},
     args: string[]
 ) {
     return yargs(args)

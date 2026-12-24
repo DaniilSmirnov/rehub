@@ -5,13 +5,14 @@ import {WireRouter} from '../../../../lib/wire/router.js'
 import {Any} from '../../../../lib/wire/google/protobuf/any.js'
 import {DeviceIdentityMessage, DeviceReadyMessage, ShellCommandMessage, JoinGroupMessage} from '../../../../lib/wire/wire.js'
 import wireutil from '../../../../lib/wire/util.js'
+import type {SilentActor} from '../../../../lib/wire/wire.js'
 
 vi.mock('../../../../lib/units/base-device/support/router.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/units/base-device/support/transport.js', () => ({default: {consume() {}}}))
 vi.mock('../../../../lib/util/lifecycle.js', () => ({default: {observe: vi.fn()}}))
 const {default: groupPlugin} = await import('../../../../lib/units/base-device/plugins/group.js')
 
-const owner = {email: 'owner', name: 'owner', group: 'channel', adbKeys: []}
+const owner: SilentActor = {email: 'owner', name: 'owner', group: 'channel', adbKeys: [], adbPublicKeys: []}
 const closing: Array<() => unknown> = []
 beforeEach(() => vi.useFakeTimers())
 afterEach(async () => {

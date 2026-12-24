@@ -1,3 +1,4 @@
+import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import http from 'node:http'
 import express from 'express'
 import logger from '../../util/logger.js'
@@ -66,8 +67,8 @@ export function createAuthApp(options: AuthAppOptions): express.Express {
             try {
                 answer.contact = (await dbapi.getRootGroup())?.owner
             }
-            catch (err: any) {
-                log.error('Unexpected error %s', err?.stack)
+            catch (err: unknown) {
+                log.error('Unexpected error %s', caughtErrorStack(err))
                 res.status(500).json({success: false, error: 'ServerError'})
                 return
             }

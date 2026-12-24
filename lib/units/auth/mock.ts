@@ -7,8 +7,19 @@ import * as jwtutil from '../../util/jwtutil.js'
 import {reactFrontend} from '../../util/pathutil.js'
 import {ONE_DAY} from '../../util/apiutil.js'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
+import type {AuthWebOptions} from './types.js'
 
-export function mockStrategy(options: any): AuthStrategy {
+export interface MockAuthOptions extends AuthWebOptions {
+    mock?: {
+        useBasicAuth?: boolean
+        basicAuth?: {
+            username?: string
+            password?: string
+        }
+    }
+}
+
+export function mockStrategy(options: MockAuthOptions): AuthStrategy {
     const log = logger.createLogger('auth-mock')
     const router = strategyRouter()
     // BasicAuth Middleware
@@ -21,8 +32,8 @@ export function mockStrategy(options: any): AuthStrategy {
         if (!user || !user.name || !user.pass) {
             return unauthorized(res)
         }
-        if (user.name === options.mock.basicAuth.username &&
-            user.pass === options.mock.basicAuth.password) {
+        if (user.name === options.mock?.basicAuth?.username &&
+            user.pass === options.mock?.basicAuth?.password) {
             return next()
         }
         else {
@@ -44,12 +55,12 @@ export function mockStrategy(options: any): AuthStrategy {
         try {
             requtil.validateBody(req.body, {name: [requtil.notEmpty], email: [requtil.isEmail]})
         }
-        catch (err: any) {
+        catch (err: unknown) {
             res.status(400)
                 .json({
                     success: false,
                     error: 'ValidationError',
-                    validationErrors: err.errors
+                    validationErrors: err instanceof requtil.ValidationError ? err.errors : []
                 })
             return
         }
@@ -75,8 +86,8 @@ export function mockStrategy(options: any): AuthStrategy {
     return {name: 'mock', label: 'Mock (no password)', loginPath: '/auth/mock/', router}
 }
 
-export const createApp = (options: any) =>
+export const createApp = (options: MockAuthOptions) =>
     createAuthApp({...options, unitName: 'auth-mock', strategies: [mockStrategy(options)]})
 
-export default (options: any) =>
+export default (options: MockAuthOptions & {port: number}) =>
     startAuthServer({...options, unitName: 'auth-mock', strategies: [mockStrategy(options)]})

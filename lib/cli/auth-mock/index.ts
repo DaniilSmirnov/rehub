@@ -2,7 +2,7 @@ import type {Argv} from 'yargs'
 import mock from '../../units/auth/mock.js'
 import logger from '../../util/logger.js'
 import {checkMockAuth} from '../../units/auth/mock-guard.js'
-
+import type { CommandArguments } from '../types.js'
 export const command = 'auth-mock'
 export const describe = 'Start a mock auth unit that accepts any user.'
 export const builder = (yargs: Argv) => {
@@ -12,7 +12,7 @@ export const builder = (yargs: Argv) => {
             alias: 'a',
             describe: 'URL to the app unit.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('basic-auth-password', {
             describe: 'Basic auth password (if enabled).',
@@ -28,7 +28,7 @@ export const builder = (yargs: Argv) => {
             alias: 'p',
             describe: 'The port to bind to.',
             type: 'number',
-            default: Number(process.env.PORT) || 7120
+            default: Number(process.env.PORT || 7120)
         })
         .option('secret', {
             alias: 's',
@@ -37,7 +37,7 @@ export const builder = (yargs: Argv) => {
             'it safe.',
             type: 'string',
             default: process.env.SECRET,
-            demand: true
+            demandOption: true
         })
         .option('ssid', {
             alias: 'i',
@@ -69,7 +69,7 @@ export const builder = (yargs: Argv) => {
         'BASIC_AUTH_USERNAME are still accepted, too, but consider them ' +
         'deprecated.')
 }
-export const handler = (argv: Awaited<ReturnType<typeof builder>['argv']>) => {
+export const handler = async(argv: CommandArguments<typeof builder>): Promise<void> => {
     const log = logger.createLogger('cli:auth-mock')
     const guard = checkMockAuth({
         useBasicAuth: argv.useBasicAuth,
@@ -85,7 +85,7 @@ export const handler = (argv: Awaited<ReturnType<typeof builder>['argv']>) => {
         log.warn(guard.warning)
     }
 
-    return mock({
+    await mock({
         port: argv.port,
         secret: argv.secret,
         ssid: argv.ssid,

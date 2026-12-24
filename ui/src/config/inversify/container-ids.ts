@@ -35,49 +35,82 @@ import type { ApplicationInstallationService } from '@/services/application-inst
 import type { TeamSettingsService } from '@/services/team-settings-service'
 import type { TeamItemService } from '@/services/team-item-service'
 
-export const CONTAINER_IDS = {
-  deviceSession: Symbol.for('DeviceSession') as interfaces.ServiceIdentifier<DeviceSession>,
-  groupId: Symbol.for('groupId') as interfaces.ServiceIdentifier<string>,
-  teamId: Symbol.for('teamId') as interfaces.ServiceIdentifier<string>,
-  deviceSerial: Symbol.for('serial') as interfaces.ServiceIdentifier<string>,
-  infoService: Symbol.for('InfoService') as interfaces.ServiceIdentifier<InfoService>,
-  touchService: Symbol.for('TouchService') as interfaces.ServiceIdentifier<TouchService>,
-  groupService: Symbol.for('GroupService') as interfaces.ServiceIdentifier<GroupService>,
-  logcatService: Symbol.for('LogcatService') as interfaces.ServiceIdentifier<LogcatService>,
-  adbKeyService: Symbol.for('AdbKeyService') as interfaces.ServiceIdentifier<AdbKeyService>,
-  bookingService: Symbol.for('BookingService') as interfaces.ServiceIdentifier<BookingService>,
-  scalingService: Symbol.for('ScalingService') as interfaces.ServiceIdentifier<ScalingService>,
-  linkOpenerStore: Symbol.for('LinkOpenerStore') as interfaces.ServiceIdentifier<LinkOpenerStore>,
-  keyboardService: Symbol.for('KeyboardService') as interfaces.ServiceIdentifier<KeyboardService>,
-  deviceListStore: Symbol.for('DeviceListStore') as interfaces.ServiceIdentifier<DeviceListStore>,
-  settingsService: Symbol.for('SettingsService') as interfaces.ServiceIdentifier<SettingsService>,
-  saveLogsService: Symbol.for('SaveLogsService') as interfaces.ServiceIdentifier<SaveLogsService>,
-  groupItemService: Symbol.for('GroupItemService') as interfaces.ServiceIdentifier<GroupItemService>,
-  teamItemService: Symbol.for('TeamItemService') as interfaces.ServiceIdentifier<TeamItemService>,
-  deviceConnection: Symbol.for('DeviceConnection') as interfaces.ServiceIdentifier<DeviceConnection>,
-  factoryMobxQuery: Symbol.for('Factory<MobxQuery>') as interfaces.ServiceIdentifier<MobxQueryFactory>,
-  shellControlStore: Symbol.for('ShellControlStore') as interfaces.ServiceIdentifier<ShellControlStore>,
-  deviceScreenStore: Symbol.for('DeviceScreenStore') as interfaces.ServiceIdentifier<DeviceScreenStore>,
-  accessTokenService: Symbol.for('AccessTokenService') as interfaces.ServiceIdentifier<AccessTokenService>,
-  deviceControlStore: Symbol.for('DeviceControlStore') as interfaces.ServiceIdentifier<DeviceControlStore>,
-  logsTrackerService: Symbol.for('LogsTrackerService') as interfaces.ServiceIdentifier<LogsTrackerService>,
-  deviceBySerialStore: Symbol.for('DeviceBySerialStore') as interfaces.ServiceIdentifier<DeviceBySerialStore>,
-  deviceDisconnection: Symbol.for('DeviceDisconnection') as interfaces.ServiceIdentifier<DeviceDisconnection>,
-  userSettingsService: Symbol.for('UserSettingsService') as interfaces.ServiceIdentifier<UserSettingsService>,
-  fileExplorerService: Symbol.for('FileExplorerService') as interfaces.ServiceIdentifier<FileExplorerService>,
-  factoryMobxMutation: Symbol.for('Factory<MobxMutation>') as interfaces.ServiceIdentifier<MobxMutationFactory>,
-  shellSettingsService: Symbol.for('ShellSettingsService') as interfaces.ServiceIdentifier<ShellSettingsService>,
-  groupSettingsService: Symbol.for('GroupSettingsService') as interfaces.ServiceIdentifier<GroupSettingsService>,
-  teamSettingsService: Symbol.for('TeamSettingsService') as interfaces.ServiceIdentifier<TeamSettingsService>,
-  deviceSettingsService: Symbol.for('DeviceSettingsService') as interfaces.ServiceIdentifier<DeviceSettingsService>,
-  deviceLifecycleService: Symbol.for('DeviceLifecycleService') as interfaces.ServiceIdentifier<DeviceLifecycleService>,
-  factoryTransactionService: Symbol.for(
-    'Factory<TransactionService>'
-  ) as interfaces.ServiceIdentifier<TransactionFactory>,
-  currentUserProfileStore: Symbol.for(
-    'CurrentUserProfileStore'
-  ) as interfaces.ServiceIdentifier<CurrentUserProfileStore>,
-  applicationInstallationService: Symbol.for(
-    'ApplicationInstallationService'
-  ) as interfaces.ServiceIdentifier<ApplicationInstallationService>,
+export const CONTAINER_IDS: {
+  deviceSession: interfaces.ServiceIdentifier<DeviceSession>
+  groupId: interfaces.ServiceIdentifier<string>
+  teamId: interfaces.ServiceIdentifier<string>
+  deviceSerial: interfaces.ServiceIdentifier<string>
+  infoService: interfaces.ServiceIdentifier<InfoService>
+  touchService: interfaces.ServiceIdentifier<TouchService>
+  groupService: interfaces.ServiceIdentifier<GroupService>
+  logcatService: interfaces.ServiceIdentifier<LogcatService>
+  adbKeyService: interfaces.ServiceIdentifier<AdbKeyService>
+  bookingService: interfaces.ServiceIdentifier<BookingService>
+  scalingService: interfaces.ServiceIdentifier<ScalingService>
+  linkOpenerStore: interfaces.ServiceIdentifier<LinkOpenerStore>
+  keyboardService: interfaces.ServiceIdentifier<KeyboardService>
+  deviceListStore: interfaces.ServiceIdentifier<DeviceListStore>
+  settingsService: interfaces.ServiceIdentifier<SettingsService>
+  saveLogsService: interfaces.ServiceIdentifier<SaveLogsService>
+  groupItemService: interfaces.ServiceIdentifier<GroupItemService>
+  teamItemService: interfaces.ServiceIdentifier<TeamItemService>
+  deviceConnection: interfaces.ServiceIdentifier<DeviceConnection>
+  factoryMobxQuery: interfaces.ServiceIdentifier<MobxQueryFactory>
+  shellControlStore: interfaces.ServiceIdentifier<ShellControlStore>
+  deviceScreenStore: interfaces.ServiceIdentifier<DeviceScreenStore>
+  accessTokenService: interfaces.ServiceIdentifier<AccessTokenService>
+  deviceControlStore: interfaces.ServiceIdentifier<DeviceControlStore>
+  logsTrackerService: interfaces.ServiceIdentifier<LogsTrackerService>
+  deviceBySerialStore: interfaces.ServiceIdentifier<DeviceBySerialStore>
+  deviceDisconnection: interfaces.ServiceIdentifier<DeviceDisconnection>
+  userSettingsService: interfaces.ServiceIdentifier<UserSettingsService>
+  fileExplorerService: interfaces.ServiceIdentifier<FileExplorerService>
+  factoryMobxMutation: interfaces.ServiceIdentifier<MobxMutationFactory>
+  shellSettingsService: interfaces.ServiceIdentifier<ShellSettingsService>
+  groupSettingsService: interfaces.ServiceIdentifier<GroupSettingsService>
+  teamSettingsService: interfaces.ServiceIdentifier<TeamSettingsService>
+  deviceSettingsService: interfaces.ServiceIdentifier<DeviceSettingsService>
+  deviceLifecycleService: interfaces.ServiceIdentifier<DeviceLifecycleService>
+  factoryTransactionService: interfaces.ServiceIdentifier<TransactionFactory>
+  currentUserProfileStore: interfaces.ServiceIdentifier<CurrentUserProfileStore>
+  applicationInstallationService: interfaces.ServiceIdentifier<ApplicationInstallationService>
+} = {
+  deviceSession: Symbol.for('DeviceSession'),
+  groupId: Symbol.for('groupId'),
+  teamId: Symbol.for('teamId'),
+  deviceSerial: Symbol.for('serial'),
+  infoService: Symbol.for('InfoService'),
+  touchService: Symbol.for('TouchService'),
+  groupService: Symbol.for('GroupService'),
+  logcatService: Symbol.for('LogcatService'),
+  adbKeyService: Symbol.for('AdbKeyService'),
+  bookingService: Symbol.for('BookingService'),
+  scalingService: Symbol.for('ScalingService'),
+  linkOpenerStore: Symbol.for('LinkOpenerStore'),
+  keyboardService: Symbol.for('KeyboardService'),
+  deviceListStore: Symbol.for('DeviceListStore'),
+  settingsService: Symbol.for('SettingsService'),
+  saveLogsService: Symbol.for('SaveLogsService'),
+  groupItemService: Symbol.for('GroupItemService'),
+  teamItemService: Symbol.for('TeamItemService'),
+  deviceConnection: Symbol.for('DeviceConnection'),
+  factoryMobxQuery: Symbol.for('Factory<MobxQuery>'),
+  shellControlStore: Symbol.for('ShellControlStore'),
+  deviceScreenStore: Symbol.for('DeviceScreenStore'),
+  accessTokenService: Symbol.for('AccessTokenService'),
+  deviceControlStore: Symbol.for('DeviceControlStore'),
+  logsTrackerService: Symbol.for('LogsTrackerService'),
+  deviceBySerialStore: Symbol.for('DeviceBySerialStore'),
+  deviceDisconnection: Symbol.for('DeviceDisconnection'),
+  userSettingsService: Symbol.for('UserSettingsService'),
+  fileExplorerService: Symbol.for('FileExplorerService'),
+  factoryMobxMutation: Symbol.for('Factory<MobxMutation>'),
+  shellSettingsService: Symbol.for('ShellSettingsService'),
+  groupSettingsService: Symbol.for('GroupSettingsService'),
+  teamSettingsService: Symbol.for('TeamSettingsService'),
+  deviceSettingsService: Symbol.for('DeviceSettingsService'),
+  deviceLifecycleService: Symbol.for('DeviceLifecycleService'),
+  factoryTransactionService: Symbol.for('Factory<TransactionService>'),
+  currentUserProfileStore: Symbol.for('CurrentUserProfileStore'),
+  applicationInstallationService: Symbol.for('ApplicationInstallationService'),
 }

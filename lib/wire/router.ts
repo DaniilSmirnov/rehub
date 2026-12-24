@@ -1,8 +1,8 @@
+import { MessageType } from "@protobuf-ts/runtime";
 import EventEmitter from "eventemitter3";
 import logger from "../util/logger.js";
-import { MessageType } from "@protobuf-ts/runtime";
-import { Envelope } from "./wire.ts";
 import { Any } from "./google/protobuf/any.ts";
+import { Envelope } from "./wire.ts";
 
 const log = logger.createLogger("wire:router");
 
@@ -76,7 +76,6 @@ export class WireRouter {
             const decodedMessage = Any.unpack(decoded.message, messageType)
             // const wrapper = wire.Envelope.decode(data);
             // const type = wire.ReverseMessageType[wrapper.type];
-            // let decodedMessage: any;
 
             // try {
             //     decodedMessage = wire[type].decode(wrapper.message)

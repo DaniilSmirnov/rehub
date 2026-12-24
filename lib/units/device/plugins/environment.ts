@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import {Utils} from '@u4/adbkit'
 import logger from '../../../util/logger.js'
@@ -26,7 +27,7 @@ export default syrup.serial()
     .dependency(router)
     .dependency(transport)
     .dependency(group)
-    .define(function(options: {serial: string}, adb: any, sdk: {level: number}, router: any, transport: any, group: any) {
+    .define(function(options, adb, sdk, router, transport, group) {
         const log = logger.createLogger('device:plugins:environment')
         const changed = new Set<EnvironmentStep['name']>()
         const appLocalePackages = new Set<string>()
@@ -54,7 +55,7 @@ export default syrup.serial()
             }
         }
 
-        router.on(DeviceEnvironmentMessage, async(channel: any, message: any) => {
+        router.on(DeviceEnvironmentMessage, async(channel, message) => {
             const reply = wireutil.reply(options.serial)
             try {
                 const steps = planEnvironment(message, sdk.level)
@@ -71,11 +72,11 @@ export default syrup.serial()
                 }
                 transport.send([channel, reply.okay('success')])
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (!(err instanceof EnvironmentError)) {
-                    log.warn('Unable to change the environment: %s', err?.message)
+                    log.warn('Unable to change the environment: %s', formatCaughtError(err))
                 }
-                transport.send([channel, reply.fail(err?.message || 'fail')])
+                transport.send([channel, reply.fail(formatCaughtError(err) || 'fail')])
             }
         })
 
@@ -85,8 +86,8 @@ export default syrup.serial()
             }
             log.info('Restoring the environment')
             for (const command of resetCommands(changed, original, appLocalePackages, sdk.level)) {
-                await shell(command).catch((err: any) =>
-                    log.warn('Unable to run "%s": %s', command.join(' '), err?.message))
+                await shell(command).catch((err: unknown) =>
+                    log.warn('Unable to run "%s": %s', command.join(' '), formatCaughtError(err)))
             }
             changed.clear()
             appLocalePackages.clear()

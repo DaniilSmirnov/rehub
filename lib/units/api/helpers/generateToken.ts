@@ -1,6 +1,6 @@
-import {v4 as uuidv4} from 'uuid'
+import { ONE_MONTH } from '../../../util/apiutil.js'
+import { tokenId } from '../../../util/id.js'
 import * as jwtutil from '../../../util/jwtutil.js'
-import {ONE_MONTH} from '../../../util/apiutil.js'
 import {isTokenScope, type TokenScope} from '../../../util/token-scope.js'
 
 /* Access token lifetimes in months; 0 never expires */
@@ -26,7 +26,7 @@ const generateToken = (
         throw new Error(`Invalid access token scope: ${scope}`)
     }
 
-    const id = `${uuidv4()}${uuidv4()}`.replace(/-/g, '')
+    const id = tokenId()
     const expiresAt = lifetime ? Date.now() + lifetime * ONE_MONTH : null
     const jwt = jwtutil.encode({
         payload: {

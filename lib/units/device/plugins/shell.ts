@@ -1,10 +1,13 @@
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
+import type {Duplex} from 'node:stream'
+import Promise from 'bluebird'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
-import adb from '../support/adb.js'
+import { ShellCommandMessage,ShellKeepAliveMessage } from '../../../wire/wire.js'
 import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
-import {ShellCommandMessage, ShellKeepAliveMessage} from '../../../wire/wire.js'
+import adb from '../support/adb.js'
 export default syrup.serial()
     .dependency(adb)
     .dependency(router)
@@ -14,7 +17,7 @@ export default syrup.serial()
         router.on(ShellCommandMessage, async function(channel, message) {
             const reply = wireutil.reply(options.serial)
             log.info('Running shell command "%s"', message.command)
-            let stream: any
+            let stream: Duplex | undefined
             let timer: NodeJS.Timeout | undefined
             let resolveStream: () => void = () => {}
             let rejectStream: (err: Error) => void = () => {}
@@ -23,15 +26,15 @@ export default syrup.serial()
                 rejectStream = reject
             })
             function forceStop() {
-                stream.end()
+                stream?.end()
             }
-            function keepAliveListener(_channel, keepAlive) {
+            function keepAliveListener(_channel: unknown, keepAlive: {timeout?: number}) {
                 clearTimeout(timer)
                 timer = setTimeout(forceStop, keepAlive.timeout)
             }
             function readableListener() {
                 let chunk
-                while ((chunk = stream.read())) {
+                while ((chunk = stream?.read())) {
                     transport.send([
                         channel,
                         reply.progress(chunk)
@@ -45,7 +48,7 @@ export default syrup.serial()
                 ])
                 resolveStream()
             }
-            function errorListener(err) {
+            function errorListener(err: Error) {
                 rejectStream(err)
             }
             try {
@@ -61,12 +64,12 @@ export default syrup.serial()
                 timer = setTimeout(forceStop, message.timeout)
                 await streamDone
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 // Nobody awaits this handler: a rejection escaping it would end the process
-                log.error('Shell command "%s" failed: %s', message.command, err?.stack || err)
+                log.error('Shell command "%s" failed: %s', message.command, caughtErrorStack(err))
                 transport.send([
                     channel,
-                    reply.fail(err?.message || String(err))
+                    reply.fail(formatCaughtError(err))
                 ])
             }
             finally {

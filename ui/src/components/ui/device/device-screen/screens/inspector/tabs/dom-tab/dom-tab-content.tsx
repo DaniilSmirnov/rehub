@@ -25,8 +25,8 @@ const parseHTML = (html: string): DOMNode[] => {
   const doc = parser.parseFromString(html, 'text/html')
 
   const parseNode = (node: Node, level = 0, index = 0): DOMNode | null => {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      const element = node as Element
+    if (node instanceof Element) {
+      const element = node
       const attributes: Record<string, string> = {}
       const tagName = element.tagName.toLowerCase()
 

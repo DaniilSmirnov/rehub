@@ -2,10 +2,15 @@ import { useEffect } from 'react'
 
 import type { RefObject } from 'react'
 
+// Not `instanceof Node`: a node of a picture-in-picture window belongs to that window's realm
+const isNode = (target: EventTarget | undefined): target is Node => target !== undefined && 'nodeType' in target
+
 export const useClickOutside = <T extends HTMLElement = HTMLElement>(ref: RefObject<T>, cb: () => void): void => {
   useEffect(() => {
     const onClickOutside = (event: MouseEvent): void => {
-      if (ref.current && !ref.current.contains(event.composedPath()[0] as Node)) {
+      const target = event.composedPath()[0]
+
+      if (ref.current && isNode(target) && !ref.current.contains(target)) {
         cb()
       }
     }

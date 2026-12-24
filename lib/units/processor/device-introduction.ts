@@ -1,19 +1,19 @@
-import GroupModel from '../../db/models/group/index.js'
-import DeviceModel from '../../db/models/device/index.js'
 import dbapi from '../../db/models/all/index.js'
-import {isOriginGroup} from '../../util/apiutil.js'
+import DeviceModel from '../../db/models/device/index.js'
+import GroupModel from '../../db/models/group/index.js'
+import { isOriginGroup } from '../../util/apiutil.js'
 
 interface Logger {
-    error: (...args: any[]) => void
+    error: (format: string, ...args: unknown[]) => void
 }
 
 /* Database access used to register a device, injectable for tests */
 export interface IntroductionStore {
-    saveDeviceInitialState: (serial: string, device: Record<string, any>) => Promise<unknown>
-    getGroup: (id: string) => Promise<any>
-    loadDeviceBySerial: (serial: string) => Promise<any>
-    isUpdateDeviceOriginGroupAllowed: (serial: string, group: any) => Promise<boolean>
-    updateDevicesOriginGroup: (serial: string, group: any) => Promise<unknown>
+    saveDeviceInitialState: (serial: string, device: Record<string, unknown>) => Promise<unknown>
+    getGroup: (id: string) => Promise<import('../../db/documents.js').GroupDocument | null>
+    loadDeviceBySerial: (serial: string) => Promise<import('../../db/documents.js').DeviceDocument | null>
+    isUpdateDeviceOriginGroupAllowed: (serial: string, group: import('../../db/documents.js').GroupDocument) => Promise<boolean>
+    updateDevicesOriginGroup: (serial: string, group: import('../../db/documents.js').GroupDocument) => Promise<unknown>
     updateDevicesCurrentGroupFromOrigin: (serial: string) => Promise<unknown>
 }
 
@@ -22,8 +22,8 @@ export const defaultStore: IntroductionStore = {
     getGroup: id => GroupModel.getGroup(id),
     loadDeviceBySerial: serial => DeviceModel.loadDeviceBySerial(serial),
     isUpdateDeviceOriginGroupAllowed: (serial, group) => GroupModel.isUpdateDeviceOriginGroupAllowed(serial, group),
-    updateDevicesOriginGroup: (serial, group) => dbapi.updateDevicesOriginGroup(serial, group),
-    updateDevicesCurrentGroupFromOrigin: serial => dbapi.updateDevicesCurrentGroupFromOrigin(serial)
+    updateDevicesOriginGroup: (serial, group) => dbapi.updateDevicesOriginGroup([serial], group),
+    updateDevicesCurrentGroupFromOrigin: serial => dbapi.updateDevicesCurrentGroupFromOrigin([serial])
 }
 
 /*
@@ -64,14 +64,14 @@ export const assignOriginGroup = async(store: IntroductionStore, log: Logger, se
 export const saveIntroducedDevice = async(
     store: IntroductionStore,
     log: Logger,
-    message: {serial: string, groupId?: string} & Record<string, any>
+    message: import('../../wire/wire.js').DeviceIntroductionMessage
 ) => {
     // groupId is a registration instruction, not a device property
     const {groupId, ...device} = message
     await store.saveDeviceInitialState(message.serial, device)
 
     if (groupId) {
-        await assignOriginGroup(store, log, message.serial, groupId).catch((err: any) =>
+        await assignOriginGroup(store, log, message.serial, groupId).catch((err) =>
             log.error('Unable to place device "%s" into group "%s": %s', message.serial, groupId, err?.message)
         )
     }

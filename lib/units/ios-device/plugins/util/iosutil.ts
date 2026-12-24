@@ -1,6 +1,6 @@
-import {IOSBatteryState, IOSOrientation, SwipeParams} from '../wda/WDAClient.js'
 import _ from 'lodash'
-import devices from './devices.json' with {type: 'json'}
+import { IOSBatteryState,IOSOrientation,SwipeParams } from '../wda/WDAClient.js'
+import devices from './devices.json' with { type: 'json' }
 
 export function asciiparser(key: string): string | null {
     switch (key) {
@@ -41,7 +41,7 @@ export function degreesToOrientation(degree: number): IOSOrientation {
     }
 }
 
-export function orientationToDegrees(orientation: IOSOrientation): number {
+export function orientationToDegrees(orientation: IOSOrientation): 0 | 90 | 180 | 270 {
     switch (orientation) {
     case 'PORTRAIT':
         return 0
@@ -96,7 +96,7 @@ export function batteryLevel(level: number | string) {
 const deviceById = _.keyBy(devices, 'device_id')
 
 export function getModelName(identifier: string): string | null {
-    if (!identifier) return null
+    if (!identifier) {return null}
     const deviceInfo = deviceById[identifier]
     if (deviceInfo) {
         return deviceInfo.full_family || null

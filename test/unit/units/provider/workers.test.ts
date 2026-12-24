@@ -6,7 +6,7 @@ import {RemoteWorkerManager, CapacityError, workerSerial} from '../../../../lib/
 import {ConflictError} from '../../../../lib/units/provider/remote-devices/manager.ts'
 import type {WorkerConnectRequest} from '../../../../lib/units/provider/remote-devices/request.ts'
 
-const WORKER = path.resolve(import.meta.dirname, '../../../support/fake-device-worker.mjs')
+const WORKER = path.resolve(import.meta.dirname, '../../../support/fake-device-worker.mts')
 
 const vnc = (overrides: Partial<WorkerConnectRequest> = {}): WorkerConnectRequest =>
     ({type: 'vnc', host: '10.0.0.7', port: 5900, ...overrides})
@@ -70,7 +70,7 @@ describe('RemoteWorkerManager', () => {
 
         await until(() => manager.get('vnc-10.0.0.7-5900')?.state === 'active')
         expect(spawned).toEqual([{serial: 'vnc-10.0.0.7-5900', request: expect.objectContaining({host: '10.0.0.7'}), ports: [7400, 7401]}])
-        expect(webhooks.emit.mock.calls.map(call => call[1])).toEqual(['device.connected', 'device.ready'])
+        expect(webhooks.emit.mock.calls.map((call: unknown[]) => call[1])).toEqual(['device.connected', 'device.ready'])
     })
 
     it('gives a Tizen device four ports', async() => {
@@ -129,6 +129,6 @@ describe('RemoteWorkerManager', () => {
         children[0].send({type: 'crash'})
         await until(() => spawned.length === 2 && manager.get('vnc-10.0.0.7-5900')?.state === 'active', 15_000)
         // Connected once, ready twice
-        expect(webhooks.emit.mock.calls.map(call => call[1])).toEqual(['device.connected', 'device.ready', 'device.ready'])
+        expect(webhooks.emit.mock.calls.map((call: unknown[]) => call[1])).toEqual(['device.connected', 'device.ready', 'device.ready'])
     })
 })

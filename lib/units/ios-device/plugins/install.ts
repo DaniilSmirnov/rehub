@@ -1,21 +1,22 @@
-import {v4 as uuidv4} from 'uuid'
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import logger from '../../../util/logger.js'
-import wireutil from '../../../wire/util.js'
-import {execFile} from 'child_process'
-import * as promiseutil from '../../../util/promiseutil.js'
-import router from '../../base-device/support/router.js'
-import transport from '../../base-device/support/transport.js'
-import storage from '../../base-device/support/storage.js'
+import { execFile } from 'child_process'
+import { v4 as uuidv4 } from 'uuid'
 import deviceutil from '../../../util/deviceutil.js'
-import {InstallMessage, UninstallIosMessage} from '../../../wire/wire.js'
+import logger from '../../../util/logger.js'
+import * as promiseutil from '../../../util/promiseutil.js'
+import wireutil from '../../../wire/util.js'
+import { InstallMessage,UninstallIosMessage } from '../../../wire/wire.js'
+import router from '../../base-device/support/router.js'
+import storage from '../../base-device/support/storage.js'
+import transport from '../../base-device/support/transport.js'
 import * as goIos from '../support/go-ios.js'
 
 // idb gets its arguments as an argv array: the bundle id comes from the user and
 // must never reach a shell
-export const runIdb = (args) => {
-    return new Promise((resolve, reject) => {
-        execFile('idb', args, (error, stdout) => {
+export const runIdb = (args: readonly string[]) => {
+    return new Promise<string>((resolve, reject) => {
+        execFile('idb', args, (error: import("child_process").ExecFileException | null, stdout: string) => {
             if (error) {
                 reject(error)
             }
@@ -28,7 +29,7 @@ export const runIdb = (args) => {
 // hyphen that idb would read as an option
 const BUNDLE_ID = /^[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*$/
 
-const checkBundleId = (bundleId) => {
+const checkBundleId = (bundleId: string) => {
     if (typeof bundleId !== 'string' || !BUNDLE_ID.test(bundleId)) {
         throw new Error(`Invalid bundle id "${bundleId}"`)
     }
@@ -36,21 +37,21 @@ const checkBundleId = (bundleId) => {
 }
 
 // With the go-ios backend (Linux) the same operations go through go-ios, also without a shell
-export const runGoIos = (goIosPath, args) => Promise.resolve(goIos.runGoIos(goIosPath, args))
+export const runGoIos = (goIosPath: string, args: string[]) => Promise.resolve(goIos.runGoIos(goIosPath, args))
 
-export const installApp = (udid, filepath, goIosPath) => goIosPath ?
+export const installApp = (udid: string, filepath: string, goIosPath?: string) => goIosPath ?
     runGoIos(goIosPath, goIos.installArgs(udid, filepath)) :
     runIdb(['install', filepath, `--udid=${udid}`])
 
 /* Runs fn now; a throw becomes a rejection */
 const attempt = <T>(fn: () => T | PromiseLike<T>) => new Promise<T>(resolve => resolve(fn()))
 
-export const launchApp = (udid, bundleId, goIosPath) =>
+export const launchApp = (udid: string, bundleId: string, goIosPath?: string) =>
     attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.launchArgs(udid, checkBundleId(bundleId))) :
         runIdb(['launch', checkBundleId(bundleId), `--udid=${udid}`]))
 
-export const uninstallApp = (udid, bundleId, goIosPath) =>
+export const uninstallApp = (udid: string, bundleId: string, goIosPath?: string) =>
     attempt(() => goIosPath ?
         runGoIos(goIosPath, goIos.uninstallArgs(udid, checkBundleId(bundleId))) :
         runIdb(['uninstall', checkBundleId(bundleId), `--udid=${udid}`]))
@@ -69,23 +70,26 @@ export default syrup.serial()
         router.on(InstallMessage, async function(channel, message) {
             log.info('Installing application from "%s"', message.href)
             const jwt = message.jwt
+            if (!jwt) {
+                transport.send([channel, reply.fail('Authentication token required')])
+                return
+            }
 
-            const sendProgress = (data, progress) =>
+            const sendProgress = (data: string, progress: number|undefined) =>
                 transport.send([channel, reply.progress(data, progress)])
 
             sendProgress('starting', 0)
 
             const stopProgressUp = deviceutil.progressUp(sendProgress)
 
-            const {path, cleanup} = await storage.download(message.href, channel, jwt as string, undefined, uuidv4() + '.ipa')
+            const {path, cleanup} = await storage.download(message.href, channel, jwt, undefined, uuidv4() + '.ipa')
             stopProgressUp()
 
             let guesstimate = 60
             sendProgress('installing_app', guesstimate)
             // '/var/folders/0t/sq4p1g716_n_nvj602_j2dnw0000gp/T/tmp-62584-3cTw404sw38m'
             // '/var/folders/0t/sq4p1g716_n_nvj602_j2dnw0000gp/T/tmp-62584-3cTw404sw38m/4f0787e8-8e45-4d27-b145-e2101c474656.ipa'
-            // periodicNotify still hands out a bluebird 2 promise: its progress API is not in the typings
-            ;(promiseutil.periodicNotify(installApp(options.serial, path, goIosPath), 250) as any)
+            promiseutil.periodicNotify(installApp(options.serial, path, goIosPath), 250)
                 .progressed(() => {
                     guesstimate = Math.min(95, guesstimate + 1.5 * (95 - guesstimate) / 35)
                     sendProgress('installing_app', Math.round(guesstimate))
@@ -109,7 +113,7 @@ export default syrup.serial()
                 })
                 .catch((err) => {
                     let errorReply = 'INSTALL_ERROR_UNKNOWN'
-                    log.error('Installation of package failed: %s', err.stack)
+                    log.error('Installation of package failed', err.stack)
                     if (err.stack.includes('ApplicationVerificationFailed')) {
                         errorReply = 'INSTALL_ERROR_APP_SIGNING'
                     }
@@ -132,8 +136,8 @@ export default syrup.serial()
                 await uninstallApp(options.serial, message.packageName, goIosPath)
                 transport.send([channel, reply.okay()])
             }
-            catch (err: any) {
-                transport.send([channel, reply.fail(err?.message || String(err))])
+            catch (err: unknown) {
+                transport.send([channel, reply.fail(formatCaughtError(err) || String(err))])
             }
         })
     })

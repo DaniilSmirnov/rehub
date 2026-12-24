@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../../util/validation.js'
 import util from 'util'
 import syrup from '@devicefarmer/stf-syrup'
 import {Utils} from '@u4/adbkit'
@@ -11,9 +12,6 @@ import minicap from '../../resources/minicap.js'
 import display from '../util/display.js'
 import {ScreenCaptureMessage} from '../../../../wire/wire.js'
 
-interface CaptureOptions {
-    serial: string
-}
 
 interface Screenshot {
     file: string
@@ -28,7 +26,7 @@ export default syrup.serial()
     .dependency(storage)
     .dependency(minicap)
     .dependency(display)
-    .define((options: CaptureOptions, adb: any, router: any, transport: any, storage: any, minicap: any, display: any) => {
+    .define((options, adb, router, transport, storage, minicap, display) => {
         const log = logger.createLogger('device:plugins:screen:capture')
         const device = () => adb.getDevice(options.serial)
 
@@ -75,8 +73,8 @@ export default syrup.serial()
             try {
                 return await pullAndStore(await screencap(), jwt)
             }
-            catch (err: any) {
-                log.warn('screencap failed, falling back to minicap: %s', err?.message)
+            catch (err: unknown) {
+                log.warn('screencap failed, falling back to minicap: %s', formatCaughtError(err))
                 return pullAndStore(await minicapCapture(), jwt)
             }
         }
@@ -87,9 +85,9 @@ export default syrup.serial()
                 .then((file) => {
                     transport.send([channel, reply.okay('success', file)])
                 })
-                .catch((err: any) => {
-                    log.error('Screen capture failed: %s', err?.stack)
-                    transport.send([channel, reply.fail(err?.message)])
+                .catch((err: unknown) => {
+                    log.error('Screen capture failed: %s', caughtErrorStack(err))
+                    transport.send([channel, reply.fail(formatCaughtError(err))])
                 })
         })
 

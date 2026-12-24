@@ -9,6 +9,7 @@ import { deviceErrorModalStore } from '@/store/device-error-modal-store'
 import { deviceConnectionRequired } from '@/config/inversify/decorators'
 import { authStore } from '@/store/auth-store'
 
+import { parseScreenStartMessage } from './screen-start-message'
 import { H264ScreenDecoder } from './h264-screen-decoder'
 
 import type { ElementBoundSize, StartScreenStreamingMessage } from './types'
@@ -561,12 +562,12 @@ export class DeviceScreenStore {
 
     const startRegex = /^start /
 
-    if (startRegex.test(message.data as string)) {
-      const payload = (message.data as string).replace(startRegex, '')
+    if (startRegex.test(message.data)) {
+      const payload = message.data.replace(startRegex, '')
       let startData: StartScreenStreamingMessage | null = null
 
       try {
-        startData = JSON.parse(payload) as StartScreenStreamingMessage | null
+        startData = parseScreenStartMessage(JSON.parse(payload))
       } catch {
         startData = null
       }

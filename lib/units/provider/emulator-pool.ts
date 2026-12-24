@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import type {ChildProcess} from 'node:child_process'
 
 // Keeps a set of Android emulators running for the provider. Each AVD gets a fixed console
@@ -26,7 +27,7 @@ export interface EmulatorPoolDeps {
     now(): number
     setTimeout(fn: () => void, ms: number): unknown
     clearTimeout(handle: unknown): void
-    log: {info(...args: any[]): void, warn(...args: any[]): void}
+    log: {info(...args: unknown[]): void, warn(...args: unknown[]): void}
 }
 
 interface Slot {
@@ -86,8 +87,8 @@ export class EmulatorPool {
         try {
             child = this.deps.spawn(this.options.binary, args)
         }
-        catch (err: any) {
-            this.deps.log.warn('Unable to start emulator %s: %s', slot.avd, err?.message)
+        catch (err: unknown) {
+            this.deps.log.warn('Unable to start emulator %s: %s', slot.avd, formatCaughtError(err))
             this.scheduleRestart(slot)
             return
         }
@@ -105,7 +106,7 @@ export class EmulatorPool {
             }
         }
         child.on('exit', (code, signal) => onExit(signal ?? `code ${code}`))
-        child.on('error', (err) => onExit(err.message))
+        child.on('error', (err) => onExit(formatCaughtError(err)))
     }
 
     private scheduleRestart(slot: Slot): void {

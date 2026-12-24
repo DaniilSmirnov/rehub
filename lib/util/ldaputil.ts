@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from './validation.js'
 import {AndFilter, Client, EqualityFilter, FilterParser, InvalidCredentialsError as LdapInvalidCredentialsError, OrFilter} from 'ldapts'
 import type {Entry, Filter} from 'ldapts'
 import apiutil from './apiutil.js'
@@ -31,7 +32,7 @@ export interface LdapOptions {
 export type LdapUser = Omit<Entry, 'dn'> & {
     dn: string
     memberOf?: string | string[]
-    [attribute: string]: any
+    [attribute: string]: unknown
 }
 
 // The domain part of a DN (dc=example,dc=com), where groups are searched
@@ -64,8 +65,8 @@ const findUserGroups = async(client: Client, options: LdapOptions, userDN: strin
         })
         return searchEntries.map(entry => entry.dn)
     }
-    catch (err: any) {
-        log.warn('Unable to read the groups of "%s": %s', userDN, err?.message)
+    catch (err: unknown) {
+        log.warn('Unable to read the groups of "%s": %s', userDN, formatCaughtError(err))
         return []
     }
 }
@@ -110,7 +111,8 @@ export const login = async(options: LdapOptions, username: string, password: str
             user.memberOf = groups
         }
         else if (!user.memberOf && user.groups) {
-            user.memberOf = user.groups
+            // Attribute values may come as Buffers; group DNs are text
+            user.memberOf = (Array.isArray(user.groups) ? user.groups : [user.groups]).map(String)
             delete user.groups
         }
         return user

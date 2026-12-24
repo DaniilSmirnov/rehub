@@ -1,3 +1,4 @@
+import {isRecord} from '../../../util/validation.js'
 // Experimental: run real iPhones from Linux with go-ios (https://github.com/danielpaulus/go-ios)
 // instead of Xcode and idb, which only exist on macOS.
 //
@@ -6,7 +7,7 @@
 // launches apps with `ios install` / `ios launch`, and streams the system log with `ios syslog`.
 // Ports are still forwarded over usbmuxd, which Linux provides. iOS 17 and later also need a
 // running go-ios tunnel (`ios tunnel start`), see doc/ios-docs/ios-linux.md.
-import {execFile, spawn, type ChildProcess} from 'node:child_process'
+import { execFile,spawn,type ChildProcess } from 'node:child_process'
 
 export type IosBackend = 'xcode' | 'go-ios'
 
@@ -55,13 +56,15 @@ export const runWdaArgs = (o: WdaRunnerOptions) => [
 ]
 
 // Maps `ios info` onto the fields read from `idb describe`
-export const describeFromInfo = (info: any): DeviceDescription => {
-    const productName = info?.ProductName === 'iPhone OS' ? 'iOS' : info?.ProductName || 'iOS'
+export const describeFromInfo = (info: unknown): DeviceDescription => {
+    const value = isRecord(info) ? info : {}
+    const field = (name: string) => typeof value[name] === 'string' ? value[name] : undefined
+    const productName = field('ProductName') === 'iPhone OS' ? 'iOS' : field('ProductName') || 'iOS'
     return {
-        name: info?.DeviceName,
-        os_version: info?.ProductVersion ? `${productName} ${info.ProductVersion}` : undefined,
-        architecture: info?.CPUArchitecture,
-        extended: {device: {ProductType: info?.ProductType}}
+        name: field('DeviceName'),
+        os_version: field('ProductVersion') ? `${productName} ${field('ProductVersion')}` : undefined,
+        architecture: field('CPUArchitecture'),
+        extended: {device: {ProductType: field('ProductType')}}
     }
 }
 
@@ -77,7 +80,7 @@ export const runGoIos = (goIosPath: string, args: string[], timeout = 180_000): 
     })
 
 // go-ios prints one JSON document; some commands print log lines before it
-export const parseJsonOutput = (output: string): any => {
+export const parseJsonOutput = (output: string): unknown => {
     const lines = output.trim().split('\n').reverse()
     for (const line of lines) {
         try {
@@ -92,8 +95,9 @@ export const parseJsonOutput = (output: string): any => {
 
 // `ios list` prints {"deviceList": ["<udid>", ...]}
 export const parseDeviceList = (output: string): string[] => {
-    const list = parseJsonOutput(output)?.deviceList
-    return Array.isArray(list) ? list.filter((udid: unknown): udid is string => typeof udid === 'string' && !!udid) : []
+    const parsed = parseJsonOutput(output)
+    const list = isRecord(parsed) ? parsed.deviceList : undefined
+    return Array.isArray(list) ? list.filter((udid): udid is string => typeof udid === 'string' && !!udid) : []
 }
 
 export const describeDevice = async(o: GoIosOptions): Promise<DeviceDescription> =>

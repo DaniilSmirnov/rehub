@@ -1,5 +1,6 @@
 import type {Argv} from 'yargs'
 import api from '../../units/api/index.js'
+import type { CommandArguments } from '../types.js'
 
 export const command = 'api'
 export const describe = 'Start an API unit.'
@@ -50,10 +51,10 @@ export const builder = (yargs: Argv) => yargs
     'underscores and prefixing it with `DH_` (e.g. ' +
     '`DH_PORT`).')
 
-export const handler = (argv: Awaited<ReturnType<typeof builder>['argv']>) => api({
+export const handler = (argv: CommandArguments<typeof builder>) => api({
     port: argv.port,
     ssid: argv.ssid,
-    secret: argv.secret as string,
+    secret: argv.secret,
     storageUrl: argv.storageUrl,
     allowFakeDevices: argv.allowFakeDevices,
     endpoints: {

@@ -26,7 +26,7 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 Самый простой способ это:
 1) Добавьте эту строчку: `127.0.0.1 devicehub-mongo` в ваш файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` если вы на Windows)
 2) Убедиться что установлен питон и в нём установлен setuptools (нужен для одной из наших npm зависимостей)
-3) Установить Node.js 20 (как в CI и Dockerfile; рекомендуем nvm)
+3) Установить Node.js 22.18 или новее (в CI и Dockerfile используется Node.js 22; рекомендуем nvm)
 4) `npm ci` - скачать и установить зависимости
 5) `npm link --force` - Добавить исполняемый файл в текущий PATH
 6) Задайте локально тот же `ZMQ_SECRET`, что указан в `scripts/variables.env` (см. [защиту шины](doc/ZEROMQ_SECURITY.ru.md)), затем запустите:
@@ -241,7 +241,7 @@ stf local --need-scrcpy
 
 - The browser decodes the stream with WebCodecs: a recent Chrome, Edge, Safari or Firefox, over HTTPS (or `localhost`).
 - `--scrcpy-bit-rate` sets the video bit rate at quality 80, the top of the quality slider (default 4 Mbit/s); lower qualities scale it down, and changing the quality restarts the stream. `--screen-frame-rate` caps the frame rate.
-- The Docker image ships the scrcpy server. Elsewhere, download it once with `node scripts/fetch-scrcpy-server.mjs`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
+- The Docker image ships the scrcpy server. Elsewhere, download it once with `node --import tsx scripts/fetch-scrcpy-server.mts`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
 
 ## Testing
 

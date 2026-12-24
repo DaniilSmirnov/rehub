@@ -52,5 +52,5 @@ export const allowsWebSocket = (scope: TokenScope): boolean => scope !== 'read'
 
 // The user as a token of this scope acts: a devices token never acts as an
 // admin, even when its owner is one.
-export const userForScope = <T extends Record<string, any>>(user: T, scope: TokenScope): T =>
+export const userForScope = <T extends {privilege?: string}>(user: T, scope: TokenScope): T =>
     scope === 'devices' && user.privilege === 'admin' ? {...user, privilege: 'user'} : user

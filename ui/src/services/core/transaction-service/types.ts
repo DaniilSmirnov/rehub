@@ -32,7 +32,7 @@ export type InitializeTransactionReturn<T = unknown> = {
 
 export type InstallOptions = {
   href: string
-  manifest: Manifest
+  manifest?: Manifest
   launch: boolean
   pkg?: string
 }

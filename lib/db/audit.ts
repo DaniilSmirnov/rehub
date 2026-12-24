@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../util/validation.js'
 /**
  * Audit log: who did what to which device or entity, and when.
  *
@@ -63,9 +64,9 @@ export function ensureAuditIndexes(): Promise<void> {
                 audit.createIndex({deviceSerial: 1, timestamp: -1}),
                 audit.createIndex({action: 1, timestamp: -1}),
             ])
-        })().catch((err: any) => {
+        })().catch((err: unknown) => {
             indexesReady = null
-            log.warn('Unable to create audit indexes: %s', err?.message)
+            log.warn('Unable to create audit indexes: %s', formatCaughtError(err))
         })
     }
     return indexesReady
@@ -130,8 +131,8 @@ export async function recordAudit(input: AuditInput): Promise<void> {
         void ensureAuditIndexes()
         await collection().insertOne(toAuditEntry(input))
     }
-    catch (err: any) {
-        log.warn('Unable to write audit entry "%s": %s', input.action, err?.message)
+    catch (err: unknown) {
+        log.warn('Unable to write audit entry "%s": %s', input.action, formatCaughtError(err))
     }
 }
 

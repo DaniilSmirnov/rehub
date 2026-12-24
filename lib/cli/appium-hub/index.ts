@@ -1,5 +1,6 @@
 import type {Argv} from 'yargs'
 import appiumHub from '../../units/appium-hub/index.js'
+import type {CommandArguments} from '../types.js'
 
 export const command = 'appium-hub'
 export const describe = 'Start a WebDriver endpoint that runs Appium sessions on rehub devices.'
@@ -15,7 +16,7 @@ export const builder = function(yargs: Argv) {
         .option('api-url', {
             describe: 'The rehub REST API, e.g. https://rehub.example.com/api/v1.',
             type: 'string',
-            demand: true,
+            demandOption: true,
         })
         .option('appium-url', {
             describe: 'The Appium server that runs the sessions.',
@@ -51,7 +52,7 @@ export const builder = function(yargs: Argv) {
             'the option to uppercase, replacing dashes with underscores and prefixing it with ' +
             '`DH_` (e.g. `DH_API_URL`).')
 }
-export const handler = function(argv: any) {
+export const handler = function(argv: CommandArguments<typeof builder>) {
     return appiumHub({
         port: argv.port,
         apiUrl: argv.apiUrl,

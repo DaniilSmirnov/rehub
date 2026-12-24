@@ -1,17 +1,22 @@
+import type {Quarantine} from '../../../util/device-health.js'
+import type { Collection } from 'mongodb'
+import { NamedError } from '../../../util/named-error.js'
+import type { DeviceDocument,GroupDocument } from '../../documents.js'
+import { withSnapshots } from '../../mutation-result.js'
+
 /* *
  * Copyright 2025 contains code contributed by V Kontakte LLC - Licensed under the Apache license 2.0
  * */
 
-import db from '../../index.js'
-import {v4 as uuidv4} from 'uuid'
+import { v4 as uuidv4 } from 'uuid'
 import * as apiutil from '../../../util/apiutil.js'
-import GroupModel from '../group/index.js'
-import UserModel from '../user/index.js'
-import DeviceModel from '../device/index.js'
 import logger from '../../../util/logger.js'
-import {getRootGroup, getGroup} from '../group/model.js'
-import {OWNER_CLAIM_TIMEOUT} from '../../../util/owner-claim.js'
-import type {Quarantine} from '../../../util/device-health.js'
+import { OWNER_CLAIM_TIMEOUT } from '../../../util/owner-claim.js'
+import db from '../../index.js'
+import DeviceModel from '../device/index.js'
+import GroupModel from '../group/index.js'
+import { getGroup,getRootGroup } from '../group/model.js'
+import UserModel from '../user/index.js'
 
 const log = logger.createLogger('dbapi')
 
@@ -24,6 +29,17 @@ const DEFAULT_IOS_DEVICE_ARGS = {
     SIZE: 4.971253395080566,
     XDPI: 294.9670104980469,
     YDPI: 295.56298828125
+}
+
+// dbapi.DuplicateSecondaryIndexError = function DuplicateSecondaryIndexError() {
+export class DuplicateSecondaryIndexError extends NamedError {
+    declare name: string
+
+
+    constructor() {
+        super()
+    }
+
 }
 
 
@@ -63,10 +79,10 @@ export const getNow = function() {
 
 
 // dbapi.createBootStrap = function(env) {
-export const createBootStrap = function(env) {
+export const createBootStrap = function(env: { STF_ROOT_GROUP_NAME: string; STF_ADMIN_EMAIL: string; STF_ADMIN_NAME: string }) {
     const now = Date.now()
 
-    function updateUsersForMigration(group) {
+    function updateUsersForMigration(group: GroupDocument) {
         return UserModel.getUsers().then(function(users) {
             return Promise.all(users.map(async(user) => {
                 const data = {
@@ -101,19 +117,19 @@ export const createBootStrap = function(env) {
         return db.devices.find().toArray()
     }
 
-    function updateDevicesForMigration(group) {
+    function updateDevicesForMigration(group: GroupDocument) {
         return getDevices().then(function(devices) {
             return Promise.all(devices.map(device => {
                 log.info(`Migrating device ${device.serial}`)
                 const data = {
                     'group.id': group?.id,
                     'group.name': group?.name,
-                    'group.lifeTime': group?.lifeTime,
+                    'group.lifeTime': group.dates[0],
                     'group.owner': group?.owner,
-                    'group.origin': group?.origin,
+                    'group.origin': group.id,
                     'group.class': group?.class,
                     'group.repetitions': group?.repetitions,
-                    'group.originName': group?.originName,
+                    'group.originName': group.name,
                     'group.lock': false
                 }
                 return db.devices.updateOne(
@@ -121,8 +137,8 @@ export const createBootStrap = function(env) {
                     {
                         $set: data
                     }
-                    // @ts-ignore
-                ).then(stats => {
+
+                ).then(async stats => {
                     if (stats.modifiedCount > 0) {
                         return GroupModel.addOriginGroupDevice(group, device.serial)
                     }
@@ -133,12 +149,12 @@ export const createBootStrap = function(env) {
     }
 
     return GroupModel.createGroup({
-        name: env.STF_ROOT_GROUP_NAME,
+        name: env.STF_ROOT_GROUP_NAME || 'Common',
         owner: {
-            email: env.STF_ADMIN_EMAIL,
-            name: env.STF_ADMIN_NAME
+            email: env.STF_ADMIN_EMAIL || apiutil.STF_ADMIN_EMAIL,
+            name: env.STF_ADMIN_NAME || 'administrator'
         },
-        users: [env.STF_ADMIN_EMAIL],
+        users: [env.STF_ADMIN_EMAIL || apiutil.STF_ADMIN_EMAIL],
         privilege: apiutil.ROOT,
         class: apiutil.BOOKABLE,
         repetitions: 0,
@@ -171,7 +187,7 @@ export const createBootStrap = function(env) {
         })
 }
 
-export const lockDeviceByCurrent = function(groups, serial) {
+export const lockDeviceByCurrent = function(groups: string[], serial: string) {
     function wrappedlockDeviceByCurrent() {
         return db.devices.findOne({serial: serial}).then(oldDoc => {
             return db.devices.updateOne(
@@ -195,11 +211,7 @@ export const lockDeviceByCurrent = function(groups, serial) {
                 }]
             ).then(updateStats => {
                 return db.devices.findOne({serial: serial}).then(newDoc => {
-                    // @ts-ignore
-                    updateStats.changes = [
-                        {new_val: {...newDoc}, old_val: {...oldDoc}}
-                    ]
-                    return updateStats
+                    return withSnapshots(updateStats, newDoc, oldDoc)
                 })
             })
         })
@@ -215,7 +227,7 @@ export const lockDeviceByCurrent = function(groups, serial) {
 }
 
 // dbapi.lockDeviceByOrigin = function(groups, serial) {
-export const lockDeviceByOrigin = function(groups, serial) {
+export const lockDeviceByOrigin = function(groups: string[], serial: string) {
     function wrappedlockDeviceByOrigin() {
         return db.devices.findOne({serial: serial}).then(oldDoc => {
             return db.devices.updateOne(
@@ -239,11 +251,7 @@ export const lockDeviceByOrigin = function(groups, serial) {
                 }]
             ).then(updateStats => {
                 return db.devices.findOne({serial: serial}).then(newDoc => {
-                    // @ts-ignore
-                    updateStats.changes = [
-                        {new_val: {...newDoc}, old_val: {...oldDoc}}
-                    ]
-                    return updateStats
+                    return withSnapshots(updateStats, newDoc, oldDoc)
                 })
             })
         })
@@ -261,7 +269,7 @@ export const lockDeviceByOrigin = function(groups, serial) {
 /**
  * @deprecated Do not use locks in database.
  */
-function setLockOnDevice(serial, state) {
+function setLockOnDevice(serial: string, state: unknown) {
     return db.devices.findOne({serial: serial}).then(device => {
         return db.devices.updateOne({
             serial: serial
@@ -274,31 +282,31 @@ function setLockOnDevice(serial, state) {
 /**
  * @deprecated Do not use locks in database.
  */
-export const lockDevice = function(serial) {
+export const lockDevice = function(serial: string) {
     return setLockOnDevice(serial, true)
 }
 
 /**
  * @deprecated Do not use locks in database.
  */
-export const lockDevices = function(serials) {
+export const lockDevices = function(serials: string[]) {
     return setLockOnDevices(serials, true)
 }
 
 // dbapi.unlockDevice = function(serial) {
-export const unlockDevice = function(serial) {
+export const unlockDevice = function(serial: string) {
     return setLockOnDevice(serial, false)
 }
 
 // dbapi.unlockDevices = function(serials) {
-export const unlockDevices = function(serials) {
+export const unlockDevices = function(serials: string[]) {
     return setLockOnDevices(serials, false)
 }
 
 /**
  * @deprecated Do not use locks in database.
  */
-export const setLockOnDevices = function(serials, lock) {
+export const setLockOnDevices = function(serials: string[], lock: boolean) {
     return db.devices.updateMany(
         {serial: {$in: serials}}
         , {
@@ -310,7 +318,7 @@ export const setLockOnDevices = function(serials, lock) {
 }
 
 // dbapi.lockUser = function(email) {
-export const lockUser = function(email) {
+export const lockUser = function(email: string) {
     function wrappedlockUser() {
         return UserModel.setLockOnUser(email, true)
             .then(function(stats) {
@@ -325,18 +333,18 @@ export const lockUser = function(email) {
 }
 
 // dbapi.unlockUser = function(email) {
-export const unlockUser = function(email) {
+export const unlockUser = function(email: string) {
     return UserModel.setLockOnUser(email, false)
 }
 
 // dbapi.isDeviceBooked = function(serial) {
-export const isDeviceBooked = function(serial) {
+export const isDeviceBooked = function(serial: string) {
     return GroupModel.getDeviceTransientGroups(serial)
         .then(groups => !!groups?.length)
 }
 
 // dbapi.lookupUserByVncAuthResponse = function(response, serial) {
-export const lookupUserByVncAuthResponse = function(response, serial) {
+export const lookupUserByVncAuthResponse = function(response: string, serial: string) {
     return db.collection('vncauth').aggregate([
         {
             $match: {
@@ -373,7 +381,7 @@ export const lookupUserByVncAuthResponse = function(response, serial) {
 }
 
 // dbapi.saveDeviceLog = function(serial, entry) {
-export const saveDeviceLog = function(serial, entry) {
+export const saveDeviceLog = function(serial: string, entry: { timestamp: string|number|Date; priority: number; tag: string; pid: number; message: string }) {
     return db.connect().then(() =>
         db.collection('logs').insertOne({
             id: uuidv4(),
@@ -387,8 +395,11 @@ export const saveDeviceLog = function(serial, entry) {
     )
 }
 
-export const saveIosDeviceInitialState = function(publicIp, message) {
-    const data: Record<string, any> = {
+export const saveIosDeviceInitialState = function(publicIp: string, message: import('../../../wire/wire.js').DeviceIosIntroductionMessage) {
+    if (!message.provider) {throw new Error('Missing iOS provider')}
+
+    const data: import('../../documents.js').DeviceDocument = {
+        serial: message.serial,
         present: false,
         presenceChangedAt: getNow(),
         provider: message.provider,
@@ -421,8 +432,8 @@ export const saveIosDeviceInitialState = function(publicIp, message) {
             $set: data
         }
     )
-        // @ts-ignore
-        .then(stats => {
+
+        .then(async stats => {
             if (stats.modifiedCount === 0 && stats.matchedCount === 0) {
                 return GroupModel.getRootGroup().then(function(group) {
                     data.serial = message.serial
@@ -452,8 +463,9 @@ export const saveIosDeviceInitialState = function(publicIp, message) {
 }
 
 // dbapi.saveDeviceInitialState = function(serial, device) {
-export const saveDeviceInitialState = function(serial, device) {
-    let data = {
+export const saveDeviceInitialState = function(serial: string, device: Partial<DeviceDocument>) {
+    let data: import('../../documents.js').DeviceDocument = {
+        serial,
         present: false,
         presenceChangedAt: getNow(),
         provider: device.provider,
@@ -475,8 +487,8 @@ export const saveDeviceInitialState = function(serial, device) {
             $set: data
         }
     )
-        // @ts-ignore
-        .then(stats => {
+
+        .then(async stats => {
             if (stats.modifiedCount === 0 && stats.matchedCount === 0) {
                 return GroupModel.getRootGroup().then(function(group) {
                     data.serial = serial
@@ -506,7 +518,7 @@ export const saveDeviceInitialState = function(serial, device) {
 }
 
 // dbapi.setDeviceConnectUrl = function(serial, url) {
-export const setDeviceConnectUrl = function(serial, url) {
+export const setDeviceConnectUrl = function(serial: string, url: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -519,7 +531,7 @@ export const setDeviceConnectUrl = function(serial, url) {
 }
 
 // dbapi.unsetDeviceConnectUrl = function(serial) {
-export const unsetDeviceConnectUrl = function(serial) {
+export const unsetDeviceConnectUrl = function(serial: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -532,7 +544,7 @@ export const unsetDeviceConnectUrl = function(serial) {
 }
 
 // dbapi.saveDeviceStatus = function(serial, status) {
-export const saveDeviceStatus = function(serial, status) {
+export const saveDeviceStatus = function(serial: string, status: number) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -545,7 +557,7 @@ export const saveDeviceStatus = function(serial, status) {
 }
 
 // dbapi.enhanceStatusChangedAt = function(serial, timeout) {
-export const enhanceStatusChangedAt = function(serial, timeout) {
+export const enhanceStatusChangedAt = function(serial: string, timeout: number | string | null) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -558,7 +570,7 @@ export const enhanceStatusChangedAt = function(serial, timeout) {
 }
 
 // dbapi.setDeviceOwner = function(serial, owner) {
-export const setDeviceOwner = function(serial, owner) {
+export const setDeviceOwner = function(serial: string, owner: import('../../../wire/wire.js').OwnerMessage | null) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -568,7 +580,7 @@ export const setDeviceOwner = function(serial, owner) {
 }
 
 // dbapi.setDevicePlace = function(serial, place) {
-export const setDevicePlace = function(serial, place) {
+export const setDevicePlace = function(serial: string, place: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -578,7 +590,7 @@ export const setDevicePlace = function(serial, place) {
 }
 
 // dbapi.setDeviceStorageId = function(serial, storageId) {
-export const setDeviceStorageId = function(serial, storageId) {
+export const setDeviceStorageId = function(serial: string, storageId: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -589,7 +601,7 @@ export const setDeviceStorageId = function(serial, storageId) {
 
 
 // dbapi.unsetDeviceOwner = function(serial) {
-export const unsetDeviceOwner = function(serial) {
+export const unsetDeviceOwner = function(serial: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -599,7 +611,7 @@ export const unsetDeviceOwner = function(serial) {
 }
 
 // dbapi.setDevicePresent = function(serial) {
-export const setDevicePresent = function(serial, presenceChangedAt) {
+export const setDevicePresent = function(serial: string, presenceChangedAt: string|number|Date) {
     const timestamp = presenceChangedAt ? new Date(presenceChangedAt) : getNow()
     const filter = presenceChangedAt ?
         {serial, $or: [{presenceChangedAt: {$lte: timestamp}}, {presenceChangedAt: {$exists: false}}]} :
@@ -617,7 +629,7 @@ export const setDevicePresent = function(serial, presenceChangedAt) {
 }
 
 // dbapi.setDeviceAbsent = function(serial) {
-export const setDeviceAbsent = function(serial, presenceChangedAt?) {
+export const setDeviceAbsent = function(serial: string, presenceChangedAt?: number) {
     const timestamp = presenceChangedAt ? new Date(presenceChangedAt) : getNow()
     const filter = presenceChangedAt ?
         {serial, $or: [{presenceChangedAt: {$lte: timestamp}}, {presenceChangedAt: {$exists: false}}]} :
@@ -638,7 +650,7 @@ export const setDeviceAbsent = function(serial, presenceChangedAt?) {
 }
 
 // dbapi.setDeviceUsage = function(serial, usage) {
-export const setDeviceState = function(serial, {usage, owner, timeout}) {
+export const setDeviceState = function(serial: string, {usage, owner, timeout}: {usage?: string | null; owner?: import('../../../wire/wire.js').OwnerMessage | null; timeout?: number}) {
     const usageSet = typeof usage === 'undefined' ? {} : {
         usage, usageChangedAt: getNow(),
         ... !usage && {logs_enabled: false}
@@ -663,7 +675,7 @@ export const setDeviceState = function(serial, {usage, owner, timeout}) {
 }
 
 // dbapi.setDeviceAirplaneMode = function(serial, enabled) {
-export const setDeviceAirplaneMode = function(serial, enabled) {
+export const setDeviceAirplaneMode = function(serial: string, enabled: boolean) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -675,7 +687,7 @@ export const setDeviceAirplaneMode = function(serial, enabled) {
 }
 
 // dbapi.setDeviceBattery = function(serial, battery) {
-export const setDeviceBattery = function(serial, battery) {
+export const setDeviceBattery = function(serial: string, battery: import('../../../wire/wire.js').BatteryEvent) {
     const batteryData = {
         status: battery.status,
         health: battery.health,
@@ -716,7 +728,7 @@ export const releaseAutoQuarantine = async function(serial: string): Promise<boo
 }
 
 // dbapi.setDeviceBrowser = function(serial, browser) {
-export const setDeviceBrowser = function(serial, browser) {
+export const setDeviceBrowser = function(serial: string, browser: Omit<import('../../../wire/wire.js').DeviceBrowserMessage, 'serial'>) {
     const browserData = {
         selected: browser.selected,
         apps: browser.apps
@@ -731,7 +743,7 @@ export const setDeviceBrowser = function(serial, browser) {
 }
 
 // dbapi.setDeviceServicesAvailability = function(serial, service) {
-export const setDeviceServicesAvailability = function(serial, service) {
+export const setDeviceServicesAvailability = function(serial: string, service: { hasHMS: boolean; hasGMS: boolean }) {
     const serviceData = {
         hasHMS: service.hasHMS,
         hasGMS: service.hasGMS
@@ -745,7 +757,7 @@ export const setDeviceServicesAvailability = function(serial, service) {
 }
 
 // dbapi.setDeviceConnectivity = function(serial, connectivity) {
-export const setDeviceConnectivity = function(serial, connectivity) {
+export const setDeviceConnectivity = function(serial: string, connectivity: import('../../../wire/wire.js').ConnectivityEvent) {
     const networkData = {
         connected: connectivity.connected,
         type: connectivity.type,
@@ -762,7 +774,7 @@ export const setDeviceConnectivity = function(serial, connectivity) {
 }
 
 // dbapi.setDevicePhoneState = function(serial, state) {
-export const setDevicePhoneState = function(serial, state) {
+export const setDevicePhoneState = function(serial: string, state: import('../../../wire/wire.js').PhoneStateEvent) {
     const networkData = {
         state: state.state,
         manual: state.manual,
@@ -777,11 +789,11 @@ export const setDevicePhoneState = function(serial, state) {
 }
 
 // dbapi.setDeviceRotation = function(serial, rotation) {
-export const setDeviceRotation = function(message) {
-    const setObj = {
+export const setDeviceRotation = function(message: import('../../../wire/wire.js').RotationEvent) {
+    const setObj: Record<string, number> = {
         'display.rotation': message.rotation
     }
-    if (message.height !== null) {
+    if (message.height != null && message.width != null) {
         setObj['display.height'] = message.height
         setObj['display.width'] = message.width
     }
@@ -794,7 +806,7 @@ export const setDeviceRotation = function(message) {
 }
 
 
-export const setDeviceCapabilities = function(message) {
+export const setDeviceCapabilities = function(message: { hasCursor: boolean; hasTouch: boolean; serial: string | string[] }) {
     const setObj = {
         capabilities: {
             hasCursor: message.hasCursor,
@@ -810,7 +822,7 @@ export const setDeviceCapabilities = function(message) {
 }
 
 // dbapi.setDeviceNote = function(serial, note) {
-export const setDeviceNote = function(serial, note) {
+export const setDeviceNote = function(serial: string, note: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -820,7 +832,7 @@ export const setDeviceNote = function(serial, note) {
 }
 
 // dbapi.setDeviceReverseForwards = function(serial, forwards) {
-export const setDeviceReverseForwards = function(serial, forwards) {
+export const setDeviceReverseForwards = function(serial: string, forwards: import('../../../wire/wire.js').ReverseForward[]) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -831,8 +843,8 @@ export const setDeviceReverseForwards = function(serial, forwards) {
 
 // dbapi.setDeviceReady = function(serial, channel) {
 // Resolves with the row it wrote, so the caller can settle a pending owner claim without reading it back
-export const setDeviceReady = function(serial, channel) {
-    const data: Record<string, any> = {
+export const setDeviceReady = function(serial: string, channel: string) {
+    const data = {
         channel: channel,
         ready: true,
         owner: null,
@@ -851,7 +863,7 @@ export const setDeviceReady = function(serial, channel) {
 // Snapshots the current owner so the device can be handed back if it returns before the claim
 // expires. Writes only while the device is owned: a device that has already left can fire this
 // again, by which time the row is unowned and a clear would drop the live claim.
-export const reserveDeviceOwner = function(serial, now = Date.now()) {
+export const reserveDeviceOwner = function(serial: string, now = Date.now()) {
     return db.devices.updateOne(
         {serial: serial, 'owner.email': {$type: 'string'}},
         [{
@@ -867,7 +879,7 @@ export const reserveDeviceOwner = function(serial, now = Date.now()) {
     )
 }
 
-export const clearDeviceRestoreOwner = function(serial) {
+export const clearDeviceRestoreOwner = function(serial: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -877,7 +889,8 @@ export const clearDeviceRestoreOwner = function(serial) {
 }
 
 // dbapi.saveDeviceIdentity = function(serial, identity) {
-export const saveDeviceIdentity = function(serial, identity) {
+// RAM is a string from a device and a number from a generated fake device
+export const saveDeviceIdentity = function(serial: string, identity: Omit<import('../../../wire/wire.js').DeviceIdentityMessage, 'ram'> & {ram?: string | number}) {
     const identityData = {
         platform: identity.platform,
         manufacturer: identity.manufacturer,
@@ -904,23 +917,23 @@ export const saveDeviceIdentity = function(serial, identity) {
     )
 }
 
-const findWithFields = function(collection, condition, fields) {
-    return collection.find(condition).project(fields).toArray()
+const findWithFields = function(collection: Collection<DeviceDocument>, condition: import('mongodb').Filter<DeviceDocument>, fields?: Record<string, number> | null) {
+    return collection.find(condition).project<import("mongodb").WithId<DeviceDocument>>(fields || {}).toArray()
 }
 
-const findOneWithFields = function(collection, condition) {
+const findOneWithFields = function(collection: Collection<DeviceDocument>, condition: import('mongodb').Filter<DeviceDocument>) {
     return collection.findOne(condition)
 }
 
-const findDevice = function(condition, fields?) {
-    if (Object.keys(condition).includes('serial')) {
-        return findOneWithFields(db.devices, condition)
-    }
+function findDevice(condition: import('mongodb').Filter<DeviceDocument> & {serial: string}, fields?: Record<string, number> | null): Promise<import('mongodb').WithId<DeviceDocument> | null>
+function findDevice(condition: import('mongodb').Filter<DeviceDocument>, fields?: Record<string, number> | null): Promise<import('mongodb').WithId<DeviceDocument>[]>
+function findDevice(condition: import('mongodb').Filter<DeviceDocument>, fields?: Record<string, number> | null) {
+    if ('serial' in condition) {return findOneWithFields(db.devices, condition)}
     return findWithFields(db.devices, condition, fields)
 }
 
 // dbapi.loadDevices = function(groups) {
-export const loadDevices = function(groups?, fields?) {
+export const loadDevices = function(groups?: string[], fields?: Record<string, number> | null) {
     if (groups && groups.length > 0) {
         return findDevice({'group.id': {$in: groups}}, fields)
     }
@@ -930,12 +943,12 @@ export const loadDevices = function(groups?, fields?) {
 }
 
 // dbapi.loadDevicesByOrigin = function(groups) {
-export const loadDevicesByOrigin = function(groups, fields?) {
+export const loadDevicesByOrigin = function(groups: string[], fields?: Record<string, number> | null) {
     return findDevice({'group.origin': {$in: groups}}, fields)
 }
 
 // dbapi.loadBookableDevices = function(groups) {
-export const loadBookableDevices = function(groups, fields?) {
+export const loadBookableDevices = function(groups: string[], fields?: Record<string, number> | null) {
     return findDevice({
         $and: [
             {'group.origin': {$in: groups}},
@@ -987,15 +1000,15 @@ export const countBookableDevicesWithFilters = function(groups: string[], filter
     return db.devices.countDocuments(bookableDevicesMatch(groups, filters))
 }
 
-export const loadBookableDevicesWithFiltersLock = function(groups, filters, devicesFunc, limit = null) {
+export const loadBookableDevicesWithFiltersLock = function(groups: string[], filters: Record<string, unknown> | null | undefined, devicesFunc: (devices: DeviceDocument[]) => unknown, limit: number | null | undefined = null) {
     let serials: string[] = []
-    const pipeline = [{$match: bookableDevicesMatch(groups, filters)}]
+    const pipeline: import('mongodb').Document[] = [{$match: bookableDevicesMatch(groups, filters)}]
     if (limit) {
-        // @ts-ignore
+
         pipeline.push({$sample: {size: limit}})
     }
 
-    return db.devices.aggregate(pipeline).toArray()
+    return db.devices.aggregate<DeviceDocument>(pipeline).toArray()
         .then(devices => {
             serials = devices.map(device => device.serial)
             lockDevices(serials).then(() => {
@@ -1010,7 +1023,7 @@ export const loadBookableDevicesWithFiltersLock = function(groups, filters, devi
 }
 
 // dbapi.loadStandardDevices = function(groups) {
-export const loadStandardDevices = function(groups, fields) {
+export const loadStandardDevices = function(groups: string[], fields?: Record<string, number> | null) {
     return findDevice({
         'group.class': apiutil.STANDARD,
         'group.id': {$in: groups}
@@ -1018,7 +1031,7 @@ export const loadStandardDevices = function(groups, fields) {
 }
 
 // dbapi.loadDevice = function(groups, serial) {
-export const loadDevice = function(groups, serial) {
+export const loadDevice = function(groups: string[], serial: string) {
     return findDevice({
         serial: serial,
         'group.id': {$in: groups}
@@ -1026,7 +1039,7 @@ export const loadDevice = function(groups, serial) {
 }
 
 // dbapi.loadBookableDevice = function(groups, serial) {
-export const loadBookableDevice = function(groups, serial) {
+export const loadBookableDevice = function(groups: string[], serial: string) {
     return db.devices
         .find(
             {
@@ -1039,7 +1052,7 @@ export const loadBookableDevice = function(groups, serial) {
 }
 
 // dbapi.loadDeviceByCurrent = function(groups, serial) {
-export const loadDeviceByCurrent = function(groups, serial) {
+export const loadDeviceByCurrent = function(groups: string[], serial: string) {
     return db.devices
         .find(
             {
@@ -1051,7 +1064,7 @@ export const loadDeviceByCurrent = function(groups, serial) {
 }
 
 // dbapi.loadDeviceByOrigin = function(groups, serial) {
-export const loadDeviceByOrigin = function(groups, serial) {
+export const loadDeviceByOrigin = function(groups: string[], serial: string) {
     return db.devices
         .find(
             {
@@ -1063,7 +1076,7 @@ export const loadDeviceByOrigin = function(groups, serial) {
 }
 
 // dbapi.saveUserAccessToken = function(email, token) {
-export const saveUserAccessToken = function(email, token) {
+export const saveUserAccessToken = function(email: string, token: { id: string; title: string; jwt: string; expiresAt: number | null | undefined }) {
     let tokenId = token.id
     return db.collection('accessTokens').insertOne(
         {
@@ -1084,7 +1097,7 @@ export const saveUserAccessToken = function(email, token) {
 }
 
 // dbapi.removeUserAccessTokens = function(email) {
-export const removeUserAccessTokens = function(email) {
+export const removeUserAccessTokens = function(email: string) {
     return db.collection('accessTokens').deleteMany(
         {
             email: email
@@ -1093,7 +1106,7 @@ export const removeUserAccessTokens = function(email) {
 }
 
 // dbapi.removeUserAccessToken = function(email, title) {
-export const removeUserAccessToken = function(email, title) {
+export const removeUserAccessToken = function(email: string, title: string) {
     return db.collection('accessTokens').deleteOne(
         {
             email: email,
@@ -1103,25 +1116,25 @@ export const removeUserAccessToken = function(email, title) {
 }
 
 // dbapi.removeAccessToken = function(id) {
-export const removeAccessToken = function(id) {
+export const removeAccessToken = function(id: string) {
     return db.collection('accessTokens').deleteOne({id: id})
 }
 
 // dbapi.loadAccessTokens = function(email) {
-export const loadAccessTokens = function(email) {
+export const loadAccessTokens = function(email: string) {
     return db.collection('accessTokens').find({email: email}).toArray()
 }
 
 // dbapi.loadAccessToken = function(id) {
-export const loadAccessTokenById = function(id) {
+export const loadAccessTokenById = function(id: string) {
     return db.collection('accessTokens').findOne({id: id})
 }
 
-export const loadAccessTokenByJwt = function(jwt) {
+export const loadAccessTokenByJwt = function(jwt: string) {
     return db.collection('accessTokens').findOne({jwt: jwt})
 }
 
-export const loadAccessTokenByTitle = function(email, title) {
+export const loadAccessTokenByTitle = function(email: string, title: string) {
     return db.collection('accessTokens').findOne({email: email, title: title})
 }
 
@@ -1148,7 +1161,7 @@ export const loadAccessTokenByTitle = function(email, title) {
  * @param linkedEntities {LinkedEntities}
  * @param timestamp {number=}
  */
-export const sendEvent = function(eventType, eventDetails, linkedEntities, timestamp) {
+export const sendEvent = function(eventType: string, eventDetails: Record<string, unknown>, linkedEntities: LinkedEntities, timestamp?: number | undefined) {
     return db.collection('statistics').insertOne({
         eventType: eventType,
         eventDetails: eventDetails,
@@ -1158,7 +1171,7 @@ export const sendEvent = function(eventType, eventDetails, linkedEntities, times
 }
 
 // dbapi.isPortExclusive = function(newPort) {
-export const isPortExclusive = function(newPort) {
+export const isPortExclusive = function(newPort: number) {
     return DeviceModel.getAllocatedAdbPorts().then((ports) => {
         let result = !!ports.find(port => port === newPort)
         return !result
@@ -1176,13 +1189,13 @@ export const getLastAdbPort = function() {
 }
 
 // dbapi.initiallySetAdbPort = function(serial) {
-export const initiallySetAdbPort = function(serial) {
+export const initiallySetAdbPort = function(serial: string) {
     return getFreeAdbPort()
         .then((port) => port ? setAdbPort(serial, port) : null)
 }
 
 // dbapi.setAdbPort = function(serial, port) {
-export const setAdbPort = function(serial, port) {
+export const setAdbPort = function(serial: string, port: number) {
     return db.devices
         .updateOne({serial: serial}, {$set: {adbPort: port}})
         .then(() => port)
@@ -1229,7 +1242,7 @@ export const generateIndexes = function() {
 }
 
 // dbapi.setDeviceSocketPorts = function(data, publicIp) {
-export const setDeviceSocketPorts = function(data, publicIp) {
+export const setDeviceSocketPorts = function(data: { serial: string; screenPort: number; connectPort: number }, publicIp: string) {
     return db.devices.updateOne(
         {serial: data.serial},
         {
@@ -1239,11 +1252,13 @@ export const setDeviceSocketPorts = function(data, publicIp) {
                 'display.connectPort': data.connectPort
             }
         }
-    )
+    ).then(() => {
+        return DeviceModel.loadDeviceBySerial(data.serial)
+    })
 }
 
 // dbapi.updateIosDevice = function(message) {
-export const updateIosDevice = function(message) {
+export const updateIosDevice = function(message: import('../../../wire/wire.js').UpdateIosDevice) {
     return db.devices.updateOne(
         {
             serial: message.id
@@ -1257,15 +1272,15 @@ export const updateIosDevice = function(message) {
                 sdk: message.sdk,
                 abi: message.architecture,
                 version: message.sdk,
-                service: message.options.service
+                service: message.service
             }
         }
     )
 }
 
 // dbapi.setDeviceIosVersion = function(message) {
-export const setDeviceIosVersion = function(message) {
-    const data: Record<string, any> = {
+export const setDeviceIosVersion = function(message: { sdkVersion: string; id: string }) {
+    const data = {
         version: message.sdkVersion
     }
     return db.devices.updateOne(
@@ -1277,7 +1292,7 @@ export const setDeviceIosVersion = function(message) {
 }
 
 // dbapi.sizeIosDevice = function(serial, height, width, scale, url) {
-export const sizeIosDevice = function(serial, height, width, scale, url) {
+export const sizeIosDevice = function(serial: string, height: number, width: number, scale: number, url: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -1307,12 +1322,12 @@ export const setAbsentDisconnectedDevices = function() {
 }
 
 // dbapi.getInstalledApplications = function(message) {
-export const getInstalledApplications = function(message) {
+export const getInstalledApplications = function(message: { serial: string }) {
     return DeviceModel.loadDeviceBySerial(message.serial)
 }
 
 // dbapi.setDeviceType = function(serial, type) {
-export const setDeviceType = function(serial, type) {
+export const setDeviceType = function(serial: string, type: string) {
     return db.devices.updateOne(
         {
             serial: serial
@@ -1326,8 +1341,11 @@ export const setDeviceType = function(serial, type) {
 }
 
 // dbapi.initializeIosDeviceState = function(publicIp, message) {
-export const initializeIosDeviceState = function(publicIp, message) {
-    const data: Record<string, any> = {
+export const initializeIosDeviceState = function(publicIp: string, message: import('../../../wire/wire.js').InitializeIosDeviceState) {
+    if (!message.ports || !message.options) {throw new Error('Missing iOS initialization options')}
+
+    const data: import('../../documents.js').DeviceDocument = {
+        serial: message.serial,
         present: true,
         presenceChangedAt: getNow(),
         owner: null,
@@ -1357,8 +1375,8 @@ export const initializeIosDeviceState = function(publicIp, message) {
             $set: data
         }
     )
-        // @ts-ignore
-        .then(stats => {
+
+        .then(async stats => {
             if (stats.modifiedCount === 0 && stats.matchedCount === 0) {
                 return GroupModel.getRootGroup().then(function(group) {
                     data.serial = message.serial
@@ -1387,7 +1405,7 @@ export const initializeIosDeviceState = function(publicIp, message) {
         })
 }
 
-export const updateDeviceGroupName = async(serial, group) => {
+export const updateDeviceGroupName = async(serial: string, group: GroupDocument) => {
     return db.devices.updateOne(
         {serial: serial}
         , [{
@@ -1431,7 +1449,7 @@ export const updateDeviceGroupName = async(serial, group) => {
     )
 }
 
-export const updateDevicesCurrentGroupFromOrigin = (serials) => {
+export const updateDevicesCurrentGroupFromOrigin = (serials: string[]) => {
     return Promise.all((Array.isArray(serials) ? serials : [serials]).map(async(serial) => {
         const device = await db.devices.findOne({serial: serial})
         const group = (
@@ -1443,7 +1461,7 @@ export const updateDevicesCurrentGroupFromOrigin = (serials) => {
     }))
 }
 
-export const updateDeviceCurrentGroup = async(serial, group) => {
+export const updateDeviceCurrentGroup = async(serial: string, group: GroupDocument) => {
     return db.devices.updateOne(
         {serial},
         {
@@ -1460,7 +1478,7 @@ export const updateDeviceCurrentGroup = async(serial, group) => {
     )
 }
 
-export const updateDevicesCurrentGroup = async(serials, group) => {
+export const updateDevicesCurrentGroup = async(serials: string[], group: GroupDocument) => {
     return db.devices.updateMany(
         {serial: {$in: serials}},
         {
@@ -1477,8 +1495,8 @@ export const updateDevicesCurrentGroup = async(serials, group) => {
     )
 }
 
-export const updateDevicesOriginGroup = async(serial, group) => {
-    const updateDevice = async(deviceSerial) => {
+export const updateDevicesOriginGroup = async(serial: unknown, group: GroupDocument) => {
+    const updateDevice = async(deviceSerial: string) => {
         const device = await db.devices.findOne({serial: deviceSerial})
         if (!device) {
             return false
@@ -1533,7 +1551,7 @@ export const updateDevicesOriginGroup = async(serial, group) => {
     return false
 }
 
-export const returnDevicesToRoot = async(serial) => {
+export const returnDevicesToRoot = async(serial: string | string[]) => {
     const root = await getRootGroup()
     const update = {
         $set: {
@@ -1552,3 +1570,5 @@ export const returnDevicesToRoot = async(serial) => {
         db.devices.updateMany({serial: {$in: serial}}, update) :
         db.devices.updateOne({serial}, update)
 }
+
+export interface LinkedEntities { deviceSerial?: string | null; userEmail?: string | null; groupId?: string | null }

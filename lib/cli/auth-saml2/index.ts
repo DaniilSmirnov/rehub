@@ -1,48 +1,48 @@
-import type {Argv} from 'yargs'
 import saml2 from '../../units/auth/saml2.js'
+import type { CommandArguments } from '../types.js'
 export const command = 'auth-saml2'
 // Signatures are checked unless the legacy variable explicitly says "false"
-const envFlag = (value?: string) => value === undefined || !/^(false|0|no)$/i.test(value)
+const envFlag = (value: string|undefined ) => value === undefined || !/^(false|0|no)$/i.test(value)
 export const describe = 'Start a SAML 2.0 auth unit.'
-export const builder = function(yargs: Argv) {
+export const builder = function(yargs: import("yargs").Argv) {
     return yargs
         .env('DH')
         .option('app-url', {
             alias: 'a',
             describe: 'URL to the app unit.',
             type: 'string',
-            demand: true
+            demandOption: true
         })
         .option('port', {
             alias: 'p',
             describe: 'The port to bind to.',
             type: 'number',
-            default: process.env.PORT || 7120
+            default: Number(process.env.PORT || 7120)
         })
         .option('saml-id-provider-entry-point-url', {
             describe: 'SAML 2.0 identity provider URL.',
             type: 'string',
             default: process.env.SAML_ID_PROVIDER_ENTRY_POINT_URL,
-            demand: true
+            demandOption: true
         })
         .option('saml-id-provider-issuer', {
             describe: 'SAML 2.0 identity provider issuer.',
             type: 'string',
             default: process.env.SAML_ID_PROVIDER_ISSUER,
-            demand: true
+            demandOption: true
         })
         .option('saml-id-provider-cert-path', {
             describe: 'SAML 2.0 identity provider certificate file path.',
             type: 'string',
             default: process.env.SAML_ID_PROVIDER_CERT_PATH,
-            demand: true
+            demandOption: true
         })
         .option('saml-id-provider-callback-url', {
             describe: 'SAML 2.0 identity provider callback URL ' +
             'in the form of scheme://host[:port]/auth/saml/callback.',
             type: 'string',
             default: process.env.SAML_ID_PROVIDER_CALLBACK_URL,
-            demand: true
+            demandOption: true
         })
         .option('saml-id-provider-audience', {
             describe: 'SAML 2.0 audience expected in the assertions. ' +
@@ -69,7 +69,7 @@ export const builder = function(yargs: Argv) {
             'it safe.',
             type: 'string',
             default: process.env.SECRET,
-            demand: true
+            demandOption: true
         })
         .option('ssid', {
             alias: 'i',
@@ -97,7 +97,7 @@ export const builder = function(yargs: Argv) {
         'deprecated.')
 }
 // What the auth unit takes, from the command line
-export const options = (argv: any) => ({
+export const options = (argv: CommandArguments<typeof builder>) => ({
     port: argv.port,
     secret: argv.secret,
     ssid: argv.ssid,
@@ -115,6 +115,6 @@ export const options = (argv: any) => ({
     }
 })
 
-export const handler = function(argv: any) {
-    return saml2(options(argv))
+export const handler = async function(argv: CommandArguments<typeof builder>): Promise<void> {
+    await saml2(options(argv))
 }

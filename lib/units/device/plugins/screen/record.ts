@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import {Utils} from '@u4/adbkit'
 import logger from '../../../../util/logger.js'
@@ -18,7 +19,7 @@ export default syrup.serial()
     .dependency(transport)
     .dependency(storage)
     .dependency(group)
-    .define(function(options: {serial: string}, adb: any, router: any, transport: any, storage: any, group: any) {
+    .define(function(options, adb, router, transport, storage, group) {
         const log = logger.createLogger('device:plugins:screen:record')
         const device = () => adb.getDevice(options.serial)
         let jwt = ''
@@ -49,19 +50,19 @@ export default syrup.serial()
             sleep: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
         })
 
-        router.on(ScreenRecordStartMessage, (channel: any, message: any) => {
+        router.on(ScreenRecordStartMessage, (channel, message) => {
             const reply = wireutil.reply(options.serial)
             try {
                 recorder.start({bitRate: message.bitRate, maxDuration: message.maxDuration})
                 log.info('Recording the screen')
                 transport.send([channel, reply.okay('success')])
             }
-            catch (err: any) {
-                transport.send([channel, reply.fail(err?.message || 'fail')])
+            catch (err: unknown) {
+                transport.send([channel, reply.fail(formatCaughtError(err) || 'fail')])
             }
         })
 
-        router.on(ScreenRecordStopMessage, async(channel: any, message: any) => {
+        router.on(ScreenRecordStopMessage, async(channel, message) => {
             const reply = wireutil.reply(options.serial)
             jwt = message.jwt
             try {
@@ -69,11 +70,11 @@ export default syrup.serial()
                 log.info('Recorded %s segment(s)', String(files.length))
                 transport.send([channel, reply.okay('success', {files})])
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (!(err instanceof RecorderError)) {
-                    log.error('Screen recording failed: %s', err?.stack)
+                    log.error('Screen recording failed: %s', caughtErrorStack(err))
                 }
-                transport.send([channel, reply.fail(err?.message || 'fail')])
+                transport.send([channel, reply.fail(formatCaughtError(err) || 'fail')])
             }
         })
 

@@ -5,18 +5,22 @@ vi.mock('../../../../lib/db/api.js', () => ({default: {loadDevice: vi.fn()}}))
 import dbapi from '../../../../lib/db/api.js'
 import * as jwtutil from '../../../../lib/util/jwtutil.js'
 import {getDeviceWatchToken} from '../../../../lib/units/api/controllers/devices.js'
+import type {WithId} from 'mongodb'
+import type {DeviceDocument} from '../../../../lib/db/documents.js'
+import {apiRequest, apiResponse} from '../../support/api.js'
+import {partial} from '../../support/partial.js'
 
 const response = () => {
     const res = {status: vi.fn(), json: vi.fn(), setHeader: vi.fn()}
     res.status.mockReturnValue(res)
-    return res
+    return apiResponse(res)
 }
-const request = () => ({
+const request = () => apiRequest({
     params: {serial: 's1'},
     user: {email: 'viewer@x', groups: {subscribed: ['g1']}},
     options: {secret: 'secret'}
 })
-const automated = {serial: 's1', present: true, ready: true, usage: 'automation', owner: {email: 'ci@x'}}
+const automated = partial<WithId<DeviceDocument>>({serial: 's1', present: true, ready: true, usage: 'automation', owner: {email: 'ci@x'}})
 
 describe('GET /devices/{serial}/watch', () => {
     beforeEach(() => vi.mocked(dbapi.loadDevice).mockReset())

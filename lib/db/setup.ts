@@ -1,6 +1,6 @@
-import {Db, MongoServerError} from 'mongodb'
-import logger from '../util/logger.js'
-import tables from './tables.ts'
+import { Db,MongoServerError } from 'mongodb';
+import logger from '../util/logger.js';
+import tables from './tables.ts';
 
 interface TableOptions {
     primaryKey: string;
@@ -41,7 +41,7 @@ export default async function setupDb(conn: Db): Promise<Db> {
     // Create all tables in parallel
     await Promise.all(
         Object.entries(tables).map(([table, options]) =>
-            createTable(table, options as TableOptions)
+            createTable(table, options)
         )
     )
 

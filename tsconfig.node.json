@@ -1,9 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": false,
-    "noImplicitAny": false,
+    "allowJs": false,
+    "noImplicitAny": true,
     "outDir": "./.build"
   }
 }

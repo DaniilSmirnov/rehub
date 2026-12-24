@@ -1,24 +1,31 @@
-import timeutil from '../../../util/timeutil.js'
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import apiutil from '../../../util/apiutil.js'
 import logger from '../../../util/logger.js'
-import wireutil from '../../../wire/util.js'
+import timeutil from '../../../util/timeutil.js'
 import wire from '../../../wire/index.js'
+import wireutil from '../../../wire/util.js'
+import { GroupChangeMessage,GroupField,UngroupMessage } from '../../../wire/wire.js'
 import AllModel from '../../models/all/index.js'
 import DeviceModel from '../../models/device/index.js'
+import { GroupDocument } from '../../documents.ts'
 import GroupsScheduler from './scheduler.js'
-import type {AppTransport} from '../../../wire/app-transport.js'
-import type {TransactionManager} from '../../../wire/transmanager.js'
-import {GroupChangeMessage, GroupField, UngroupMessage} from '../../../wire/wire.js'
 
 class GroupChangeHandler {
+    declare transport: import('../../../wire/app-transport.js').AppTransport
+    declare txmanager: import('../../../wire/transmanager.js').TransactionManager | undefined
+
+
+    /** @type {GroupsScheduler} */
 
     scheduler?: GroupsScheduler
-    transport: AppTransport | undefined
-    txmanager: TransactionManager | undefined
     isPrepared = false
     log = logger.createLogger('change-handler-groups')
 
-    init(transport: AppTransport, txmanager?: TransactionManager) {
+    /**
+     * @param {import('../../../wire/app-transport.js').AppTransport} transport
+     * @param {import('../../../wire/transmanager.js').TransactionManager=} txmanager
+     */
+    init(transport: import('../../../wire/app-transport.js').AppTransport, txmanager: import('../../../wire/transmanager.js').TransactionManager | undefined) {
         this.transport = transport
         this.txmanager = txmanager
         this.isPrepared = !!this.transport && !!this.txmanager
@@ -33,7 +40,7 @@ class GroupChangeHandler {
 
     // Run an Ungroup transaction to release control of the device.
     // Device is addressed by (provider.name, serial); transaction resolution confirms release.
-    sendReleaseDeviceControl = async(serial) => {
+    sendReleaseDeviceControl = async(serial: string) => {
         this.scheduler?.scheduleAllGroupsTasks()
         const device = await DeviceModel.loadDeviceBySerial(serial)
         if (!device?.provider?.name) {
@@ -41,7 +48,7 @@ class GroupChangeHandler {
             return
         }
         try {
-            await this.txmanager!.runTransaction(device.provider.name, serial, UngroupMessage, {
+            await this.txmanager?.runTransaction(device.provider.name, serial, UngroupMessage, {
                 requirements: wireutil.toDeviceRequirements({
                     serial: {
                         value: serial,
@@ -50,20 +57,22 @@ class GroupChangeHandler {
                 })
             }, {timeout: 5000})
         }
-        catch (err: any) {
-            this.log.warn('Release control transaction for %s failed: %s', serial, err?.message)
+        catch (err: unknown) {
+            this.log.warn('Release control transaction for %s failed: %s', serial, formatCaughtError(err))
         }
     }
 
-    sendGroupChange = (group, subscribers, isChangedDates, isChangedClass, isAddedUser, users, isAddedDevice, devices, action) => {
+    sendGroupChange = (group: GroupDocument|null, subscribers: string[] = [], isChangedDates: boolean, isChangedClass: boolean, isAddedUser: boolean, users: string[], isAddedDevice: boolean, devices: string[], action: string) => {
+        if (!group) {return}
+
         this.scheduler?.scheduleAllGroupsTasks()
 
-        const dates = group.dates.map(date => ({
+        const dates = group.dates.map((date ) => ({
             start: date.start.toJSON(),
             stop: date.stop.toJSON()
         }))
 
-        this.transport!.sendBroadcast(
+        this.transport.sendBroadcast(
             wireutil.pack(GroupChangeMessage, {
                 group: GroupField.create({
                     id: group.id,
@@ -93,10 +102,12 @@ class GroupChangeHandler {
         )
     }
 
-    sendGroupUsersChange = (group, users, devices, isAdded, action) => {
+    sendGroupUsersChange = (group: GroupDocument|null, users: unknown, devices: unknown, isAdded: unknown, action: string) => {
+        if (!group) {return}
+
         this.scheduler?.scheduleAllGroupsTasks()
 
-        this.transport!.sendBroadcast(
+        this.transport.sendBroadcast(
             wireutil.envelope(new wire.GroupUserChangeMessage(
                 users, isAdded, group.id
                 , action === 'GroupDeletedLater'
@@ -105,12 +116,12 @@ class GroupChangeHandler {
         )
     }
 
-    doUpdateDeviceOriginGroup = async(group, serial, signature) => {
+    doUpdateDeviceOriginGroup = async(group: GroupDocument, serial: string, signature: string) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
         const result = await AllModel.updateDevicesOriginGroup(serial, group)
         if (result) {
-            this.transport!.sendBroadcast(
+            this.transport.sendBroadcast(
                 wireutil.envelope(new wire.DeviceOriginGroupMessage(signature))
             )
         }
@@ -118,42 +129,46 @@ class GroupChangeHandler {
         return result
     }
 
-    doUpdateDevicesCurrentGroup = (group, devices: string[] = []) =>
+    doUpdateDevicesCurrentGroup = (group: GroupDocument, devices: string[] = []) =>
         AllModel.updateDevicesCurrentGroup(devices, group)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
-    doUpdateDevicesCurrentGroupFromOrigin = (devices = []) =>
+    doUpdateDevicesCurrentGroupFromOrigin = (devices: string[] = []) =>
         AllModel.updateDevicesCurrentGroupFromOrigin(devices)
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
-    doUpdateDevicesGroupName = (group) =>
-        Promise.all(group.devices?.map(serial => AllModel.updateDeviceGroupName(serial, group)))
+    doUpdateDevicesGroupName = (group: GroupDocument) =>
+        Promise.all(group?.devices?.map((serial ) => AllModel.updateDeviceGroupName(serial, group)))
             .then(() => this.scheduler?.scheduleAllGroupsTasks())
 
-    doUpdateDevicesCurrentGroupDates = (group) => {
+    doUpdateDevicesCurrentGroupDates = (group: GroupDocument) => {
+        if (!group) {return}
+
         this.scheduler?.scheduleAllGroupsTasks()
 
         if (apiutil.isOriginGroup(group.class)) {
-            return Promise.all(group.devices?.map(serial =>
-                DeviceModel.loadDeviceBySerial(serial).then((device: any): unknown =>
-                    device?.group?.id === group.id && this.doUpdateDevicesCurrentGroup(group, [serial])
+            return Promise.all(group?.devices?.map((serial ) =>
+                DeviceModel.loadDeviceBySerial(serial).then(async device =>
+                    device?.group.id === group?.id && group && this.doUpdateDevicesCurrentGroup(group, [serial])
                 )
             ))
         }
 
-        return Promise.all(group.devices?.map(serial =>
-            this.doUpdateDevicesCurrentGroup(group, [serial])
+        return Promise.all(group?.devices?.map((serial ) =>
+            group && this.doUpdateDevicesCurrentGroup(group, [serial])
         ))
     }
 
-    treatGroupUsersChange = (group, users, isActive, isAddedUser) => {
+    treatGroupUsersChange = (group: GroupDocument|null, users: string[], isActive: boolean|undefined, isAddedUser: boolean) => {
+        if (!group) {return}
+
         this.scheduler?.scheduleAllGroupsTasks()
 
         if (!isActive) {
             return this.sendGroupUsersChange(group, users, [], isAddedUser, 'GroupUser(s)Updated')
         }
         return Promise.all(users?.map(async(email) => {
-            const devices = await Promise.all(group.devices?.map(
+            const devices = await Promise.all(group?.devices?.map(
                 async(serial) => {
                     const device = await DeviceModel.loadDeviceBySerial(serial)
                     if (!device || device.group.id !== group.id) {
@@ -179,7 +194,7 @@ class GroupChangeHandler {
         }))
     }
 
-    treatGroupDevicesChange = async(oldGroup, group, devices, isAddedDevice) => {
+    treatGroupDevicesChange = async(oldGroup: GroupDocument, group: GroupDocument|null, devices: string[]|undefined, isAddedDevice: boolean) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
         if (!group?.isActive || !apiutil.isOriginGroup(group?.class)) {
@@ -196,7 +211,7 @@ class GroupChangeHandler {
         }
     }
 
-    treatGroupDeletion = async(group) => {
+    treatGroupDeletion = async(group: GroupDocument) => {
         this.scheduler?.scheduleAllGroupsTasks()
 
         if (!apiutil.isOriginGroup(group.class)) {
@@ -214,9 +229,9 @@ class GroupChangeHandler {
 export default new Proxy(new GroupChangeHandler(), {
 
     /** @param {string} prop */
-    get(target, prop) {
-        if (target.isPrepared || prop === 'init' || typeof target[prop] !== 'function') {
-            return target[prop]
+    get(target, prop: string) {
+        if (target.isPrepared || prop === 'init' || typeof Reflect.get(target, prop) !== 'function') {
+            return Reflect.get(target, prop)
         }
 
         return () => {}

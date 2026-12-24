@@ -1,34 +1,30 @@
-import * as oauth2 from 'passport-oauth2'
+import * as oauth2 from 'passport-oauth2';
+class Strategy extends oauth2.Strategy {
+    declare authenticate: import('passport').Strategy['authenticate']
+    declare _userinfoURL: string
 
-// passport-oauth2 with a profile from the provider's user info endpoint
-export default class Strategy extends oauth2.Strategy {
-    private readonly userinfoURL: string
-
-    constructor(options: any, verify: (...args: any[]) => void) {
+    constructor(options: oauth2.StrategyOptions & {userinfoURL: string}, verify: oauth2.VerifyFunction<unknown, unknown>) {
         super(options, verify)
-        if (!options.authorizationURL) {
+        if (!options.userinfoURL) {
             throw new TypeError('OAuth2Strategy requires a userinfoURL option')
         }
-        this.userinfoURL = options.userinfoURL
-        this.client.useAuthorizationHeaderforGET(true)
+        this._userinfoURL = options.userinfoURL
+        this._oauth2.useAuthorizationHeaderforGET(true)
     }
-
-    // passport-oauth2's OAuth client, which its typings leave out
-    private get client(): any {
-        return (this as any)._oauth2
-    }
-
-    userProfile(accessToken: string, callback: (err?: unknown, profile?: any) => void): void {
-        this.client.get(this.userinfoURL, accessToken, (err: unknown, data: unknown) => {
+    userProfile(accessToken: string, callback: (arg0: Error|null,arg1?: unknown) => void) {
+        this._oauth2.get(this._userinfoURL, accessToken, function(err, data) {
             if (err) {
-                return callback(err)
+                return callback(new Error('OAuth userinfo request failed', {cause: err}))
             }
             try {
-                return callback(null, JSON.parse(String(data)))
+                return callback(null, JSON.parse(typeof data === 'string' ? data : data?.toString() ?? ''))
             }
-            catch (err) {
-                return callback(err)
+            catch (err: unknown) {
+                return callback(new Error('OAuth userinfo request failed', {cause: err}))
             }
         })
     }
 }
+
+
+export default Strategy

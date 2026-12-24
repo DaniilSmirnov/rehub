@@ -1,4 +1,4 @@
-import type {Request} from 'express'
+import type { Request } from 'express'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 

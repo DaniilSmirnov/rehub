@@ -1,12 +1,12 @@
+import { SrvRecord } from 'dns'
+import dns from 'dns/promises'
+import _ from 'lodash'
 import url from 'url'
 import util from 'util'
-import dns from 'dns/promises'
-import {SrvRecord} from 'dns'
-import _ from 'lodash'
 function groupByPriority(records: SrvRecord[]) {
     return records
         .sort((a, b) => a.priority - b.priority)
-        .reduce(function(acc, record) {
+        .reduce<SrvRecord[][]>(function(acc, record) {
             if (acc.length) {
                 const last = acc[acc.length - 1]
                 if (last[0].priority !== record.priority) {
@@ -20,7 +20,7 @@ function groupByPriority(records: SrvRecord[]) {
                 acc.push([record])
             }
             return acc
-        }, [] as SrvRecord[][])
+        }, [])
 }
 function shuffleWeighted(records: SrvRecord[]) {
     function pick(records: SrvRecord[], sum: number): SrvRecord[] {
@@ -81,7 +81,7 @@ export const attempt = <R extends Array<unknown>, T>(
         try {
             return await fn(records[i])
         }
-        catch (err) {
+        catch (_err) {
             return next(i + 1)
         }
     }

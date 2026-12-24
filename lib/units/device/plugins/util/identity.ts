@@ -1,8 +1,8 @@
 import syrup from '@devicefarmer/stf-syrup'
 
-import devutil, {type DevUtil, type Identity} from '../../../../util/devutil.js'
+import devutil,{ type Identity } from '../../../../util/devutil.js'
 import logger from '../../../../util/logger.js'
-import display, {type Display, type DisplayProperties} from './display.js'
+import display,{ type DisplayProperties } from './display.js'
 import phone from './phone.js'
 
 export interface PhoneIdentity {
@@ -20,20 +20,17 @@ export interface FullIdentity extends Identity {
     module?: string
 }
 
-interface IdentityOptions {
-    deviceName?: string
-    [key: string]: unknown
-}
+
 
 export default syrup.serial()
     .dependency(display)
     .dependency(phone)
     .dependency(devutil)
     .define(function(
-        options: IdentityOptions,
-        display: Display,
-        phone: PhoneIdentity,
-        devutil: DevUtil
+        options,
+        display,
+        phone,
+        devutil
     ): Promise<FullIdentity> {
         const log = logger.createLogger('device:plugins:identity')
 

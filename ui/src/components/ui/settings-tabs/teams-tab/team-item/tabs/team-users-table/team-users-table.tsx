@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
 import { Button, Tooltip } from '@vkontakte/vkui'
 import { Icon16MailOutline } from '@vkontakte/icons'
-import { createColumnHelper } from '@tanstack/react-table'
 
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
+import { requireString } from '@/lib/utils/validation.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { toSentenceCase } from '@/lib/utils/to-sentence-case.util'
 import { useAddUserInTeam } from '@/lib/hooks/use-add-user-in-team.hook'
@@ -36,13 +37,13 @@ export const TeamUsersTable = observer(() => {
 
   const displayData = useMemo(() => filteredData, [filteredData])
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<DataWithTeamStatus<TeamUser>>[]>(
     () => [
       columnHelper.accessor((row) => row.isInTeam, {
         id: TeamUsersColumnIds.IS_IN_TEAM,
         sortingFn: isInTeamSorting,
         header: () => '',
-        cell: ({ getValue, row }) => {
+        cell: ({ row, getValue }) => {
           const { email: userEmail } = row.original
 
           return (
@@ -71,7 +72,7 @@ export const TeamUsersTable = observer(() => {
       }),
     ],
     []
-  ) as ColumnDef<DataWithTeamStatus<TeamUser>>[]
+  )
 
   const onWriteEmail = async (users: Row<DataWithTeamStatus<TeamUser>>[]) => {
     const emails = await teamItemService.getTeamUsersEmails(users)
@@ -83,7 +84,7 @@ export const TeamUsersTable = observer(() => {
     <TeamTable
       columns={columns}
       data={displayData}
-      getRowId={(row) => row.email as string}
+      getRowId={(row) => requireString(row.email, 'user email')}
       isDataLoading={isLoading}
       initialState={{
         sorting: [

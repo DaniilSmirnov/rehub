@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {checkClearPackages, RebootSchedule, SETTINGS_RESET} from '../../../../lib/units/device/plugins/util/cleanup-policy.js'
 import {deviceArgs} from '../../../../lib/cli/provider/index.js'
+import {partial} from '../../support/partial.js'
 
 describe('cleanup policy', () => {
     it('accepts package names and drops duplicates', () => {
@@ -31,11 +32,11 @@ describe('cleanup policy', () => {
     })
 
     it('passes the new cleanup options from the provider to each device', () => {
-        const args = deviceArgs({
+        const args = deviceArgs(partial<Parameters<typeof deviceArgs>[0]>({
             cleanup: true, cleanupResetSettings: true, cleanupRebootEvery: 5,
             cleanupFolder: ['/sdcard/Download'], cleanupClearPackages: ['com.android.chrome'],
             vncInitialSize: [600, 800], silentAllowedEmail: [],
-        }, 'R58', [7400, 7401], 'tcp://processor:7160')
+        }), 'R58', [7400, 7401], 'tcp://processor:7160')
         const flag = (name: string) => args[args.indexOf(name) + 1]
         expect(flag('--cleanup-reset-settings')).toBe(true)
         expect(flag('--cleanup-reboot-every')).toBe(5)

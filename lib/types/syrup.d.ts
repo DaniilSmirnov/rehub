@@ -1,17 +1,17 @@
 declare module '@devicefarmer/stf-syrup' {
     import Bluebird from 'bluebird'
-    type extractDesRet<RetT> = RetT extends SyrupI<never, never, infer RetX>
-        ? RetX
-        : unknown;
+    type extractDesRet<T> = T extends {readonly __result: infer R} ? R : never;
     type extractBluebirdReturnR<RetT> = RetT extends Bluebird<infer RetX>
         ? RetX
         : RetT extends Promise<infer RetX> ? RetX : RetT;
     export class SyrupI<
-        OptionsT extends object = any, // TODO: find a way to remove any. Maybe we union all the options that are needed for each dependency?
-        DepsT extends SyrupI[] = [],
+        OptionsT extends object = import('./device-options.js').DeviceOptions,
+        DepsT extends unknown[] = [],
         RetT = unknown | void,
         DepsRetsT extends (unknown | void)[] = [] // TODO: maybe we can extract DepsRetsT somehow?
     > {
+        readonly __result: RetT;
+        body: ((options: OptionsT, ...deps: DepsRetsT) => RetT | PromiseLike<RetT>) | null;
         constructor(options: OptionsT | null);
         define<
             BodyT extends (options: OptionsT, ...deps: DepsRetsT) => unknown
@@ -23,7 +23,7 @@ declare module '@devicefarmer/stf-syrup' {
             extractBluebirdReturnR<ReturnType<typeof body>>,
             DepsRetsT
         >;
-        dependency<DepT extends SyrupI<never, never>>(
+        dependency<DepT extends {readonly __result: unknown}>(
             dep: DepT
         ): SyrupI<
             OptionsT,
@@ -34,11 +34,16 @@ declare module '@devicefarmer/stf-syrup' {
         consume<NewOptionsT extends OptionsT>(
             overrides: NewOptionsT
         ): Bluebird<RetT>;
-        invoke(overrides: OptionsT, ...args: DepsT[]): RetT;
+        /**
+         * Run the body directly with the given dependency results, skipping
+         * dependency resolution: `overrides` is merged over the default options.
+         * Used by tests, which pass stand-ins for the dependencies.
+         */
+        invoke(overrides?: Partial<OptionsT>, ...deps: unknown[]): RetT | Promise<RetT>;
     }
-    export type ParallelSyrup = <OptionsT extends object>(
+    export type ParallelSyrup = <OptionsT extends object = import('./device-options.js').DeviceOptions>(
         options?: OptionsT
-    ) => SyrupI;
+    ) => SyrupI<OptionsT>;
     export namespace ParallelSyrup {
         const Syrup: SyrupI
     }

@@ -1,21 +1,27 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
+import {errorStack as caughtErrorStack} from '../../../util/validation.js'
+import {requireString} from '../types.js'
+import * as Sentry from '@sentry/node'
+import { Adb } from '@u4/adbkit'
+import { Response } from 'express'
 import _ from 'lodash'
-import {Adb} from '@u4/adbkit'
 import dbapi from '../../../db/api.js'
-import logger from '../../../util/logger.js'
+import { encodePublicKey,ownerAdbKeys } from '../../../util/adbkeyutil.js'
+import * as apiutil from '../../../util/apiutil.js'
 import datautil from '../../../util/datautil.js'
 import deviceutil from '../../../util/deviceutil.js'
-import wireutil from '../../../wire/util.js'
-import * as apiutil from '../../../util/apiutil.js'
-import * as lockutil from '../../../util/lockutil.js'
-import * as Sentry from '@sentry/node'
-import generateToken from '../helpers/generateToken.js'
 import * as jwtutil from '../../../util/jwtutil.js'
+import * as lockutil from '../../../util/lockutil.js'
 import {isTokenScope, scopeOf} from '../../../util/token-scope.js'
-import {ConnectStartMessage, ConnectStopMessage, GroupMessage, OwnerMessage, UpdateAccessTokenMessage, UngroupMessage} from '../../../wire/wire.js'
-import {encodePublicKey, ownerAdbKeys} from '../../../util/adbkeyutil.js'
+import logger from '../../../util/logger.js'
+import wireutil from '../../../wire/util.js'
+import { ConnectStartMessage,ConnectStopMessage,GroupMessage,OwnerMessage,UngroupMessage,UpdateAccessTokenMessage } from '../../../wire/wire.js'
+import generateToken from '../helpers/generateToken.js'
+import type {DeviceDocument} from '../../../db/documents.js'
+import type { ApiRequest } from '../types.js'
 let log = logger.createLogger('api:controllers:user')
 
-function getUser(req, res) {
+function getUser(req: ApiRequest, res: Response) {
     // delete req.user.groups.lock
     res.json({
         success: true,
@@ -24,17 +30,17 @@ function getUser(req, res) {
     })
 }
 
-function getUserDevices(req, res) {
+function getUserDevices(req: ApiRequest, res: Response) {
     const fields = req.query.fields
     log.info('Loading user devices')
     dbapi.loadUserDevices(req.user.email)
         .then(list => {
             log.info('Devices list from db - ' + list)
-            const deviceList: any[] = []
+            const deviceList: Partial<DeviceDocument>[] = []
             list.forEach(function(device) {
                 datautil.normalize(device, req.user)
 
-                let responseDevice: any = device
+                let responseDevice: Partial<DeviceDocument> = device
                 if (fields) {
                     responseDevice = _.pick(device, fields.split(','))
                 }
@@ -53,7 +59,7 @@ function getUserDevices(req, res) {
         })
 }
 
-function getUserDeviceBySerial(req, res) {
+function getUserDeviceBySerial(req: ApiRequest, res: Response) {
     const serial = req.params.serial
     const fields = req.query.fields
     return dbapi.loadDevice(req.user.groups.subscribed, serial)
@@ -71,7 +77,7 @@ function getUserDeviceBySerial(req, res) {
                     description: 'Device is not owned by you'
                 })
             }
-            let responseDevice = device
+            let responseDevice: Partial<DeviceDocument> = device
             if (fields) {
                 responseDevice = _.pick(device, fields.split(','))
             }
@@ -87,15 +93,16 @@ function getUserDeviceBySerial(req, res) {
         })
 }
 
-function addUserDevice(req, res) {
+function addUserDevice(req: ApiRequest, res: Response) {
     let serial = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.serial : req.params.serial
     let timeout = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.timeout ||
         null : req.query.timeout || null
-    const lock: {device?: any} = {}
+    const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
     return lockutil.lockGenericDevice(req, res, lock, dbapi.lockDeviceByCurrent)
         .then(async function(lockingSuccessed) {
             if (lockingSuccessed) {
                 const device = lock.device
+                if (!device) {throw new Error('Device lock was not acquired')}
                 datautil.normalize(device, req.user)
                 if (!deviceutil.isAddable(device, req.user)) {
                     return res.status(403).json({
@@ -130,8 +137,8 @@ function addUserDevice(req, res) {
                         description: 'Device successfully added'
                     })
                 }
-                catch (err: any) {
-                    log.error('Failed to add device "%s" to user group %s: %s', device.serial, req.user.email, err?.message ?? err)
+                catch (err: unknown) {
+                    log.error('Failed to add device "%s" to user group %s: %s', device.serial, req.user.email, formatCaughtError(err) ?? err)
                     return apiutil.respond(res, 504, 'Device is not responding')
                 }
             }
@@ -145,11 +152,11 @@ function addUserDevice(req, res) {
         })
 }
 
-function deleteUserDeviceBySerial(req, res) {
+function deleteUserDeviceBySerial(req: ApiRequest, res: Response) {
     const isInternal = req.isInternal
     let serial
     if (isInternal) {
-        serial = req.serial
+        serial = requireString(req.serial, 'serial')
     }
     else {
         serial = req.params.serial
@@ -199,8 +206,8 @@ function deleteUserDeviceBySerial(req, res) {
                     }
                 )
             }
-            catch (err: any) {
-                log.error('Failed to release device "%s": %s', serial, err?.message ?? err)
+            catch (err: unknown) {
+                log.error('Failed to release device "%s": %s', serial, formatCaughtError(err) ?? err)
                 return isInternal ? false : apiutil.respond(res, 504, 'Device is not responding')
             }
 
@@ -231,7 +238,7 @@ function deleteUserDeviceBySerial(req, res) {
         })
 }
 
-function remoteConnectUserDeviceBySerial(req, res) {
+function remoteConnectUserDeviceBySerial(req: ApiRequest, res: Response) {
     let serial = req.params.serial
     return dbapi.loadDevice(req.user.groups.subscribed, serial)
         .then(async function(device) {
@@ -261,7 +268,7 @@ function remoteConnectUserDeviceBySerial(req, res) {
                     remoteConnectUrl: result.data
                 })
             }
-            catch (err) {
+            catch (_err: unknown) {
                 return apiutil.respond(res, 504, 'Device is not responding')
             }
         })
@@ -271,11 +278,11 @@ function remoteConnectUserDeviceBySerial(req, res) {
         })
 }
 
-function remoteDisconnectUserDeviceBySerial(req, res) {
+function remoteDisconnectUserDeviceBySerial(req: ApiRequest, res: Response) {
     const isInternal = req.isInternal
     let serial
     if (isInternal) {
-        serial = req.serial
+        serial = requireString(req.serial, 'serial')
     }
     else {
         serial = req.params.serial
@@ -320,7 +327,7 @@ function remoteDisconnectUserDeviceBySerial(req, res) {
                     description: 'Device remote disconnected successfully'
                 })
             }
-            catch (err) {
+            catch (_err: unknown) {
                 if (isInternal) {
                     return false
                 }
@@ -341,7 +348,7 @@ function remoteDisconnectUserDeviceBySerial(req, res) {
         })
 }
 
-function getUserAccessTokens(req, res) {
+function getUserAccessTokens(req: ApiRequest, res: Response) {
     return dbapi.loadAccessTokens(req.user.email)
         .then(function(list) {
             res.json({
@@ -355,7 +362,7 @@ function getUserAccessTokens(req, res) {
         })
 }
 
-async function addAdbPublicKey(req, res) {
+async function addAdbPublicKey(req: ApiRequest, res: Response) {
     const data = req.body
 
     let key
@@ -378,14 +385,14 @@ async function addAdbPublicKey(req, res) {
             fingerprint: key.fingerprint
         })
     }
-    catch (err: any) {
-        log.error('Failed to insert a new ADB key fingerprint: %s', err?.stack)
+    catch (err: unknown) {
+        log.error('Failed to insert a new ADB key fingerprint: ', caughtErrorStack(err))
         return apiutil.respond(res, 500, 'Unable to insert the new ADB key fingerprint into the database')
     }
 }
 
 
-function removeAdbPublicKey(req, res) {
+function removeAdbPublicKey(req: ApiRequest, res: Response) {
     const fingerprint = req.body.fingerprint
     dbapi.deleteUserAdbKey(req.user.email, fingerprint)
         .then(() => {
@@ -400,7 +407,7 @@ function removeAdbPublicKey(req, res) {
         })
 }
 
-async function getAccessToken(req, res) {
+async function getAccessToken(req: ApiRequest, res: Response) {
     const id = req.params.id
 
     try {
@@ -417,12 +424,12 @@ async function getAccessToken(req, res) {
             token: publishToken(req, token)
         })
     }
-    catch (err: any) {
-        apiutil.internalError(res, 'Failed to find access token by id "%s": ', id, err?.stack)
+    catch (err: unknown) {
+        apiutil.internalError(res, 'Failed to find access token by id "%s": ', id, caughtErrorStack(err))
     }
 }
 
-export function getAccessTokenByTitle(req, res) {
+export function getAccessTokenByTitle(req: ApiRequest, res: Response) {
     const {title} = req.body
     if (!title) {
         apiutil.respond(res, 404, 'Not Found (access token)')
@@ -444,10 +451,10 @@ export function getAccessTokenByTitle(req, res) {
 }
 
 // A token as the API shows it, with the scope read from its JWT
-const publishToken = (req: any, token: any) => {
+const publishToken = (req: ApiRequest, token: import('mongodb').Document) => {
     let payload = null
     try {
-        payload = jwtutil.decode(token.jwt, req.options.secret)
+        payload = typeof token.jwt === 'string' ? jwtutil.decode(token.jwt, req.options.secret) : null
     }
     catch {
         // An unreadable token is shown without narrowing its scope
@@ -455,12 +462,9 @@ const publishToken = (req: any, token: any) => {
     return {...apiutil.publishAccessToken(token), scope: token.scope ?? scopeOf(payload)}
 }
 
-function getAccessTokens(req, res) {
+function getAccessTokens(req: ApiRequest, res: Response) {
     dbapi.loadAccessTokens(req.user.email).then(async(tokens) => {
-        const tokenList: any[] = []
-        tokens.forEach(function(token) {
-            tokenList.push(publishToken(req, token))
-        })
+        const tokenList = tokens.map(token => publishToken(req, token))
         apiutil.respond(res, 200, 'Access Tokens Information', {tokens: tokenList})
     })
         .catch(function(err) {
@@ -468,9 +472,9 @@ function getAccessTokens(req, res) {
         })
 }
 
-function createAccessToken(req, res) {
-    const title = req.query.title
-    const scope = req.query.scope ?? 'full'
+function createAccessToken(req: ApiRequest, res: Response) {
+    const title = requireString(req.query.title, 'title')
+    const scope = typeof req.query.scope === 'string' ? req.query.scope : 'full'
     if (!isTokenScope(scope)) {
         return apiutil.respond(res, 400, `Bad Request (unknown token scope "${scope}")`)
     }
@@ -490,10 +494,10 @@ function createAccessToken(req, res) {
         })
 }
 
-function deleteAccessTokens(req, res) {
+function deleteAccessTokens(req: ApiRequest, res: Response) {
     dbapi.removeUserAccessTokens(req.user.email).then(function(stats) {
-        // @ts-ignore
-        if (!stats.deleted) {
+
+        if (!stats.deletedCount) {
             apiutil.respond(res, 200, 'Unchanged (access tokens)')
         }
         else {
@@ -506,7 +510,7 @@ function deleteAccessTokens(req, res) {
         })
 }
 
-function deleteAccessToken(req, res) {
+function deleteAccessToken(req: ApiRequest, res: Response) {
     const id = req.params.id
     dbapi.loadAccessTokenById(id).then(function(token) {
         if (!token || token.email !== req.user.email) {
@@ -514,8 +518,8 @@ function deleteAccessToken(req, res) {
         }
         else {
             dbapi.removeAccessToken(id).then(function(stats) {
-                // @ts-ignore
-                if (!stats.deleted) {
+
+                if (!stats.deletedCount) {
                     apiutil.respond(res, 404, 'Not Found (access token)')
                 }
                 else {
@@ -530,22 +534,7 @@ function deleteAccessToken(req, res) {
         })
 }
 
-export {getUser}
-export {getUserDevices}
-export {addUserDevice}
-export {getUserDeviceBySerial}
-export {deleteUserDeviceBySerial}
-export {remoteConnectUserDeviceBySerial}
-export {remoteDisconnectUserDeviceBySerial}
-export {getUserAccessTokens}
-export {addAdbPublicKey}
-export {removeAdbPublicKey}
-export {addUserDevice as addUserDeviceV2}
-export {getAccessTokens}
-export {getAccessToken}
-export {createAccessToken}
-export {deleteAccessToken}
-export {deleteAccessTokens}
+export { addAdbPublicKey,addUserDevice,addUserDevice as addUserDeviceV2,createAccessToken,deleteAccessToken,deleteAccessTokens,deleteUserDeviceBySerial,getAccessToken,getAccessTokens,getUser,getUserAccessTokens,getUserDeviceBySerial,getUserDevices,remoteConnectUserDeviceBySerial,remoteDisconnectUserDeviceBySerial,removeAdbPublicKey }
 export default {
     getUser: getUser,
     getUserDevices: getUserDevices,

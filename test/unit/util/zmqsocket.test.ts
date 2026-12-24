@@ -80,10 +80,10 @@ describe('RouterSocket / DealerSocket', () => {
 
         // A fresh ROUTER takes over the same endpoint.
         const second = new RouterSocket()
-        open.push(second)
         // libzmq closes the listener on its I/O thread after close() returns.
         // Wait for the endpoint to be released, rather than assuming immediate reuse.
         await vi.waitFor(() => second.bind(addr), {timeout: 3000, interval: 25})
+        open.push(second)
 
         await reconnected
 

@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from './validation.js'
 //
 // Thin ROUTER/DEALER layer over native zeromq v6.
 //
@@ -11,10 +12,10 @@
 // With ZMQ_SECRET set, every socket runs CURVE (lib/util/zmqcurve.ts): only
 // units that share the secret can connect to a ROUTER.
 //
-import {Router, Dealer, Context} from 'zeromq'
-import {EventEmitter} from 'events'
+import { EventEmitter } from 'events'
+import { Context,Dealer,Router } from 'zeromq'
 import logger from './logger.js'
-import {allowCurveClient, curveKeys, zapDomain} from './zmqcurve.js'
+import { allowCurveClient,curveKeys,zapDomain } from './zmqcurve.js'
 
 const log = logger.createLogger('util:zmqsocket')
 
@@ -102,23 +103,23 @@ abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
         this.looping = true
         ;(async () => {
             try {
-                for await (const frames of this.socket as AsyncIterable<Buffer[]>) {
+                for await (const frames of this.socket) {
                     if (!this.active) {
                         break
                     }
                     this.emit('frames', frames)
                 }
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (this.active) {
-                    log.error('Receive loop error: %s', err?.message || err)
+                    log.error('Receive loop error: %s', formatCaughtError(err) || err)
                 }
             }
         })()
     }
 
     send(frames: Buffer[]): Promise<this> {
-        if (!this.active) return Promise.reject(new Error('ZMQ socket is closed'))
+        if (!this.active) {return Promise.reject(new Error('ZMQ socket is closed'))}
         const bytes = frames.reduce((total, frame) => total + frame.length, 0)
         if (this.pendingMessages >= this.limits.maxPendingMessages ||
             this.pendingBytes + bytes > this.limits.maxPendingBytes) {
@@ -128,7 +129,7 @@ abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
         this.pendingBytes += bytes
         const queuedAt = performance.now()
         const next = this.sendTail.then(async () => {
-            if (!this.active) throw new Error('ZMQ socket is closed')
+            if (!this.active) {throw new Error('ZMQ socket is closed')}
             if (performance.now() - queuedAt >= this.limits.maxQueueAgeMs) {
                 throw new Error('ZMQ send queue deadline exceeded')
             }
@@ -260,7 +261,7 @@ export class DealerSocket extends BaseSocket<Dealer> {
     // Include the first observed connection when attaching after connect(): the
     // real initial event may already be gone, making this first event a reconnect.
     watchReconnect({includeInitial = false}: {includeInitial?: boolean} = {}) {
-        if (this.watching) return this
+        if (this.watching) {return this}
         this.watching = true
         let seenFirst = includeInitial
         ;(async () => {
@@ -279,9 +280,9 @@ export class DealerSocket extends BaseSocket<Dealer> {
                     this.emit('reconnect')
                 }
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 if (this.active) {
-                    log.error('Event loop error: %s', err?.message || err)
+                    log.error('Event loop error: %s', formatCaughtError(err) || err)
                 }
             }
         })()

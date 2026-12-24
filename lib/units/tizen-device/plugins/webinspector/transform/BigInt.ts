@@ -1,4 +1,4 @@
-import {Transform} from './index.js'
+import { Transform } from './index.js'
 
 /**
  * Optimized BigInt transform for serialization/deserialization
@@ -7,7 +7,7 @@ import {Transform} from './index.js'
 const BigIntTransform: Transform = {
     type: 'BigInt',
 
-    shouldTransform: (_type: string, obj: any): obj is bigint => {
+    shouldTransform: (_type: string, obj: unknown): obj is bigint => {
         return typeof obj === 'bigint'
     },
 

@@ -39,7 +39,7 @@ export const AlertMessageSettings = observer(({ className }: { className: string
           <BaseSelect
             options={SELECT_LEVEL_OPTIONS}
             value={settingsService.alertMessage.level}
-            onChange={(value) => settingsService.setAlertMessage('level', value as AlertMessageLevel)}
+            onChange={(value) => settingsService.setAlertMessage('level', value)}
           />
         </FormItem>
         <Spacing size='2xl' />

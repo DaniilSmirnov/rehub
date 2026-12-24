@@ -18,7 +18,7 @@ describe('auth unit with several login methods', () => {
             docsUrl: 'http://docs.test/',
             strategies: [
                 mockStrategy({secret: 'secret', appUrl: 'http://app.test/', mock: {useBasicAuth: true, basicAuth: {username: 'u', password: 'p'}}}),
-                ldapStrategy({secret: 'secret', appUrl: 'http://app.test/', ldap: {}}),
+                ldapStrategy({secret: 'secret', appUrl: 'http://app.test/', ldap: {url: 'ldap://ldap.test', bind: {}, search: {dn: 'dc=test', objectClass: 'person', field: 'uid'}, username: {field: 'uid'}}}),
                 oauth2Strategy({
                     secret: 'secret',
                     appUrl: 'http://app.test/',
@@ -103,7 +103,7 @@ describe('stf auth', () => {
             throw new Error(`exit ${code}`)
         }) as any)
         try {
-            expect(() => authCli.handler(argv)).toThrow('exit 1')
+            await expect(authCli.handler(argv)).rejects.toThrow('exit 1')
         }
         finally {
             exit.mockRestore()

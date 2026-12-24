@@ -77,7 +77,7 @@ export const ActivityLauncher = observer(() => {
             value={selectedPackageName}
             allowClearButton
             searchable
-            onChange={(_, value) => setSelectedPackageName(value as string)}
+            onChange={(_, value) => setSelectedPackageName(typeof value === 'string' ? value : '')}
           />
         </FormItem>
         <FormItem htmlFor='activitySelectSearchable' top={t('Activity')}>
@@ -89,7 +89,7 @@ export const ActivityLauncher = observer(() => {
             value={selectedActivityName}
             allowClearButton
             searchable
-            onChange={(_, value) => setSelectedActivityName(value as string)}
+            onChange={(_, value) => setSelectedActivityName(typeof value === 'string' ? value : '')}
           />
         </FormItem>
         <FormItem htmlFor='actionSelectSearchable' top={t('Action')}>
@@ -101,7 +101,7 @@ export const ActivityLauncher = observer(() => {
             value={selectedAction}
             allowClearButton
             searchable
-            onChange={(_, value) => setSelectedAction(value as string)}
+            onChange={(_, value) => setSelectedAction(typeof value === 'string' ? value : '')}
           />
         </FormItem>
         <FormItem htmlFor='categorySelectSearchable' top={t('Category')}>
@@ -113,7 +113,7 @@ export const ActivityLauncher = observer(() => {
             value={selectedCategory}
             allowClearButton
             searchable
-            onChange={(_, value) => setSelectedCategory(value as string)}
+            onChange={(_, value) => setSelectedCategory(typeof value === 'string' ? value : '')}
           />
         </FormItem>
         <FormItem htmlFor='dataSelectSearchable' top={t('Data')}>
@@ -125,7 +125,7 @@ export const ActivityLauncher = observer(() => {
             value={selectedData}
             allowClearButton
             searchable
-            onChange={(_, value) => setSelectedData(value as string)}
+            onChange={(_, value) => setSelectedData(typeof value === 'string' ? value : '')}
           />
         </FormItem>
         <Spacing size='m' />

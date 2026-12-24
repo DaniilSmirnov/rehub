@@ -10,7 +10,7 @@
 // read or inject a message.
 //
 import crypto from 'crypto'
-import {Context, Reply} from 'zeromq'
+import { Context,Reply } from 'zeromq'
 import logger from './logger.js'
 
 const log = logger.createLogger('util:zmqcurve')

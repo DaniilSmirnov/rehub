@@ -1,15 +1,16 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
+import { spawn } from 'child_process'
+import nsyslogParser from 'nsyslog-parser'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
-import {spawn, type ChildProcessWithoutNullStreams} from 'child_process'
 import logger from '../../../util/logger.js'
 import transport from '../../base-device/support/transport.js'
 import router from '../../base-device/support/router.js'
 import split from 'split'
+import { GroupMessage,LogcatStartMessage,LogcatStopMessage } from '../../../wire/wire.js'
 import group from '../../base-device/plugins/group.js'
-import nsyslogParser from 'nsyslog-parser'
-import {LogcatStartMessage, LogcatStopMessage, GroupMessage} from '../../../wire/wire.js'
-import {syslogArgs} from '../support/go-ios.js'
+import { syslogArgs } from '../support/go-ios.js'
 
 export default syrup.serial()
     .dependency(transport)
@@ -23,13 +24,13 @@ export default syrup.serial()
             channel = ''
 
             /** @type {import('child_process').ChildProcessWithoutNullStreams | null} */
-            stream: ChildProcessWithoutNullStreams | null = null
+            stream: import('node:child_process').ChildProcessWithoutNullStreams | null = null
 
-            setChannel(channel) {
+            setChannel(channel: string) {
                 this.channel = channel
             }
 
-            async startLogging(channel) {
+            async startLogging(channel: string) {
                 this.killLoggingProcess()
                 this.setChannel(channel)
                 try {
@@ -49,7 +50,7 @@ export default syrup.serial()
                             const parsed = nsyslogParser(line)
                             const messagestr = parsed.message ?? ''
                             transport.send([
-                                realGroup!.group,
+                                realGroup?.group || wireutil.global,
                                 wireutil.envelope(new wire.DeviceLogcatEntryMessage(
                                     options.serial
                                     , Date.parse(parsed.ts) / 1000
@@ -68,7 +69,7 @@ export default syrup.serial()
                                 ))
                             ])
                         }
-                        catch (err) {
+                        catch (_err: unknown) {
                             // noop
                         }
                     })
@@ -84,8 +85,8 @@ export default syrup.serial()
                         }
                     })
                 }
-                catch (error: any) {
-                    log.error('Error starting logging %s', error?.message || error)
+                catch (error: unknown) {
+                    log.error('Error starting logging %s', formatCaughtError(error) || error)
                     throw error
                 }
             }
@@ -104,24 +105,24 @@ export default syrup.serial()
         group.on('leave', () => deviceLogger.killLoggingProcess())
 
         router
-            .on(LogcatStartMessage, async function(channel, message) {
+            .on(LogcatStartMessage, async function(channel, _message) {
                 const reply = wireutil.reply(options.serial)
                 try {
                     await deviceLogger.startLogging(channel)
                     transport.send([channel, reply.okay('success')])
                 }
-                catch (error: any) {
-                    log.error('Error starting device logs %s', error?.message || error)
+                catch (error: unknown) {
+                    log.error('Error starting device logs %s', formatCaughtError(error) || error)
                     deviceLogger.killLoggingProcess()
-                    transport.send([channel, reply.fail(error?.message || String(error))])
+                    transport.send([channel, reply.fail(formatCaughtError(error) || String(error))])
                 }
             })
-            .on(LogcatStopMessage, function(channel, data) {
+            .on(LogcatStopMessage, function(channel, _data) {
                 const reply = wireutil.reply(options.serial)
                 deviceLogger.killLoggingProcess()
                 transport.send([channel, reply.okay('success')])
             })
-            .on(GroupMessage, function(channel, data) {
+            .on(GroupMessage, function(channel, _data) {
                 deviceLogger.channel = channel
             })
 

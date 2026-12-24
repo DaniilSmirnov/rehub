@@ -30,9 +30,9 @@ export const ThemeSwitcher = () => {
     [t]
   )
 
-  const onSwitcherChange = (value: string) => {
-    changeTheme?.(value as Theme)
+  const onSwitcherChange = (value: Theme) => {
+    changeTheme?.(value)
   }
 
-  return <BaseSelect options={themeOptions} value={theme} onChange={onSwitcherChange} />
+  return <BaseSelect options={themeOptions} value={theme ?? 'system'} onChange={onSwitcherChange} />
 }

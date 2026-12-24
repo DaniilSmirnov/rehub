@@ -1,9 +1,12 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 
+import { WithId } from 'mongodb'
 import dbapi from '../../../db/api.js'
+import { UserDocument } from '../../../db/documents.ts'
+import { createAccessTokenCheck } from '../../../util/access-token-check.js'
+import * as apiutil from '../../../util/apiutil.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import logger from '../../../util/logger.js'
-import * as apiutil from '../../../util/apiutil.js'
-import {createAccessTokenCheck} from '../../../util/access-token-check.js'
 import {isOperationAllowed, scopeOf, userForScope} from '../../../util/token-scope.js'
 
 const log = logger.createLogger('api:helpers:securityHandlers')
@@ -12,17 +15,13 @@ let upsertQueue: Promise<unknown> | undefined
 const accessTokenExists = createAccessTokenCheck(id => dbapi.loadAccessTokenById(id).then(Boolean))
 
 // Specifications: https://tools.ietf.org/html/rfc6750#section-2.1
-async function accessTokenAuth(req: any) {
-    let operationTag: string[] | string
-    if (req.operationDoc) {
-        operationTag = req.operationDoc.tags
+async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeaders; method?: string; options?: {secret: string}; path?: string; operationDoc?: {tags?: string[]}; user?: unknown; internalJwt?: string; ip?: string }) {
+    if (!req.options) {
+        throw new Error('Authentication options are missing')
     }
-    else {
-        operationTag = 'not-swagger'
-    }
+    const operationTag = req.operationDoc?.tags ?? ['not-swagger']
 
-
-    const isNotAllowed = (user: any) => !user || (
+    const isNotAllowed = (user: WithId<UserDocument>|null) => !user || (
         user.privilege === apiutil.USER && operationTag.indexOf('admin') > -1
     )
     const forbidden = {
@@ -30,7 +29,7 @@ async function accessTokenAuth(req: any) {
         message: 'Forbidden: privileged operation (admin)'
     }
 
-    if (req.headers.authorization) {
+    if (typeof req.headers?.authorization === 'string') {
         const authHeader = req.headers.authorization.split(' ')
         const format = authHeader[0]
         const tokenId = authHeader[1]
@@ -87,7 +86,7 @@ async function accessTokenAuth(req: any) {
 
         const scope = scopeOf(data)
         const operation = {
-            method: req.method,
+            method: req.method ?? 'GET',
             path: String(req.path ?? '').replace(/^\/api\/v1/, ''),
             tags: Array.isArray(operationTag) ? operationTag : []
         }
@@ -99,7 +98,8 @@ async function accessTokenAuth(req: any) {
         }
 
         await upsertQueue
-        const user = await dbapi.loadUser(data.email)
+        const email = data.email
+        const user = await dbapi.loadUser(email)
 
         if (user) {
             if (isNotAllowed(user)) {
@@ -113,12 +113,12 @@ async function accessTokenAuth(req: any) {
             // Solve the problem with asynchronous requests (db duplicate key)
             // when we get many requests that require upsert (updateOne -> not modified -> insert)
             upsertQueue = (upsertQueue || Promise.resolve()).then(() => dbapi.saveUserAfterLogin({
-                name: data.name,
-                email: data.email,
+                name: data.name ?? email,
+                email,
                 ip: req.ip,
                 ...(data.privilege && {privilege: data.privilege})
-            })).catch((err: any) => {
-                if (err?.message && !err?.message?.includes('duplicate')) {
+            })).catch((err: unknown) => {
+                if (formatCaughtError(err) && !formatCaughtError(err)?.includes('duplicate')) {
                     throw err
                 }
             })
@@ -136,7 +136,7 @@ async function accessTokenAuth(req: any) {
         }
     }
 
-    else if (req.headers.internal) {
+    else if (typeof req.headers?.internal === 'string') {
         let authHeader = req.headers.internal.split(' ')
         let format = authHeader[0]
         let tokenId = authHeader[1]
@@ -179,8 +179,8 @@ async function accessTokenAuth(req: any) {
                 }
             }
         }
-        catch (err: any) {
-            log.error('Could not load user: %s', err?.message)
+        catch (err: unknown) {
+            log.error('Could not load user: %s', formatCaughtError(err))
             throw {
                 status: 401,
                 message: 'Could not load user'
@@ -195,7 +195,7 @@ async function accessTokenAuth(req: any) {
         }
     }
 }
-export {accessTokenAuth}
+export { accessTokenAuth }
 export default {
     accessTokenAuth: accessTokenAuth
 }

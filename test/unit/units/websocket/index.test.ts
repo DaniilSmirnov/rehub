@@ -37,7 +37,7 @@ class Client extends EventEmitter {
     handshake = {query: {}}
     constructor(id: string, group = 'g1') {
         super(); this.id = id
-        this.request = {user: {email: id, name: id, group: id, privilege: 'user', groups: {subscribed: [group]}}, internalJwt: 'jwt'}
+        this.request = {user: {email: id, name: id, group: id, privilege: 'user', adbKeys: [], groups: {subscribed: [group], lock: false, quotas: {}}}, internalJwt: 'jwt'}
     }
     anyListeners: ((event: string, ...args: any[]) => void)[] = []
     onAny(fn: (event: string, ...args: any[]) => void) {this.anyListeners.push(fn); return this}

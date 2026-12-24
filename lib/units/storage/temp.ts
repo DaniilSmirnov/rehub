@@ -1,29 +1,31 @@
-import http from 'http'
-import util from 'util'
-import path from 'path'
-import crypto from 'crypto'
-import express from 'express'
+import {errorDetails} from '../../util/validation.js'
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../util/validation.js'
 import bodyParser from 'body-parser'
 import cookieParser from 'cookie-parser'
-import logger from '../../util/logger.js'
-import Storage from '../../util/storage.js'
-import * as requtil from '../../util/requtil.js'
-import download from '../../util/download.js'
-import bundletool from '../../util/bundletool.js'
-import rateLimitConfig from '../ratelimit/index.js'
-import { accessTokenAuth } from '../api/helpers/securityHandlers.js'
 import cookieSession from 'cookie-session'
+import crypto from 'crypto'
+import express from 'express'
+import http from 'http'
+import path from 'path'
+import util from 'util'
 import db from '../../db/index.js'
+import bundletool from '../../util/bundletool.js'
+import download from '../../util/download.js'
+import logger from '../../util/logger.js'
+import * as requtil from '../../util/requtil.js'
+import Storage from '../../util/storage.js'
+import { accessTokenAuth } from '../api/helpers/securityHandlers.js'
+import rateLimitConfig from '../ratelimit/index.js'
 
-// @ts-ignore
 import formidable from 'formidable'
 
 interface TempOptions {
+    publicIp?: string
     ssid: string
     secret: string
     authUrl?: string
     port: number
-    cacheDir: string
+    cacheDir?: string
     saveDir?: string
     maxFileSize: number
     bundletoolPath: string
@@ -80,32 +82,32 @@ export default async function (options: TempOptions) {
     }))
     app.use(cookieParser())
 
-    app.use(async (req: any, res, next) => {
+    app.use(async (req, res, next) => {
         req.options = {
             secret: options.secret
         }
         try {
             await accessTokenAuth(req)
             next()
-        } catch (err: any) {
+        } catch (err: unknown) {
             if (options.authUrl) {
                 res.status(303)
                 res.setHeader('Location', options.authUrl)
             } else {
-                res.status(err.status || 500)
+                res.status(errorDetails(err).status || 500)
             }
-            res.json({ message: err.message })
+            res.json({ message: formatCaughtError(err) })
         }
     })
 
     app.use(bodyParser.json())
     app.use(route)
 
-    storage.on('timeout', (id: string) => {
+    storage.on('timeout', (id) => {
         log.info('Cleaning up inactive resource %s', id)
     })
 
-    route.post('/s/download/:plugin', async (req: any, res) => {
+    route.post('/s/download/:plugin', async (req, res) => {
         try {
             requtil.validateBody(req.body, {url: [requtil.notEmpty]})
 
@@ -134,7 +136,7 @@ export default async function (options: TempOptions) {
                     )
                 }
             })
-        } catch (err: any) {
+        } catch (err: unknown) {
             if (err instanceof requtil.ValidationError) {
                 res.status(400).json({
                     success: false,
@@ -144,7 +146,7 @@ export default async function (options: TempOptions) {
                 return
             }
 
-            log.error('Error storing resource %s', err.stack)
+            log.error('Error storing resource %s', caughtErrorStack(err))
             res.status(500).json({
                 success: false,
                 error: 'ServerError'
@@ -155,23 +157,24 @@ export default async function (options: TempOptions) {
     route.post('/s/upload/:plugin', async (req, res) => {
         try {
             const form = new formidable.IncomingForm({
-                maxFileSize: options.maxFileSize
-            } as any)
+                maxFileSize: options.maxFileSize,
+                uploadDir: options.saveDir
+            })
 
-            if (options.saveDir) {
-                form.uploadDir = options.saveDir
-            }
 
-            form.on('fileBegin', (name: string, file: any) => {
+
+            const aabFiles = new WeakSet<formidable.File>()
+            form.on('fileBegin', (name, file: formidable.File) => {
+                file.name = file.name ?? 'upload'
                 if (/\.aab$/.test(file.name)) {
-                    file.isAab = true
+                    aabFiles.add(file)
                 }
                 const md5 = crypto.createHash('md5')
                 file.name = md5.update(file.name).digest('hex')
             })
 
-            const { fields, files } = await new Promise<{ fields: any; files: any }>((resolve, reject) => {
-                form.parse(req, (err: any, fields: any, files: any) => {
+            const { files } = await new Promise<{ fields: formidable.Fields; files: formidable.Files }>((resolve, reject) => {
+                form.parse(req, (err, fields, files) => {
                     if (err) {
                         reject(err)
                     } else {
@@ -180,15 +183,16 @@ export default async function (options: TempOptions) {
                 })
             })
 
-            const storedFiles: StoredFile[] = Object.keys(files).map((field) => {
-                const file = files[field]
+            const storedFiles: StoredFile[] = Object.entries(files).flatMap(([field, value]) =>
+                (Array.isArray(value) ? value : [value]).map(file => ({field, file}))).map(({field, file}) => {
+                const uploadedFile = Object.assign(file, {name: file.name ?? 'upload', isAab: aabFiles.has(file)})
                 log.info('Uploaded %s to %s', file.name, file.path)
                 return {
                     field: field,
-                    id: storage.store(file),
-                    name: file.name,
+                    id: storage.store(uploadedFile),
+                    name: uploadedFile.name,
                     path: file.path,
-                    isAab: file.isAab
+                    isAab: uploadedFile.isAab
                 }
             })
 
@@ -203,7 +207,7 @@ export default async function (options: TempOptions) {
             )
 
             const mapped: Record<string, ResourceResponse> = Object.create(null)
-            processedFiles.forEach((file: StoredFile) => {
+            processedFiles.forEach((file) => {
                 const plugin = req.params.plugin
                 mapped[file.field] = {
                     date: new Date(),
@@ -214,7 +218,7 @@ export default async function (options: TempOptions) {
                         '/s/%s/%s%s',
                         plugin,
                         file.id,
-                        file.name ? util.format('/%s', path.basename(file.name)) : ''
+                        file.name ? util.format('/%s', path.basename(file.name ?? 'download')) : ''
                     )
                 }
             })
@@ -223,8 +227,8 @@ export default async function (options: TempOptions) {
                 success: true,
                 resources: mapped
             })
-        } catch (err: any) {
-            log.error('Error storing resource %s', err.stack)
+        } catch (err: unknown) {
+            log.error('Error storing resource %s', caughtErrorStack(err))
             res.status(500).json({
                 success: false,
                 error: 'ServerError'
@@ -236,9 +240,9 @@ export default async function (options: TempOptions) {
         const file = storage.retrieve(req.params.id)
         if (file) {
             if (typeof req.query.download !== 'undefined') {
-                res.set('Content-Disposition', 'attachment; filename="' + path.basename(file.name) + '"')
+                res.set('Content-Disposition', 'attachment; filename="' + path.basename(file.name ?? 'download') + '"')
             }
-            res.set('Content-Type', file.type)
+            res.set('Content-Type', file.type ?? 'application/octet-stream')
             res.sendFile(file.path)
         } else {
             res.sendStatus(404)

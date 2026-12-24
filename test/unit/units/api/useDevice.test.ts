@@ -1,6 +1,8 @@
 import {describe, it, expect, vi} from 'vitest'
 import {useDevice, UseDeviceError} from '../../../../lib/units/api/helpers/useDevice.ts'
 import {GroupMessage, ConnectStartMessage} from '../../../../lib/wire/wire.ts'
+import type {DeviceDocument, UserDocument} from '../../../../lib/db/documents.ts'
+import {partial, type DeepPartial} from '../../support/partial.ts'
 
 // Pure acquisition logic, decoupled from express/dbapi/ZMQ. It takes an already
 // loaded device, the requesting user and a `runTransaction` closure (bound to a
@@ -8,7 +10,7 @@ import {GroupMessage, ConnectStartMessage} from '../../../../lib/wire/wire.ts'
 // flow: join the device's group, then start the remote connection. It returns
 // the connect url or rejects with a UseDeviceError code.
 
-const addableDevice = (over: object = {}) => ({
+const addableDevice = (over: DeepPartial<DeviceDocument> = {}) => partial<DeviceDocument>({
     serial: 'serial-1',
     present: true,
     ready: true,
@@ -18,7 +20,7 @@ const addableDevice = (over: object = {}) => ({
     ...over,
 })
 
-const user = {email: 'u@e.com', name: 'u', group: 'g1', adbKeys: [{fingerprint: 'fp1'}]}
+const user = partial<UserDocument>({email: 'u@e.com', name: 'u', group: 'g1', adbKeys: [{fingerprint: 'fp1'}]})
 
 describe('useDevice', () => {
     it('joins the group then starts connect, resolving with the connect url', async () => {

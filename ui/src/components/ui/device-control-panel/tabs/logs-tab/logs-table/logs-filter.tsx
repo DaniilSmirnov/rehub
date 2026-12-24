@@ -36,7 +36,7 @@ export const LogsFilter = observer(({ column }: { column: Column<LogcatEntryMess
           mode='plain'
           placeholder={filterPlaceholder}
           type={column.id === LogsTableColumnIds.PID || column.id === LogsTableColumnIds.TID ? 'number' : 'text'}
-          value={columnFilterValue as string}
+          value={typeof columnFilterValue === 'string' || typeof columnFilterValue === 'number' ? columnFilterValue : ''}
           onChange={(event) => {
             column.setFilterValue(event.target.value)
           }}
@@ -46,8 +46,8 @@ export const LogsFilter = observer(({ column }: { column: Column<LogcatEntryMess
         <BaseSelect
           options={PRIORITY_OPTIONS}
           selectType='plain'
-          value={columnFilterValue as LogPriority}
-          onChange={(value: string) => {
+          value={PRIORITY_OPTIONS.find((option) => option.value === columnFilterValue)?.value}
+          onChange={(value) => {
             column.setFilterValue(Number(value))
           }}
         />

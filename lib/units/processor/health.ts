@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import logger from '../../util/logger.js'
 import {
     evaluateBattery,
@@ -41,8 +42,8 @@ export class DeviceHealth {
             return Promise.resolve()
         }
         const previous = this.queue.get(serial) ?? Promise.resolve()
-        const next = previous.then(() => this.evaluate(serial, battery)).catch((err: any) => {
-            log.warn('Health check of "%s" failed: %s', serial, err?.message)
+        const next = previous.then(() => this.evaluate(serial, battery)).catch((err: unknown) => {
+            log.warn('Health check of "%s" failed: %s', serial, formatCaughtError(err))
         })
         this.queue.set(serial, next)
         void next.finally(() => {

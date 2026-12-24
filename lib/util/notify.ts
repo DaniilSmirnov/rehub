@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from './validation.js'
 /**
  * Outgoing notifications about devices: a generic signed webhook, Slack and Telegram.
  *
@@ -71,7 +72,7 @@ export function signBody(body: string, secret: string): string {
 }
 
 /** The requests one event turns into, one per configured channel. */
-export function buildDeliveries(event: NotifyEvent, options: NotifyOptions, now = new Date(), id = randomUUID()): Delivery[] {
+export function buildDeliveries(event: NotifyEvent, options: NotifyOptions, now = new Date(), id: string = randomUUID()): Delivery[] {
     if (options.events?.length && !options.events.includes(event.type)) {
         return []
     }
@@ -139,8 +140,8 @@ export async function deliver(delivery: Delivery, fetchImpl: Fetch = fetch, wait
                 return false
             }
         }
-        catch (err: any) {
-            log.debug('Notification to %s failed: %s', delivery.channel, err?.message)
+        catch (err: unknown) {
+            log.debug('Notification to %s failed: %s', delivery.channel, formatCaughtError(err))
         }
         if (attempt < RETRY_DELAYS_MS.length) {
             await wait(RETRY_DELAYS_MS[attempt])
@@ -175,8 +176,8 @@ export class Notifier {
                 const deliveries = buildDeliveries({...event, ...(device && {device})}, this.options)
                 await Promise.all(deliveries.map((delivery) => this.send(delivery)))
             }
-            catch (err: any) {
-                log.warn('Unable to send notification "%s": %s', event.type, err?.message)
+            catch (err: unknown) {
+                log.warn('Unable to send notification "%s": %s', event.type, formatCaughtError(err))
             }
         })()
     }
