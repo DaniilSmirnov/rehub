@@ -1,5 +1,7 @@
 import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
-import {Reader} from '@u4/adbkit-logcat'
+// A CommonJS package: Node's ESM loader exposes only its default export
+import logcat from '@u4/adbkit-logcat'
+import type {Reader} from '@u4/adbkit-logcat'
 import syrup from '@devicefarmer/stf-syrup'
 import lifecycle from '../../../util/lifecycle.js'
 import logger from '../../../util/logger.js'
@@ -53,7 +55,7 @@ export default syrup.serial()
             stop()
             log.info('Starting logcat')
             const reader: unknown = await adb.getDevice(options.serial).openLogcat({clear: true})
-            if (!(reader instanceof Reader)) {throw new Error('Invalid logcat reader')}
+            if (!(reader instanceof logcat.Reader)) {throw new Error('Invalid logcat reader')}
             activeLogcat = reader
             activeLogcat.on('entry', (entry: {date: Date; pid: number; tid: number; priority: number; tag: string; message: string}) => {
                 try {
