@@ -20,7 +20,7 @@ import { KeyListItem } from '../key-list-item'
 
 import styles from './access-tokens-control.module.css'
 
-import type { CreateAccessTokenLifetime, Token } from '@/generated/types'
+import type { CreateAccessTokenLifetime, Token, TokenScope } from '@/generated/types'
 import type { SelectOption } from '@/components/lib/base-select'
 import type { FormEvent } from 'react'
 
@@ -31,10 +31,17 @@ const LIFETIME_OPTIONS: SelectOption<CreateAccessTokenLifetime>[] = [
   { name: '3 months', value: 3 },
 ]
 
+const SCOPE_OPTIONS: SelectOption<TokenScope>[] = [
+  { name: 'Full access', value: 'full' },
+  { name: 'Devices only', value: 'devices' },
+  { name: 'Read only', value: 'read' },
+]
+
 export const AccessTokensControl = observer(({ className }: { className?: string }) => {
   const { t } = useTranslation()
   const [accessTokenLabel, setAccessTokenLabel] = useState('')
   const [lifetime, setLifetime] = useState<CreateAccessTokenLifetime>(0)
+  const [scope, setScope] = useState<TokenScope>('full')
   // The fields do not fit in one row on a narrow screen
   const isDesktop = !useMediaQuery('(max-width: 768px)')
   const [tokenDetail, setTokenDetail] = useState<Token | null>(null)
@@ -48,7 +55,7 @@ export const AccessTokensControl = observer(({ className }: { className?: string
   const onFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    accessTokenService.generateAccessToken(accessTokenLabel, lifetime)
+    accessTokenService.generateAccessToken(accessTokenLabel, lifetime, scope)
   }
 
   const handleViewToken = (title: string) => {
@@ -92,6 +99,7 @@ export const AccessTokensControl = observer(({ className }: { className?: string
             setIsAddNewTokenOpen(false)
             setAccessTokenLabel('')
             setLifetime(0)
+            setScope('full')
           }}
         />
         <Spacing />
@@ -117,7 +125,16 @@ export const AccessTokensControl = observer(({ className }: { className?: string
                 isDisabled={!!accessTokenService.generatedToken}
                 options={LIFETIME_OPTIONS.map((option) => ({ ...option, name: t(option.name) }))}
                 value={lifetime}
-                onChange={(value) => setLifetime(Number(value) as CreateAccessTokenLifetime)}
+                onChange={(value) => setLifetime(value)}
+              />
+            </FormItem>
+            <FormItem htmlFor='tokenScope' top={t('Access scope')}>
+              <BaseSelect
+                id='tokenScope'
+                isDisabled={!!accessTokenService.generatedToken}
+                options={SCOPE_OPTIONS.map((option) => ({ ...option, name: t(option.name) }))}
+                value={scope}
+                onChange={(value) => setScope(value as TokenScope)}
               />
             </FormItem>
             <ConditionalRender conditions={[isDesktop]}>

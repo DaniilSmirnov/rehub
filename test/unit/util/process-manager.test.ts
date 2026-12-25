@@ -3,7 +3,7 @@ import {fork, type ChildProcess} from 'node:child_process'
 import path from 'node:path'
 import {ProcessManager, ResourcePool} from '../../../lib/util/ProcessManager.ts'
 
-const WORKER = path.resolve(import.meta.dirname, '../../support/fake-device-worker.mjs')
+const WORKER = path.resolve(import.meta.dirname, '../../support/fake-device-worker.mts')
 
 // A real device worker cleans up before it exits on SIGTERM
 const EXIT_DELAY_MS = 700

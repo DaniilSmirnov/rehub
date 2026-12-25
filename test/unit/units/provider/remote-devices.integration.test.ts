@@ -23,7 +23,7 @@ const ADB = process.env.ADB_PATH || 'adb'
 const enabled = process.env.ADB_INTEGRATION_TESTS === '1' || !!process.env.CI
 /* Longer than the 2s the process manager waits before restarting a dead worker */
 const RECOVERY_TIMEOUT_MS = 4000
-const WORKER = path.resolve(import.meta.dirname, '../../../support/fake-device-worker.mjs')
+const WORKER = path.resolve(import.meta.dirname, '../../../support/fake-device-worker.mts')
 
 const freePort = () => new Promise<number>(resolve => {
     const server = net.createServer()

@@ -1,15 +1,13 @@
+import express,{ Response,Router } from 'express'
 import http from 'http'
 import https from 'https'
 import url from 'url'
 import util from 'util'
-import express, {Response, Router} from 'express'
-import logger from '../../../../util/logger.js'
-import download from '../../../../util/download.js'
-import manifest from './task/manifest.js'
-import rateLimitConfig from '../../../ratelimit/index.js'
-import cookieSession from 'cookie-session'
-import csrf from 'csurf'
 import * as apiutil from '../../../../util/apiutil.js'
+import download from '../../../../util/download.js'
+import logger from '../../../../util/logger.js'
+import rateLimitConfig from '../../../ratelimit/index.js'
+import manifest from './task/manifest.js'
 
 interface ApkPluginOptions {
     cacheDir: string
@@ -61,6 +59,7 @@ function proxyRequest(
     })
 
     proxyReq.on('error', (err) => {
+        console.error('Failed to proxy APK request:', err)
         if (!res.headersSent) {
             res.status(500).json({
                 success: false,
@@ -81,11 +80,6 @@ export default function(options: ApkPluginOptions): void {
     log.info('cacheDir located at ' + options.cacheDir)
 
     app.use(rateLimitConfig)
-    app.use(cookieSession({
-        name: options.ssid,
-        keys: [options.secret]
-    }))
-    app.use(csrf())
     app.use(route)
     app.set('strict routing', true)
     app.set('case sensitive routing', true)

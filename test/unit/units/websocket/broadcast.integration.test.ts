@@ -67,10 +67,10 @@ describe('websocket broadcast fan-out <-> proxy', () => {
         transport.on('broadcast', (body: Buffer) => route('', body))
 
         // Two independent connections register their per-type handlers.
-        const seenA: any[] = []
-        const seenB: any[] = []
-        hub.add('a', {DeviceChangeMessage: (_ch, m) => seenA.push(m.device?.serial)})
-        hub.add('b', {DeviceChangeMessage: (_ch, m) => seenB.push(m.device?.serial)})
+        const seenA: Array<string | undefined> = []
+        const seenB: Array<string | undefined> = []
+        hub.add('a', {DeviceChangeMessage: (_ch, m) => seenA.push((m as DeviceChangeMessage).device?.serial)})
+        hub.add('b', {DeviceChangeMessage: (_ch, m) => seenB.push((m as DeviceChangeMessage).device?.serial)})
 
         const learn = nextRealFrames(router)
         transport.registerBroadcast()

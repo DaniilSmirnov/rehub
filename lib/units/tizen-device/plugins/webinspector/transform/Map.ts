@@ -1,11 +1,11 @@
-import {Transform} from './index.js'
+import { Transform } from './index.js'
 
 /**
  * Serialized Map data structure
  */
 interface SerializedMap {
     name: 'Map'
-    body: Record<string, any>
+    body: Record<string, unknown>
     proto: string
 }
 
@@ -18,19 +18,19 @@ const MapTransform: Transform = {
     lookup: Map,
 
     // Optimized Map detection using constructor name
-    shouldTransform: (type: string, obj: any): obj is Map<any, any> => {
-        return obj?.constructor?.name === 'Map'
+    shouldTransform: (type: string, obj: unknown): obj is Map<unknown, unknown> => {
+        return obj instanceof Map
     },
 
     // Convert Map to serializable object with stringified object keys
-    toSerializable: (map: Map<any, any>): SerializedMap => {
-        const body: Record<string, any> = {}
+    toSerializable: (map: Map<unknown, unknown>): SerializedMap => {
+        const body: Record<string, unknown> = {}
 
         // Optimize iteration with forEach for better performance
         map.forEach((value, key) => {
             // Stringify object keys, keep primitive keys as-is for efficiency
             const serializedKey = typeof key === 'object' ? JSON.stringify(key) : key
-            body[serializedKey] = value
+            Object.defineProperty(body, String(serializedKey), {value, enumerable: true, configurable: true, writable: true})
         })
 
         return {
@@ -41,15 +41,13 @@ const MapTransform: Transform = {
     },
 
     // Convert serialized data back to object (not actual Map for compatibility)
-    fromSerializable: (data: SerializedMap): Record<string, any> => {
+    fromSerializable: (data: SerializedMap): Record<string, unknown> => {
         const obj = {...data.body}
 
         // Restore constructor information if available
         if (typeof data.proto === 'string') {
-            // @ts-ignore - Intentional constructor override for compatibility
-            obj.constructor = {
-                name: data.proto
-            }
+
+            Reflect.set(obj, 'constructor', {name: data.proto})
         }
 
         return obj

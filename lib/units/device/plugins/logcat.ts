@@ -1,32 +1,35 @@
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
+// A CommonJS package: Node's ESM loader exposes only its default export
+import logcat from '@u4/adbkit-logcat'
+import type {Reader} from '@u4/adbkit-logcat'
 import syrup from '@devicefarmer/stf-syrup'
+import lifecycle from '../../../util/lifecycle.js'
 import logger from '../../../util/logger.js'
 import wireutil from '../../../wire/util.js'
-import lifecycle from '../../../util/lifecycle.js'
-import adb from '../support/adb.js'
+import {
+DeviceLogcatEntryMessage,
+LogcatApplyFiltersMessage,
+LogcatStartMessage,
+LogcatStopMessage,
+} from '../../../wire/wire.js'
 import router from '../../base-device/support/router.js'
 import transport from '../../base-device/support/transport.js'
+import adb from '../support/adb.js'
 import group from './group.js'
-import {
-    DeviceLogcatEntryMessage,
-    LogcatApplyFiltersMessage,
-    LogcatStartMessage,
-    LogcatStopMessage,
-} from '../../../wire/wire.js'
 
 export default syrup.serial()
     .dependency(adb)
     .dependency(router)
     .dependency(transport)
     .dependency(group)
-    .define(function(options: any, adb: any, router: any, transport: any, group: any) {
+    .define(function(options, adb, router, transport, group) {
         const log = logger.createLogger('device:plugins:logcat')
 
-        let activeLogcat: any = null
+        let activeLogcat: Reader | null = null
 
-        const isRunning = () => activeLogcat !== null
 
         function stop(): void {
-            if (isRunning()) {
+            if (activeLogcat) {
                 log.info('Stopping logcat')
                 activeLogcat.end()
                 activeLogcat = null
@@ -34,7 +37,7 @@ export default syrup.serial()
         }
 
         function reset(filters: Array<{tag: string, priority: number}>): void {
-            if (!isRunning()) throw new Error('Logcat is not running')
+            if (!activeLogcat) {throw new Error('Logcat is not running')}
             activeLogcat.resetFilters()
             if (filters.length) {
                 activeLogcat.excludeAll()
@@ -45,14 +48,19 @@ export default syrup.serial()
         }
 
         async function start(filters: Array<{tag: string, priority: number}>): Promise<void> {
-            await group.get()
+            const owner = await group.get()
+            if (!owner) {
+                throw new Error('Device has no owner')
+            }
             stop()
             log.info('Starting logcat')
-            activeLogcat = await adb.getDevice(options.serial).openLogcat({clear: true})
-            activeLogcat.on('entry', (entry: any) => {
+            const reader: unknown = await adb.getDevice(options.serial).openLogcat({clear: true})
+            if (!(reader instanceof logcat.Reader)) {throw new Error('Invalid logcat reader')}
+            activeLogcat = reader
+            activeLogcat.on('entry', (entry: {date: Date; pid: number; tid: number; priority: number; tag: string; message: string}) => {
                 try {
                     transport.send([
-                        group.group,
+                        owner.group,
                         wireutil.pack(DeviceLogcatEntryMessage, {
                             serial:   options.serial,
                             date:     entry.date.getTime() / 1000,
@@ -63,8 +71,8 @@ export default syrup.serial()
                             message:  entry.message,
                         }),
                     ])
-                } catch (err: any) {
-                    log.warn('Skipping malformed logcat entry: %s', err?.message)
+                } catch (err: unknown) {
+                    log.warn('Skipping malformed logcat entry: %s', formatCaughtError(err))
                 }
             })
             reset(filters)
@@ -74,32 +82,32 @@ export default syrup.serial()
         group.on('leave', stop)
 
         router
-            .on(LogcatStartMessage, (channel: string, message: any) => {
+            .on(LogcatStartMessage, (channel, message) => {
                 const reply = wireutil.reply(options.serial)
                 start(message.filters)
                     .then(() => transport.send([channel, reply.okay('success')]))
-                    .catch((err: any) => {
+                    .catch((err) => {
                         log.error('Unable to open logcat: %s', err?.stack)
                         transport.send([channel, reply.fail('fail')])
                     })
             })
-            .on(LogcatApplyFiltersMessage, (channel: string, message: any) => {
+            .on(LogcatApplyFiltersMessage, (channel, message) => {
                 const reply = wireutil.reply(options.serial)
                 try {
                     reset(message.filters)
                     transport.send([channel, reply.okay('success')])
-                } catch (err: any) {
-                    log.error('Failed to apply logcat filters: %s', err?.stack)
+                } catch (err: unknown) {
+                    log.error('Failed to apply logcat filters: %s', caughtErrorStack(err))
                     transport.send([channel, reply.fail('fail')])
                 }
             })
-            .on(LogcatStopMessage, (channel: string) => {
+            .on(LogcatStopMessage, (channel) => {
                 const reply = wireutil.reply(options.serial)
                 try {
                     stop()
                     transport.send([channel, reply.okay('success')])
-                } catch (err: any) {
-                    log.error('Failed to stop logcat: %s', err?.stack)
+                } catch (err: unknown) {
+                    log.error('Failed to stop logcat: %s', caughtErrorStack(err))
                     transport.send([channel, reply.fail('fail')])
                 }
             })

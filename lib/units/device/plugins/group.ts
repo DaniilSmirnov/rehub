@@ -1,24 +1,22 @@
+import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
 import * as grouputil from '../../../util/grouputil.js'
-import solo from './solo.js'
 import identity from './util/identity.js'
 import service from './service.js'
-import router from '../../base-device/support/router.js'
-import transport from '../../base-device/support/transport.js'
 import group from '../../base-device/plugins/group.js'
 
+// The shared base-device group, with what an Android device does around a session: only a
+// device that matches the request joins, the screen wakes on join and sleeps on leave, and
+// --screen-reset cleans up after the user
 export default syrup.serial()
-    .dependency(solo)
     .dependency(identity)
     .dependency(service)
-    .dependency(router)
-    .dependency(transport)
     .dependency(group)
-    .define(async(options, solo, ident, /** @type {any} */ service, router, transport, group) => {
+    .define(async(options, ident, service, group) => {
         const log = logger.createLogger('device:plugins:group')
 
-        group.setCheckBeforeAction(async(message: any) =>
+        group.setCheckBeforeAction(async(message) =>
             !message.requirements || grouputil.match(ident, message.requirements)
         )
 
@@ -30,11 +28,11 @@ export default syrup.serial()
 
         group.on('leave', async() => {
             try {
-                Promise.all([
+                void Promise.all([
                     service.sendCommand('settings put system screen_brightness_mode 0'),
                     service.sendCommand('settings put system screen_brightness 0'),
                     service.sendCommand('input keyevent 223'), // KEYCODE_SLEEP
-                ])
+                ]).catch((err: unknown) => log.warn('Failed to put the screen to sleep: %s', formatCaughtError(err)))
 
                 if (options.screenReset) {
                     service.pressKey('home')
@@ -63,8 +61,8 @@ export default syrup.serial()
                     ])
                 }
             }
-            catch (err: any) {
-                log.error('Clear device on group.leave failed: %s', err?.message)
+            catch (err: unknown) {
+                log.error('Clear device on group.leave failed: %s', formatCaughtError(err))
             }
             finally {
                 service.releaseWakeLock()

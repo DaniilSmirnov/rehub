@@ -33,6 +33,26 @@ function fakeSocket() {
     }
 }
 
+/**
+ * Hand a packet to the service registered under `remoteId`, the way adbkit's
+ * socket routes it (socket.js:240-243). Fails the test when nothing is
+ * registered there, since adbkit would then drop the packet silently.
+ */
+function deliver(
+    socket: ReturnType<typeof fakeSocket>,
+    remoteId: number,
+    command: number,
+    arg0: number,
+    arg1: number,
+    data?: Buffer,
+): void {
+    const service = socket.services.get(remoteId)
+    if (!service) {
+        throw new Error(`No service registered under remote id ${remoteId}`)
+    }
+    service.handle(new AdbkitPacket(command, arg0, arg1, data?.length ?? 0, 0, 0, data))
+}
+
 /** Stand-in for the minirev stream: records the frames we put on it. */
 function fakeConn() {
     const writes: Buffer[] = []
@@ -131,7 +151,7 @@ describe('ReverseStreamManager: a new connection on the device', () => {
         socket.writes.length = 0
 
         // The user's server accepted the open and gave the stream its own id 31.
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
         // Arrival is observable: the queued request bytes are released, now that
         // the peer id is known.
@@ -149,12 +169,12 @@ describe('ReverseStreamManager: a new connection on the device', () => {
         const socket = fakeSocket()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('POST /upload HTTP/1.1\r\n'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
         manager.handlePacket(1, Buffer.from('body'))
         // The first chunk is still unacknowledged, so the body waits its turn;
         // this ack is what releases it.
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
         // Nothing is cleared here on purpose: the whole exchange must contain
         // exactly one A_OPEN, and both chunks must ride the same pair of ids.
@@ -180,15 +200,10 @@ describe('ReverseStreamManager: user → device framing', () => {
 
         // Open a connection and acknowledge it.
         manager.handlePacket(1, Buffer.from('ignored-first-chunk'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
         // Now the user sends a response.
-        socket.services.get(2).handle({
-            command: AdbkitPacket.A_WRTE,
-            arg0: 31,
-            arg1: 2,
-            data: Buffer.from('HTTP/1.1 200 OK\r\n'),
-        })
+        deliver(socket, 2, AdbkitPacket.A_WRTE, 31, 2, Buffer.from('HTTP/1.1 200 OK\r\n'))
 
         // The bytes must reach the device connection framed with the connId.
         expect(conn.writes).toEqual([framedBy(1, Buffer.from('HTTP/1.1 200 OK\r\n'))])
@@ -208,9 +223,9 @@ describe('ReverseStreamManager: cleanup when a stream closes', () => {
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('GET / HTTP/1.1\r\n'))
         // The first localId the counter hands out is 2.
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
-        socket.services.get(2).handle({command: AdbkitPacket.A_CLSE, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_CLSE, 31, 2)
 
         expect(socket.services.get(2)).toBeNull()
     })
@@ -224,7 +239,7 @@ describe('ReverseStreamManager: cleanup when a stream closes', () => {
         const socket = fakeSocket()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('GET / HTTP/1.1\r\n'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
         manager.handlePacket(1, null)
 
@@ -240,8 +255,8 @@ describe('ReverseStreamManager: cleanup when a stream closes', () => {
         const socket = fakeSocket()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('first'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
-        socket.services.get(2).handle({command: AdbkitPacket.A_CLSE, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
+        deliver(socket, 2, AdbkitPacket.A_CLSE, 31, 2)
         socket.writes.length = 0
 
         manager.handlePacket(1, Buffer.from('second'))
@@ -262,9 +277,9 @@ describe('ReverseStreamManager: telling the device a connection is over', () => 
         const conn = fakeConn()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), conn)
         manager.handlePacket(1, Buffer.from('GET / HTTP/1.1\r\n'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
-        socket.services.get(2).handle({command: AdbkitPacket.A_CLSE, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_CLSE, 31, 2)
 
         expect(conn.writes).toEqual([finFramedBy(1)])
     })
@@ -278,11 +293,11 @@ describe('ReverseStreamManager: telling the device a connection is over', () => 
         const conn = fakeConn()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), conn)
         manager.handlePacket(1, Buffer.from('first'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
         manager.handlePacket(7, Buffer.from('second'))
-        socket.services.get(3).handle({command: AdbkitPacket.A_OKAY, arg0: 32, arg1: 3})
+        deliver(socket, 3, AdbkitPacket.A_OKAY, 32, 3)
 
-        socket.services.get(3).handle({command: AdbkitPacket.A_CLSE, arg0: 32, arg1: 3})
+        deliver(socket, 3, AdbkitPacket.A_CLSE, 32, 3)
 
         expect(conn.writes).toEqual([finFramedBy(7)])
     })
@@ -296,9 +311,9 @@ describe('ReverseStreamManager: telling the device a connection is over', () => 
         const conn = fakeConn()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), conn)
         manager.handlePacket(1, Buffer.from('GET / HTTP/1.1\r\n'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
 
-        socket.services.get(2).handle({command: AdbkitPacket.A_CLSE, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_CLSE, 31, 2)
 
         expect(conn.ended).toBe(0)
     })
@@ -317,9 +332,9 @@ describe('ReverseStreamManager: the forward itself goes away', () => {
         const socket = fakeSocket()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('first'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
         manager.handlePacket(7, Buffer.from('second'))
-        socket.services.get(3).handle({command: AdbkitPacket.A_OKAY, arg0: 32, arg1: 3})
+        deliver(socket, 3, AdbkitPacket.A_OKAY, 32, 3)
         socket.writes.length = 0
 
         manager.end()
@@ -347,9 +362,9 @@ describe('ReverseStreamManager: the forward itself goes away', () => {
         const conn = fakeConn()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), conn)
         manager.handlePacket(1, Buffer.from('first'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
         manager.handlePacket(7, Buffer.from('second'))
-        socket.services.get(3).handle({command: AdbkitPacket.A_OKAY, arg0: 32, arg1: 3})
+        deliver(socket, 3, AdbkitPacket.A_OKAY, 32, 3)
 
         manager.end()
 
@@ -397,7 +412,7 @@ describe('ReverseStreamManager: the device connection closes', () => {
         const socket = fakeSocket()
         const manager = new ReverseStreamManager(socket, 'tcp:7777', boundForwards(), fakeConn())
         manager.handlePacket(1, Buffer.from('GET / HTTP/1.1\r\n'))
-        socket.services.get(2).handle({command: AdbkitPacket.A_OKAY, arg0: 31, arg1: 2})
+        deliver(socket, 2, AdbkitPacket.A_OKAY, 31, 2)
         socket.writes.length = 0
 
         manager.handlePacket(1, null)

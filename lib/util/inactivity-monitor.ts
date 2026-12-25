@@ -11,7 +11,7 @@ export class InactivityMonitor {
         this.stop()
 
         // Preserve the existing device timeout conventions: 0 disables, 1 means unlimited.
-        if (timeout === 0 || timeout === 1) return
+        if (timeout === 0 || timeout === 1) {return}
         this.timeout = timeout
         this.onTimeout = onTimeout
         this.lastActivity = this.clock()
@@ -19,7 +19,7 @@ export class InactivityMonitor {
     }
 
     keepalive(): void {
-        if (this.onTimeout) this.lastActivity = this.clock()
+        if (this.onTimeout) {this.lastActivity = this.clock()}
     }
 
     stop(): void {

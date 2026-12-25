@@ -1,9 +1,9 @@
 import { useErrorBoundary } from 'react-error-boundary'
 
-export const useCallbackWithErrorHandling = (callback: (...args: any[]) => void) => {
+export const useCallbackWithErrorHandling = <Args extends unknown[]>(callback: (...args: Args) => void) => {
   const { showBoundary } = useErrorBoundary()
 
-  return (...args: any[]): void => {
+  return (...args: Args): void => {
     try {
       callback(...args)
     } catch (error) {

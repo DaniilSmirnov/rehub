@@ -1,3 +1,5 @@
+import {isRecord} from '../../../util/validation.js'
+import { NamedError } from '../../../util/named-error.js'
 /*
  * Body of `POST /api/v1/remote-devices`. Only `host` and `port` are required;
  * every other field may be omitted, null or empty.
@@ -22,7 +24,7 @@ export interface ConnectRequest {
     webhook?: string
 }
 
-export class ValidationError extends Error {}
+export class ValidationError extends NamedError {}
 
 const isAbsent = (value: unknown) => value === undefined || value === null || value === ''
 
@@ -64,7 +66,8 @@ const parseEmails = (value: unknown) => {
     return [...new Set(emails)]
 }
 
-export const parseConnectRequest = (body: any): ConnectRequest => {
+export const parseConnectRequest = (body: unknown): ConnectRequest => {
+    if (!isRecord(body)) {throw new ValidationError('Request body must be an object')}
     const host = optionalString(body?.host)
     if (!host) {
         throw new ValidationError('"host" is required')
@@ -98,6 +101,88 @@ export const parseConnectRequest = (body: any): ConnectRequest => {
         hideHeader: silent && isTrue(body.hideHeader),
         emails: silent ? parseEmails(body.emails) : [],
         groupId,
+        idleTtl: parseIdleTtl(body.idleTtl),
+        webhook: optionalString(body.webhook)
+    }
+}
+
+/* Devices the provider serves with a worker of their own instead of `adb connect` */
+export type WorkerDeviceType = 'vnc' | 'tizen'
+
+export const WORKER_DEVICE_TYPES: readonly WorkerDeviceType[] = ['vnc', 'tizen']
+
+/* Body of `POST /api/v1/remote-devices` with `type` "vnc" or "tizen" */
+export interface WorkerConnectRequest {
+    type: WorkerDeviceType
+    /* VNC server, or the TV's sdb endpoint */
+    host: string
+    port: number
+    /* Defaults to `<type>-<host>-<port>` */
+    serial?: string
+    name?: string
+    /* VNC only */
+    password?: string
+    /* VNC only: shown as the platform and the model */
+    os?: string
+    model?: string
+    /* Seconds of inactivity before an owned device is released */
+    idleTtl?: number
+    webhook?: string
+}
+
+const SERIAL = /^[\w.:-]{1,128}$/
+
+/* `type` absent or "adb": an `adb connect` device; otherwise one of WORKER_DEVICE_TYPES */
+export const requestType = (body: unknown): 'adb' | WorkerDeviceType => {
+    const type = optionalString(isRecord(body) ? body.type : undefined)?.toLowerCase() ?? 'adb'
+    if (type !== 'adb' && !WORKER_DEVICE_TYPES.includes(type as WorkerDeviceType)) {
+        throw new ValidationError(`"type" must be one of: adb, ${WORKER_DEVICE_TYPES.join(', ')}`)
+    }
+    return type as 'adb' | WorkerDeviceType
+}
+
+export const parseWorkerConnectRequest = (body: unknown): WorkerConnectRequest => {
+    if (!isRecord(body)) {throw new ValidationError('Request body must be an object')}
+    const type = requestType(body)
+    if (type === 'adb') {
+        throw new ValidationError('"type" must be a worker device type')
+    }
+
+    const host = optionalString(body.host)
+    if (!host) {
+        throw new ValidationError('"host" is required')
+    }
+    const port = parsePort(body.port)
+
+    const serial = optionalString(body.serial)
+    if (serial && !SERIAL.test(serial)) {
+        throw new ValidationError('"serial" may only contain letters, digits, ".", ":", "_" and "-"')
+    }
+
+    // An adb device has no such fields: refuse them instead of silently dropping them
+    for (const field of ['silent', 'groupId', 'emails', 'hideHeader', 'connectUrl', 'connectCommand']) {
+        if (!isAbsent(body[field]) && body[field] !== false) {
+            throw new ValidationError(`"${field}" is not supported for "${type}" devices`)
+        }
+    }
+    if (type === 'tizen') {
+        for (const field of ['password', 'os', 'model']) {
+            if (!isAbsent(body[field])) {
+                throw new ValidationError(`"${field}" is only supported for "vnc" devices`)
+            }
+        }
+    }
+
+    return {
+        type,
+        host,
+        port,
+        serial,
+        name: optionalString(body.name),
+        // A password is taken as is: spaces may be part of it
+        password: isAbsent(body.password) ? undefined : String(body.password),
+        os: optionalString(body.os),
+        model: optionalString(body.model),
         idleTtl: parseIdleTtl(body.idleTtl),
         webhook: optionalString(body.webhook)
     }

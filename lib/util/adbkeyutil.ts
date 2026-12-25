@@ -1,3 +1,4 @@
+import {isRecord} from './validation.js'
 import crypto from 'node:crypto'
 interface BigInteger {
     toString(radix: number): string
@@ -11,6 +12,14 @@ export interface AdbPublicKey {
     e: BigInteger
     fingerprint: string
     comment: string
+}
+
+function isBigInteger(value: unknown): value is BigInteger {
+    return isRecord(value) && typeof value.toString === 'function' && typeof value.bitLength === 'function'
+}
+export function isAdbPublicKey(value: unknown): value is AdbPublicKey {
+    return isRecord(value) && typeof value.fingerprint === 'string' && typeof value.comment === 'string'
+        && isBigInteger(value.n) && isBigInteger(value.e)
 }
 
 export interface StoredAdbKey {
@@ -39,7 +48,8 @@ const writeLittleEndian = (buffer: Buffer, offset: number, value: bigint, length
  */
 export const encodePublicKey = (parsed: {fingerprint: string, comment: string}): string => {
     // adbkit types the key without node-forge's fields
-    const key = parsed as AdbPublicKey
+    if (!isAdbPublicKey(parsed)) {throw new Error('Invalid ADB public key')}
+    const key = parsed
     const n = toBigInt(key.n)
     const words = Math.ceil(key.n.bitLength() / 32)
     const len = words * 4

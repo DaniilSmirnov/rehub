@@ -1,4 +1,4 @@
-import type {Readable} from 'node:stream'
+import type { Readable } from 'node:stream'
 
 /**
  * See https://github.com/openstf/minicap
@@ -43,7 +43,7 @@ export const read = function parseBanner(out: BannerStream, signal?: AbortSignal
 
         const cleanup = (): void => {
             out.removeListener('readable', tryRead)
-            if (signal) signal.removeEventListener('abort', onAbort)
+            if (signal) {signal.removeEventListener('abort', onAbort)}
         }
 
         const onAbort = (): void => {

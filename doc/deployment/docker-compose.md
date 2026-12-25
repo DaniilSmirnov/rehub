@@ -24,11 +24,14 @@ Make sure you have the following installed:
 
 ## Environment Configuration
 
+For one host with a few devices, the [all-in-one installation](ALL_IN_ONE.md) runs everything in three containers.
+
 All deployments read a shared environment file, `scripts/variables.env`, which is passed to Compose with `--env-file`.
 Adjust the values for your installation (the file in the repository has development defaults):
 
 ```env
 STF_SECRET=your_jwt_secret_here
+ZMQ_SECRET=your_separate_random_bus_secret_here
 STF_DOMAIN=your.domain.com
 STF_PORT=443
 AUTH_URL=auth/mock/
@@ -36,6 +39,19 @@ MONGODB_PORT_27017_TCP=mongodb://devicehub-mongo:27017
 ```
 
 ---
+
+Generate `ZMQ_SECRET` with `openssl rand -hex 32`, store it in the environment
+file, and distribute the same value to external providers. Compose refuses to
+start without it. Bus ports 7110/7160 and MongoDB 27017 are published on loopback
+only. See [bus security and upgrade notes](../ZEROMQ_SECURITY.ru.md).
+
+For Kubernetes manifests, create the required Secret before applying deployments:
+
+```bash
+kubectl create secret generic devicehub-zmq --from-env-file=/secure/path/zmq.env
+```
+
+The file must contain `ZMQ_SECRET=<generated value>`. Do not commit it.
 
 ## Deployment Commands
 
@@ -71,11 +87,19 @@ This starts MongoDB (`devicehub-mongo`) in replica set mode. Run the STF units t
 
 ## macOS Deployment
 
-The `docker-compose-macos.yaml` file is tailored for macOS and includes:
+Docker Desktop cannot pass USB devices into containers. `docker-compose-macos.yaml` is an override for `docker-compose-prod.yaml` that:
 
-- Use of `host.docker.internal` for ADB connectivity
-- All services in a single Compose file
-- Optimized port mappings for Docker Desktop on macOS
+- does not start the `adbd` container (it moves to the `linux-usb` profile);
+- points the provider at the adb server on the host (`--adb-host host.docker.internal`).
+
+Start the adb server on the Mac first, then run both files together:
+
+```bash
+adb start-server
+docker compose -f docker-compose-prod.yaml -f docker-compose-macos.yaml --env-file scripts/variables.env up
+```
+
+The override needs Docker Compose 2.24 or newer (for the `!override` tag).
 
 ---
 
@@ -102,3 +126,21 @@ docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up -
 ---
 
 > *Scale wisely: do not scale stateful services!*
+
+## Images from GitHub Container Registry
+
+The `Build and publish Docker image` workflow builds and pushes a Linux AMD64
+image on every push to `develop`, `release`, or `master`, and on `v1.*` / `v2.*`
+tags. It can also be run manually with `workflow_dispatch`.
+
+Images use the repository namespace in lowercase: `ghcr.io/<owner>/<repository>`.
+For this repository, the current development image is:
+
+```sh
+docker pull ghcr.io/daniilsmirnov/rehub:develop
+```
+
+Each build also publishes `sha-<full-commit-sha>` for a fixed revision. Branch
+builds use the branch name as a tag; version tag builds use the Git tag.
+Publishing uses the built-in `GITHUB_TOKEN` with `packages: write`; no additional
+registry secret is required. Package visibility is configured in GitHub Packages.

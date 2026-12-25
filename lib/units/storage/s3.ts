@@ -1,19 +1,20 @@
-import http from 'http'
-import util from 'util'
-import path from 'path'
-import fs from 'fs'
-import express from 'express'
-import validator from 'express-validator'
-import bodyParser from 'body-parser'
-import { v4 as uuidv4 } from 'uuid'
-import { fromIni } from '@aws-sdk/credential-providers'
+import {errorDetails} from '../../util/validation.js'
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../util/validation.js'
 import { S3 } from '@aws-sdk/client-s3'
-import logger from '../../util/logger.js'
-import rateLimitConfig from '../ratelimit/index.js'
-import { accessTokenAuth } from '../api/helpers/securityHandlers.js'
+import { fromIni } from '@aws-sdk/credential-providers'
+import bodyParser from 'body-parser'
+import express from 'express'
+import fs from 'fs'
+import http from 'http'
+import path from 'path'
+import util from 'util'
+import { v4 as uuidv4 } from 'uuid'
 import db from '../../db/index.js'
+import logger from '../../util/logger.js'
+import { accessTokenAuth } from '../api/helpers/securityHandlers.js'
+import rateLimitConfig from '../ratelimit/index.js'
 
-// @ts-ignore
+
 import formidable from 'formidable'
 
 interface S3Options {
@@ -50,22 +51,21 @@ export const createApp = (options: S3Options, s3: S3) => {
     app.use(rateLimitConfig)
 
     // Same check as storage-temp: every file belongs to a logged in user
-    app.use(async (req: any, res, next) => {
+    app.use(async (req, res, next) => {
         req.options = {
             secret: options.secret
         }
         try {
             await accessTokenAuth(req)
             next()
-        } catch (err: any) {
-            res.status(err.status || 500).json({ message: err.message })
+        } catch (err: unknown) {
+            res.status(errorDetails(err).status || 500).json({ message: formatCaughtError(err) })
         }
     })
 
     app.use(bodyParser.json())
-    app.use(validator())
 
-    const putObject = async(plugin: string, file: any): Promise<string> => {
+    const putObject = async(plugin: string, file: formidable.File): Promise<string> => {
         const id = uuidv4()
         try {
             await s3.putObject({
@@ -74,14 +74,14 @@ export const createApp = (options: S3Options, s3: S3) => {
                 Bucket: options.bucket,
                 Metadata: {
                     plugin: plugin,
-                    name: file.name
+                    name: file.name ?? 'upload'
                 }
             })
 
             log.info('Stored %s as %s/%s', file.name, options.bucket, id)
             return id
-        } catch (err: any) {
-            log.error('Unable to store %s as %s/%s: %s', file.temppath, options.bucket, id, err.stack)
+        } catch (err: unknown) {
+            log.error('Unable to store %s as %s/%s: %s', file.path, options.bucket, id, caughtErrorStack(err))
             throw err
         }
     }
@@ -93,20 +93,20 @@ export const createApp = (options: S3Options, s3: S3) => {
         try {
             const form = new formidable.IncomingForm({
                 maxFileSize: options.maxFileSize
-            } as any)
+            })
 
             const plugin = req.params.plugin
-            const parseForm = util.promisify(form.parse.bind(form))
-            const [fields, files] = (await parseForm(req)) as any
+            const {files} = await new Promise<{files: formidable.Files}>((resolve, reject) => {
+                form.parse(req, (error, _fields, files) => error ? reject(error) : resolve({files}))
+            })
 
-            const uploadRequests = Object.keys(files).map(async (field) => {
-                const file = files[field]
+            const uploadRequests = Object.entries(files).flatMap(([field, value]) => (Array.isArray(value) ? value : [value]).map(file => ({field, file}))).map(async ({field, file}) => {
                 const id = await putObject(plugin, file)
                 log.info('Store screenshot: %s %s', file.path, file.name)
                 return {
-                    field: field,
+                    field,
                     id: id,
-                    name: file.name,
+                    name: file.name ?? 'upload',
                     temppath: file.path
                 }
             })
@@ -119,7 +119,7 @@ export const createApp = (options: S3Options, s3: S3) => {
                     date: new Date(),
                     plugin: plugin,
                     id: file.id,
-                    name: file.name,
+                    name: file.name ?? 'upload',
                     href: getHref(plugin, file.id, file.name)
                 }
             })
@@ -135,13 +135,13 @@ export const createApp = (options: S3Options, s3: S3) => {
                 storedFiles.map(async (file) => {
                     try {
                         await unlinkAsync(file.temppath)
-                    } catch (err: any) {
-                        log.warn('Unable to clean up %s: %s', file.temppath, err.stack)
+                    } catch (err: unknown) {
+                        log.warn('Unable to clean up %s: %s', file.temppath, caughtErrorStack(err))
                     }
                 })
             )
-        } catch (err: any) {
-            log.error('Error storing resource %s', err.stack)
+        } catch (err: unknown) {
+            log.error('Error storing resource %s', caughtErrorStack(err))
             res.status(500).json({
                 success: false,
                 error: 'ServerError'
@@ -162,8 +162,8 @@ export const createApp = (options: S3Options, s3: S3) => {
                 'Content-Type': data.ContentType
             })
             res.send(data.Body)
-        } catch (err: any) {
-            log.error('Unable to retrieve %s: %s', req.params.id, err.stack)
+        } catch (err: unknown) {
+            log.error('Unable to retrieve %s: %s', req.params.id, caughtErrorStack(err))
             res.sendStatus(404)
         }
     })

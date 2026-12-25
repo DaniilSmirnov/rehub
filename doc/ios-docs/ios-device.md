@@ -36,3 +36,8 @@ The device name is determined using idb list-targets.
 ## Port forwarding:
 
 A [fork](https://github.com/irdkwmnsb/node-usbmux) of node-usbmux is used to forward ports 9100 and 8100 from the device to the local machine.
+
+## Simulator E2E tests (macOS)
+
+Run `npm run test:e2e:ios` from the repository root to build ReHub and test it
+against a dedicated iOS Simulator. See [prerequisites, scenarios and configuration](../../test/e2e/ios/README.md).

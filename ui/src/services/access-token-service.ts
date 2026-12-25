@@ -10,7 +10,7 @@ import { queries } from '@/config/queries/query-key-store'
 import { queryClient } from '@/config/queries/query-client'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
-import type { CreateAccessTokenLifetime, Token } from '@/generated/types'
+import type { CreateAccessTokenLifetime, Token, TokenScope } from '@/generated/types'
 import type { MobxQueryFactory } from '@/types/mobx-query-factory.type'
 
 @injectable()
@@ -71,10 +71,11 @@ export class AccessTokenService {
     socket.off('user.keys.accessToken.generated', this.onAccessTokenGenerated)
   }
 
-  generateAccessToken(title: string, lifetime: CreateAccessTokenLifetime): void {
+  generateAccessToken(title: string, lifetime: CreateAccessTokenLifetime, scope: TokenScope = 'full'): void {
     socket.emit('user.keys.accessToken.generate', {
       title,
       lifetime,
+      scope,
     })
   }
 

@@ -1,0 +1,2 @@
+// Xcode 27 no longer accepts WDA 11's default iOS 12 deployment target.
+IPHONEOS_DEPLOYMENT_TARGET = 15.0

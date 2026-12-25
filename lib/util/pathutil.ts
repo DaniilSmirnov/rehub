@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'url'
-import { dirname, join, resolve } from 'path'
-import { existsSync } from 'fs'
-import util from 'util'
-import {PathLike} from "node:fs";
+import { existsSync } from 'fs';
+import { PathLike } from "node:fs";
+import { dirname,join,resolve } from 'path';
+import { fileURLToPath } from 'url';
+import util from 'util';
 
 export function findProjectRoot(startPath: string) {
     let currentPath = startPath
@@ -35,7 +35,7 @@ export function module(target: string) {
     return resolve(projectRoot, 'node_modules', target)
 }
 
-export function match(candidates: PathLike[]) {
+export function match<T extends PathLike>(candidates: T[]) {
     for (let i = 0, l = candidates.length; i < l; ++i) {
         if (existsSync(candidates[i])) {
             return candidates[i]
@@ -44,7 +44,7 @@ export function match(candidates: PathLike[]) {
     return undefined
 }
 
-export function requiredMatch(candidates: PathLike[]) {
+export function requiredMatch<T extends PathLike>(candidates: T[]) {
     let matched = match(candidates)
     if(matched !== undefined) {
         return matched

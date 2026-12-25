@@ -11,7 +11,7 @@ describe('mock auth unit', () => {
         const app = createApp({
             secret: 'secret',
             appUrl: 'http://app.test/',
-            mock: {useBasicAuth: false}
+            mock: {useBasicAuth: false, basicAuth: {}}
         })
         server = app.listen(0)
         await new Promise(resolve => server.once('listening', resolve))
@@ -37,5 +37,23 @@ describe('mock auth unit', () => {
 
         expect(res.status).toBe(200)
         expect(await res.json()).toMatchObject({success: true, redirect: 'http://app.test/'})
+    })
+
+    it('lists the invalid fields as the login page expects them', async() => {
+        const res = await fetch(`${base}/auth/api/v1/mock`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+            body: JSON.stringify({name: '', email: 'not-an-email'})
+        })
+
+        expect(res.status).toBe(400)
+        expect(await res.json()).toEqual({
+            success: false,
+            error: 'ValidationError',
+            validationErrors: [
+                {location: 'body', param: 'name', msg: 'Invalid value', value: ''},
+                {location: 'body', param: 'email', msg: 'Invalid value', value: 'not-an-email'},
+            ]
+        })
     })
 })

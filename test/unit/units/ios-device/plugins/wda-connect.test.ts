@@ -19,7 +19,7 @@ describe.each([false, true])('WDA proxy authorization (silent: %s)', silent => {
         let handlers: any
         const connector = {init: (value: any) => {handlers = value.handlers}, stop: vi.fn()}
         const group = Object.assign(new EventEmitter(), {get: vi.fn(async () => ({email: 'owner'})), keepalive: vi.fn()})
-        const init = await plugin.invoke({silent, serial: 's1', connectPort: 8100, secret}, {baseUrl: 'http://wda'}, () => 'http://proxy', connector, group)
+        const init = await plugin.invoke({silent, serial: 's1', connectPort: 8100, connectUrlPattern: 'http://localhost:8100', secret}, {baseUrl: 'http://wda'}, () => 'http://proxy', connector, group)
         init()
         await handlers.start()
         return {group, connector}

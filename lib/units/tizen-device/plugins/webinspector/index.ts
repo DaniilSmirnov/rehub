@@ -1,24 +1,26 @@
-import transport from '../../../base-device/support/transport.js'
-import router from '../../../base-device/support/router.js'
-import group from '../../../base-device/plugins/group.js'
-import cdp, {CDPClient} from '../cdp/index.js'
-import wireutil from '../../../../wire/util.js'
+import {requireOptions} from '../../../../types/device-options.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import logger from '../../../../util/logger.js'
+import wireutil from '../../../../wire/util.js'
+import group from '../../../base-device/plugins/group.js'
+import router from '../../../base-device/support/router.js'
+import transport from '../../../base-device/support/transport.js'
+import cdp,{ CDPClient } from '../cdp/index.js'
 
 import syrup from '@devicefarmer/stf-syrup'
-import webSocketServer from 'ws'
 import _ from 'lodash'
+import {WebSocketServer} from 'ws'
+import { GetAppAsset,GetAppAssetsList,GetAppHTML,GetAppInspectServerUrl } from "../../../../wire/wire.js"
 import urlformat from '../../../base-device/support/urlformat.js'
 import MyReplicator from './Replicator.js'
 import * as transform from './transform/index.js'
-import {GetAppAsset, GetAppAssetsList, GetAppHTML, GetAppInspectServerUrl} from "../../../../wire/wire.js";
 
 const consoleListeners = new Map()
 const replicator = new MyReplicator()
 replicator.addTransforms(Object.values(transform))
 
-const inspectServer = (port: number, cdp: CDPClient, log: any) =>
-    new webSocketServer.Server({port})
+const inspectServer = (port: number, cdp: CDPClient, log: import('../../../../util/logger.js').Log) =>
+    new WebSocketServer({port})
         .on('connection', async(ws, req) => {
             try {
                 const {remoteAddress} = req.socket
@@ -39,11 +41,10 @@ const inspectServer = (port: number, cdp: CDPClient, log: any) =>
                 sendHTML()
 
                 ws.on('message', async(data) => {
-                    const result = (
-                        await cdp.client.Runtime.evaluate({
-                            expression: data.toString()
-                        }).catch(err => log.error('Error while evaluate user console script:', err))
-                    ).result
+                    const response = await cdp.client.Runtime.evaluate({expression: data.toString()})
+                        .catch(err => {log.error('Error while evaluate user console script:', err); return undefined})
+                    if (!response) {return}
+                    const result = response.result
 
                     const out = Object.keys(result)?.length === 1 && 'type' in result ?
                         result.type : (result?.value || result)
@@ -61,7 +62,7 @@ const inspectServer = (port: number, cdp: CDPClient, log: any) =>
                 })
 
                 if (!consoleListeners.has(remoteAddress)) {
-                    consoleListeners.set(remoteAddress, (arg: any, method: string, timestamp: number) => {
+                    consoleListeners.set(remoteAddress, (arg: {value?: unknown; type?: string; description?: string}, method: string, timestamp: number) => {
                         if (arg?.value === '--mut--') {
                             sendHTML()
                             return
@@ -74,9 +75,9 @@ const inspectServer = (port: number, cdp: CDPClient, log: any) =>
                     })
                 }
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 log.error('Updates server :', err)
-                ws.send(JSON.stringify({error: err?.message || err}))
+                ws.send(JSON.stringify({error: formatCaughtError(err) || err}))
             }
         })
 
@@ -86,15 +87,17 @@ export default syrup.serial()
     .dependency(cdp)
     .dependency(group)
     .dependency(urlformat)
-    .define((options, transport, router, cdp, group, urlformat) => {
+    .define((rawOptions, transport, router, cdp, group, urlformat) => {
+        requireOptions(rawOptions, ['updWsUrlPattern', 'appInspectPort', 'publicPort'])
+        const options = rawOptions
         const log = logger.createLogger('tizen-device:plugins:webinspector')
         const reply = wireutil.reply(options.serial)
         let frameId: string | null = null
 
-        const success = (channel: string, body: any) =>
+        const success = (channel: string, body: string | object | undefined) =>
             transport.send([channel, reply.okay('success', body)])
-        const fail = (channel: string, err: any) =>
-            transport.send([channel, reply.fail('fail', err?.message || err)])
+        const fail = (channel: string, err: unknown) =>
+            transport.send([channel, reply.fail('fail', formatCaughtError(err))])
 
         const getAssetsList = async() => {
             const result = await cdp.getAssetsList()
@@ -109,36 +112,37 @@ export default syrup.serial()
                 await getAssetsList()
             }
 
+            if (!frameId) {throw new Error('No frame is available')}
             return await cdp.getAsset(frameId, url)
         }
 
         const wsUrl = urlformat(options.updWsUrlPattern, options.publicPort)
-        let inspServer: webSocketServer.Server | null = null
+        let inspServer: WebSocketServer | null = null
 
         router
             // TODO: Create download endpoint
-            .on(GetAppAsset, (channel: string, message: any) => !!inspServer &&
+            .on(GetAppAsset, (channel, message) => !!inspServer &&
                 getAsset(message.url).then(asset =>
                     success(channel, asset)
                 ).catch(err =>
                     fail(channel, err)
                 ))
 
-            .on(GetAppAssetsList, (channel: string) => !!inspServer &&
+            .on(GetAppAssetsList, (channel) => !!inspServer &&
                 getAssetsList().then(list =>
                     success(channel, list)
                 ).catch(err =>
                     fail(channel, err)
                 ))
 
-            .on(GetAppHTML, (channel: string) => !!inspServer &&
+            .on(GetAppHTML, (channel) => !!inspServer &&
                 cdp.getHTML().then(content =>
                     success(channel, {content, base64Encoded: false})
                 ).catch(err =>
                     fail(channel, err)
                 ))
 
-            .on(GetAppInspectServerUrl, (channel: string) =>
+            .on(GetAppInspectServerUrl, (channel) =>
                 !!inspServer && success(channel, wsUrl)
             )
 
@@ -173,7 +177,7 @@ export default syrup.serial()
                 const {Runtime} = cdp.client
                 Runtime.on('consoleAPICalled', _.debounce((event) => {
                     log.info('Send console output to listeners [ %s ]', event.type)
-                    event.args.forEach((arg: any) =>
+                    event.args.forEach((arg: {value?: unknown; type?: string; description?: string}) =>
                         consoleListeners.forEach(fn =>
                             fn(arg, event.type, event.timestamp)
                         )

@@ -1,5 +1,5 @@
 # -------- BUILDER --------
-FROM --platform=linux/amd64 node:20-bookworm-slim AS builder
+FROM --platform=linux/amd64 node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -10,14 +10,26 @@ RUN apt-get update && apt-get install -y \
 
 COPY . .
 
+# The scrcpy screen stream server (--need-scrcpy), checked against its SHA-256, is fetched
+# before the prune: the script runs through tsx, a dev dependency
 RUN npm ci --python="/usr/bin/python3" --loglevel http && \
+    node --import tsx scripts/fetch-scrcpy-server.mts && \
     npm prune --production
 
-# Server of the scrcpy screen stream (--need-scrcpy), checked against its SHA-256
-RUN node scripts/fetch-scrcpy-server.mjs
+# -------- GO AGENT --------
+# rehub-agent, the Go provider (doc/go-agent.md); ZeroMQ CURVE needs libzmq (cgo)
+FROM --platform=linux/amd64 golang:1.26-bookworm AS go-builder
+
+RUN apt-get update && apt-get install -y libzmq3-dev && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY go/go.mod go/go.sum ./
+RUN go mod download
+COPY go/ ./
+RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/rehub-agent ./cmd/rehub-agent
 
 # -------- RUNTIME --------
-FROM --platform=linux/amd64 node:20-bookworm-slim
+FROM --platform=linux/amd64 node:22-bookworm-slim
 
 LABEL org.opencontainers.image.source=https://github.com/VKCOM/devicehub
 LABEL org.opencontainers.image.title=DeviceHub
@@ -33,6 +45,7 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
     curl \
+    libzmq5 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --system --create-home --shell /usr/sbin/nologin devicehub-user
@@ -40,6 +53,7 @@ RUN useradd --system --create-home --shell /usr/sbin/nologin devicehub-user
 COPY --from=builder /app .
 RUN rm -rf ./ui
 COPY --from=builder /app/ui/dist ./ui/dist
+COPY --from=go-builder /out/rehub-agent /usr/local/bin/rehub-agent
 
 RUN ln -s /app/.build/bin/stf.mjs /app/.build/bin/stf && \
     ln -s /app/.build/bin/stf.mjs /app/.build/bin/devicehub && \

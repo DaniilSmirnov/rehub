@@ -55,7 +55,7 @@ export const SaveLogsModal = observer(({ ...props }: Omit<BaseModalProps, 'title
               options={fileExtensionOptions}
               value={saveLogsService.selectedExtension}
               onChange={(value) => {
-                saveLogsService.setSelectedExtension(value as LogsFileExtension)
+                saveLogsService.setSelectedExtension(value)
               }}
             />
           </FormItem>

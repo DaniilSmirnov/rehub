@@ -25,7 +25,8 @@ describe('iOS install plugin: idb calls', () => {
     })
 
     it('refuses a bundle id that is not one', async() => {
-        for (const bundleId of ['com.example; rm -rf ~', '$(id)', '--udid=OTHER', 'a..b', '', undefined]) {
+        // Bundle ids arrive from clients unchecked, so a missing one must be refused too
+        for (const bundleId of ['com.example; rm -rf ~', '$(id)', '--udid=OTHER', 'a..b', '', undefined] as string[]) {
             await expect(uninstallApp('UDID-1', bundleId)).rejects.toThrow(/Invalid bundle id/)
             await expect(launchApp('UDID-1', bundleId)).rejects.toThrow(/Invalid bundle id/)
         }

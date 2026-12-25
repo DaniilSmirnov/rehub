@@ -1,16 +1,16 @@
-import util from 'util'
-import {EventEmitter} from 'node:events'
-import {type Duplex} from 'node:stream'
+import {isRecord} from '../../../../util/validation.js'
+import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
-import {type Client as AdbClient} from '@u4/adbkit'
+import { EventEmitter } from 'node:events'
+import util from 'util'
 
+import devutil,{ type DisplayInfo } from '../../../../util/devutil.js'
 import logger from '../../../../util/logger.js'
 import * as streamutil from '../../../../util/streamutil.js'
-import devutil, {type DisplayInfo, type DevUtil} from '../../../../util/devutil.js'
-import adb from '../../support/adb.js'
 import minicap from '../../resources/minicap.js'
-import service from '../service.js'
+import adb from '../../support/adb.js'
 import options from '../screen/options.js'
+import service from '../service.js'
 
 const RETRY_ATTEMPTS = 5
 const RETRY_DELAY_MS = 500
@@ -19,11 +19,7 @@ export interface DisplayProperties extends DisplayInfo {
     url?: string
 }
 
-interface ScreenOptions {
-    devicePort: number
-    publicPort: number
-    publicUrl: string
-}
+
 
 /**
  * Surface of the `resources/minicap` syrup unit consumed here.
@@ -32,16 +28,9 @@ interface ScreenOptions {
  * argument form below is preserved verbatim from the original `display.js`;
  * it relies on minicap.run() tolerating an undefined `cmd` on legacy SDKs.
  */
-interface MinicapResource {
-    bin: string
-    lib: string
-    apk: string
-    run(mode: string, cmd?: string): Promise<Duplex>
-}
 
-interface ServicePluginSurface extends EventEmitter {
-    getDisplay: (id: number) => Promise<DisplayInfo>
-}
+
+
 
 export class Display extends EventEmitter {
     public id: number
@@ -66,26 +55,33 @@ export default syrup.serial()
     .dependency(options)
     .dependency(devutil)
     .define(async function(
-        _options: {serial: string},
-        _adb: AdbClient,
-        minicap: MinicapResource,
-        service: ServicePluginSurface,
-        screenOptions: ScreenOptions,
-        devutil: DevUtil
+        _options,
+        _adb,
+        minicap,
+        service,
+        screenOptions,
+        devutil
     ): Promise<Display> {
         const log = logger.createLogger('device:plugins:display')
 
         function infoFromMinicap(id: number): Promise<DisplayProperties> {
-            return minicap.run(util.format('-d %d -i', id))
+            return minicap.run(screenOptions.screenGrabber, util.format('-d %d -i', id))
                 .then((stream) => streamutil.readAll(stream))
-                .then(function(out: Buffer): DisplayProperties {
+                .then(function(out): DisplayProperties {
                     const text = out.toString()
                     const errMatch = /^ERROR: (.*)$/.exec(text)
                     if (errMatch) {
                         throw new Error(errMatch[1])
                     }
                     try {
-                        return JSON.parse(text) as DisplayProperties
+                        const value: unknown = JSON.parse(text)
+                        if (!isRecord(value)) {throw new Error('Invalid display properties')}
+                        const {id, width, height, xdpi, ydpi, fps, density, rotation, secure, size} = value
+                        if (typeof id !== 'number' || typeof width !== 'number' || typeof height !== 'number'
+                            || typeof xdpi !== 'number' || typeof ydpi !== 'number' || typeof fps !== 'number'
+                            || typeof density !== 'number' || typeof rotation !== 'number' || typeof secure !== 'boolean'
+                            || typeof size !== 'number') {throw new Error('Invalid display properties')}
+                        return {id, width, height, xdpi, ydpi, fps, density, rotation, secure, size}
                     }
                     catch {
                         throw new Error(text)
@@ -105,8 +101,8 @@ export default syrup.serial()
                 }
                 log.warn(util.format('devutil.getDisplayInfo returned zero dimensions for id=%s, falling back', id))
             }
-            catch (err: any) {
-                log.warn(util.format('devutil.getDisplayInfo failed for id=%s: %s', id, err?.message))
+            catch (err: unknown) {
+                log.warn(util.format('devutil.getDisplayInfo failed for id=%s: %s', id, formatCaughtError(err)))
             }
 
             try {
@@ -133,13 +129,13 @@ export default syrup.serial()
                         attempt,
                         RETRY_ATTEMPTS
                     ))
-                } catch (err: any) {
+                } catch (err: unknown) {
                     lastErr = err
                     log.warn(util.format(
                         'Display info attempt %d/%d failed: %s',
                         attempt,
                         RETRY_ATTEMPTS,
-                        err?.message
+                        formatCaughtError(err)
                     ))
                 }
                 if (attempt < RETRY_ATTEMPTS) {
@@ -161,7 +157,7 @@ export default syrup.serial()
         }
 
         const display = await readInfo(0)
-        service.on('rotationChange', (data: {rotation: number}) => {
+        service.on('rotationChange', (data) => {
             display.updateRotation(data.rotation)
         })
         return display

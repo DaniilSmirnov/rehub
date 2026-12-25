@@ -5,6 +5,7 @@ import { Button, Spinner } from '@vkontakte/vkui'
 import { Icon24ArrowLeftOutline } from '@vkontakte/icons'
 import { Decode } from 'console-feed'
 
+import { errorMessage, isRecord } from '@/lib/utils/validation.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { globalToast } from '@/store/global-toast'
 
@@ -13,6 +14,7 @@ import { Inspector } from './inspector'
 
 import styles from './web-inspector-screen.module.css'
 
+import type { InspectorLog } from './inspector/inspector'
 import type { ApplicationsList, ApplicationAssetsListItem } from '@/types/application.type'
 
 type CurrentView = 'launcher' | 'inspector'
@@ -27,7 +29,7 @@ export const WebInspectorScreen = observer(() => {
   const [launchedApp, setLaunchedApp] = useState<string | null>(null)
   const [html, setHTML] = useState<string>('')
   const [appStates, setAppStates] = useState<Record<string, AppState>>({})
-  const [consoleLogs, setConsoleLogs] = useState<ReturnType<typeof Decode>[]>([])
+  const [consoleLogs, setConsoleLogs] = useState<InspectorLog[]>([])
 
   const deviceControlStore = useInjection(CONTAINER_IDS.deviceControlStore)
   const applicationInstallationService = useInjection(CONTAINER_IDS.applicationInstallationService)
@@ -61,12 +63,16 @@ export const WebInspectorScreen = observer(() => {
 
     inspectorConnection.current.onmessage = (event) => {
       console.info('Message:', event.data)
-      const data = JSON.parse(event.data)
+      const data: unknown = JSON.parse(event.data)
 
-      if (data.htmlUpdate) {
+      if (!isRecord(data)) return
+
+      if (typeof data.htmlUpdate === 'string') {
         setHTML(data.htmlUpdate)
       } else {
-        setConsoleLogs((prev) => [...prev, Decode(data)])
+        const log = Decode(data)
+
+        setConsoleLogs((prev) => [...prev, { ...log, id: crypto.randomUUID(), data: log.data ?? [] }])
       }
     }
 
@@ -141,7 +147,7 @@ export const WebInspectorScreen = observer(() => {
       loadAssetsList()
     } catch (err: unknown) {
       setAppStates((prev) => ({ ...prev, [pkg]: 'idle' }))
-      globalToast.setMessage(`App Launch Error: ${(err as Error)?.message || 'Failed to launch application'}`)
+      globalToast.setMessage(`App Launch Error: ${errorMessage(err, 'Failed to launch application')}`)
       console.error('Failed to launch app:', err)
     }
   }
@@ -160,7 +166,7 @@ export const WebInspectorScreen = observer(() => {
       setLaunchedApp(null)
     } catch (err: unknown) {
       setAppStates((prev) => ({ ...prev, [pkg]: 'running' }))
-      globalToast.setMessage(`App Terminate Error: ${(err as Error)?.message || 'Failed to terminate application'}`)
+      globalToast.setMessage(`App Terminate Error: ${errorMessage(err, 'Failed to terminate application')}`)
       console.error('Failed to terminate app:', err)
     }
   }
@@ -179,7 +185,7 @@ export const WebInspectorScreen = observer(() => {
       setLaunchedApp(null)
     } catch (err: unknown) {
       setAppStates((prev) => ({ ...prev, [pkg]: 'running' }))
-      globalToast.setMessage(`App Kill Error: ${(err as Error)?.message || 'Failed to kill application'}`)
+      globalToast.setMessage(`App Kill Error: ${errorMessage(err, 'Failed to kill application')}`)
       console.error('Failed to kill app:', err)
     }
   }
@@ -222,7 +228,7 @@ export const WebInspectorScreen = observer(() => {
         URL.revokeObjectURL(downloadUrl)
       }
     } catch (error) {
-      globalToast.setMessage(`Download Error: ${(error as Error)?.message || 'Failed to download asset'}`)
+      globalToast.setMessage(`Download Error: ${errorMessage(error, 'Failed to download asset')}`)
       console.error('Failed to download asset:', error)
     }
   }
@@ -234,6 +240,7 @@ export const WebInspectorScreen = observer(() => {
         setConsoleLogs((prev) =>
           prev.concat([
             {
+              id: crypto.randomUUID(),
               method: 'command',
               timestamp: new Date().toISOString(),
               data: [command],
@@ -294,7 +301,7 @@ export const WebInspectorScreen = observer(() => {
           loadAssetsList()
         } catch (err: unknown) {
           setAppStates((prev) => ({ ...prev, [app.pkg]: 'idle' }))
-          globalToast.setMessage(`App Launch Error: ${(err as Error)?.message || 'Failed to launch application'}`)
+          globalToast.setMessage(`App Launch Error: ${errorMessage(err, 'Failed to launch application')}`)
           console.error('Failed to launch app:', err)
         }
       }

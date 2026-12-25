@@ -28,6 +28,10 @@ stf vnc-device \
 
 Для сервера без аутентификации удалите `VNC_PASSWORD` из окружения. `--device-url` и `--device-password` сохранены как имена параметров; `--vnc-host` и `--vnc-password` являются их псевдонимами. Хост — DNS-имя или IPv4/IPv6-адрес, без `vnc://` и номера порта.
 
+## Через API провайдера
+
+Вместо отдельного процесса на устройство можно попросить провайдер, запущенный с `--enable-api`, запустить `vnc-device` самому: `POST /api/v1/remote-devices` с `{"type": "vnc", "host": ..., "port": ..., "password": ...}`. Провайдер выделит порты из своего пула, перезапустит упавший процесс и остановит его по `DELETE`. Подробности в [PROVIDER_API.md](PROVIDER_API.md).
+
 ## Совместимость
 
 - RFB 3.3, 3.7 и 3.8 поверх TCP.
@@ -85,7 +89,7 @@ docker compose -f docker-compose-vnc-e2e.yaml down --volumes --remove-orphans
 
 ```sh
 node .build/bin/stf.mjs local --without-provider --public-ip 127.0.0.1
-node test/e2e/vnc/fake-rfb.mjs
+node test/e2e/vnc/fake-rfb.ts
 node .build/bin/stf.mjs vnc-device \
   --serial vnc-e2e --device-name 'VNC E2E Desktop' --device-os Linux \
   --vnc-host 127.0.0.1 --vnc-port 5905 --screen-port 7409 \

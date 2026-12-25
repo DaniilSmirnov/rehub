@@ -1,11 +1,12 @@
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useMemo } from 'react'
-import { createColumnHelper } from '@tanstack/react-table'
 
 import { TeamGroupsColumnIds } from '@/components/ui/settings-tabs/teams-tab/team-item/tabs/team-groups-table/types'
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
+import { requireString } from '@/lib/utils/validation.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { toSentenceCase } from '@/lib/utils/to-sentence-case.util'
 import { useAddGroupInTeam } from '@/lib/hooks/use-add-group-in-team.hook'
@@ -37,13 +38,13 @@ export const TeamGroupsTable = observer(() => {
     }))
   }, [teamItemService.groupsQueryResult.data, teamItemService.currentTeam.groups])
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<DataWithTeamStatus<GroupListResponseGroupsItem>>[]>(
     () => [
       columnHelper.accessor((row) => row.isInTeam, {
         id: TeamGroupsColumnIds.IS_IN_TEAM,
         sortingFn: isInTeamSorting,
         header: () => '',
-        cell: ({ getValue, row }) => {
+        cell: ({ row, getValue }) => {
           const { id: groupId } = row.original
           const teamId = teamItemService.currentTeam.id
 
@@ -83,13 +84,13 @@ export const TeamGroupsTable = observer(() => {
       }),
     ],
     [userGroupsData, addGroupInTeam, removeGroupFromTeam]
-  ) as ColumnDef<DataWithTeamStatus<GroupListResponseGroupsItem>>[]
+  )
 
   return (
     <TeamTable
       columns={columns}
       data={userGroupsData}
-      getRowId={(row) => row.id as string}
+      getRowId={(row) => requireString(row.id, 'group ID')}
       isDataLoading={isLoading}
       initialState={{
         sorting: [

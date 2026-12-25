@@ -163,6 +163,16 @@ export const classifyFrames = (
     frames: Frames,
     {routerPrepended}: {routerPrepended: boolean}
 ): ClassifiedFrames => {
+    if (frames.length > 32 || frames.reduce((n, frame) => n + frame.length, 0) > 8 * 1024 * 1024) {
+        throw new Error('ZMQ frame limits exceeded')
+    }
+    const offset = routerPrepended ? 1 : 0
+    const kind = frames[offset]?.toString()
+    const count = frames.length - offset
+    const minimum: Record<string, number> = {D: 4, R: 2, B: 3, E: 2, A: 2, I: 2, S: 1, H: 1}
+    if (kind === undefined || (minimum[kind] && count < minimum[kind])) {
+        throw new Error('Malformed ZMQ frames')
+    }
     const sender = routerPrepended ? frames[0] : null
     const message = routerPrepended ? frames.slice(1) : frames
     return {sender, kind: message[0].toString(), message}

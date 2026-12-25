@@ -1,3 +1,4 @@
+import {silentDevice} from '../../../support/silent-device.mjs'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {SilentDeviceDispatcher} from '../../../../lib/units/websocket/support/silent-device-dispatcher.js'
 import {Any} from '../../../../lib/wire/google/protobuf/any.js'
@@ -6,7 +7,7 @@ import {SilentDeviceSnapshot, type SilentDeviceEvent} from '../../../../lib/wire
 afterEach(() => vi.restoreAllMocks())
 const snapshot = (provider = 'p'): SilentDeviceEvent => ({providerName: provider, serial: 'same',
     context: {instanceId: 'instance', sequence: 1},
-    event: Any.pack({json: '{"serial":"same"}'}, SilentDeviceSnapshot)})
+    event: Any.pack({json: JSON.stringify(silentDevice({provider: {name: provider}}))}, SilentDeviceSnapshot)})
 
 describe('silent event dispatcher', () => {
     it('decodes once for matching sessions and skips all foreign devices', () => {

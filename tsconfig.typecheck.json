@@ -1,11 +1,23 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noImplicitAny": false,
+    "noImplicitAny": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "checkJs": false,
-    "allowJs": true
+    "allowJs": false
   },
-  "exclude": ["./lib/**/*.js", "./test/**"]
+  "exclude": [
+    "node_modules/**"
+  ],
+  "include": [
+    "lib/**/*.ts",
+    "lib/**/*.mts",
+    "bin/**/*.mts",
+    "scripts/**/*.mts",
+    "test/support/**/*.mts",
+    "test/support/**/*.ts",
+    "test/unit/**/*.ts",
+    "vitest.config.ts",
+    "test/e2e/ios/**/*.mts"
+  ]
 }

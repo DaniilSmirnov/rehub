@@ -1,4 +1,4 @@
-import {Transform} from './index.js'
+import { Transform } from './index.js'
 
 /**
  * Serialized HTML element structure
@@ -13,7 +13,7 @@ interface SerializedHTMLElement {
  * HTML element-like object for type checking
  */
 interface HTMLElementLike {
-    children: any
+    children: unknown
     innerHTML: string
     tagName: string
     attributes: ArrayLike<{ name: string; value: string }> & Iterable<{ name: string; value: string }>
@@ -51,11 +51,22 @@ const HTMLTransform: Transform = {
     type: 'HTMLElement',
 
     // Optimized HTML element detection
-    shouldTransform: (type: string, obj: any): obj is HTMLElementLike => {
-        return obj &&
-               obj.children &&
-               typeof obj.innerHTML === 'string' &&
-               typeof obj.tagName === 'string'
+    shouldTransform: (type: string, obj: unknown): obj is HTMLElementLike => {
+        if (typeof obj !== 'object' || obj === null || !('children' in obj) || !obj.children ||
+            !('innerHTML' in obj) || typeof obj.innerHTML !== 'string' ||
+            !('tagName' in obj) || typeof obj.tagName !== 'string' || !('attributes' in obj)) {return false}
+        const attributes = obj.attributes
+        if (typeof attributes !== 'object' || attributes === null || !(Symbol.iterator in attributes) ||
+            typeof attributes[Symbol.iterator] !== 'function' || !('length' in attributes) ||
+            typeof attributes.length !== 'number') {return false}
+        for (let index = 0; index < attributes.length; index++) {
+            const attribute: unknown = Reflect.get(attributes, index)
+            if (typeof attribute !== 'object' || attribute === null || !('name' in attribute) ||
+                typeof attribute.name !== 'string' || !('value' in attribute) || typeof attribute.value !== 'string') {
+                return false
+            }
+        }
+        return true
     },
 
     // Serialize HTML element to plain object

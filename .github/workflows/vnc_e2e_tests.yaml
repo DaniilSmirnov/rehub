@@ -29,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Generate isolated test bus secret
+        run: echo "ZMQ_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Build VNC test stack
         run: docker compose -f docker-compose-vnc-e2e.yaml build
       - name: Run VNC browser tests

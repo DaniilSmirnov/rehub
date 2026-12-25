@@ -155,6 +155,26 @@ describe('ADBObserver connect/disconnect', () => {
         ]))
     })
 
+    it('reports recovery of a stuck device even when its ADB state is unchanged', async() => {
+        connected.add('10.0.0.5:5555')
+        await observer.refresh()
+        const device = observer.getDevice('10.0.0.5:5555')!
+        device.isStuck = true
+        const updates: string[] = []
+        observer.on('update', recovered => updates.push(recovered.serial))
+        await expect(device.reconnect()).resolves.toBe(true)
+        expect(device.isStuck).toBe(false)
+        expect(updates).toEqual([device.serial])
+    })
+
+    it('does not reconnect a busy device when asked directly', async() => {
+        connected.add('10.0.0.5:5555')
+        await observer.refresh()
+        observer.setBusy('10.0.0.5:5555', true)
+        await expect(observer.getDevice('10.0.0.5:5555')!.reconnect()).resolves.toBe(false)
+        expect(server.commands).not.toContain('host:disconnect:10.0.0.5:5555')
+    })
+
     it('disconnects', async() => {
         connected.add('10.0.0.5:5555')
         await observer.disconnect('10.0.0.5', 5555)

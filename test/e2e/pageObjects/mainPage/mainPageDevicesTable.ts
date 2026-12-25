@@ -31,7 +31,7 @@ export class DeviceHubMainPageDevicesTable {
     }
 
     async useDevice(deviceSerial: string) {
-        let devicePage = new DeviceHubDevicePage(this.page, deviceSerial)
+        const devicePage = new DeviceHubDevicePage(this.page, deviceSerial)
         await this.devicesRows.locator(`a[href="#/control/${deviceSerial}"]:has(button:has-text("Use"))`).click();
         await devicePage.isPageDisplayed()
         return devicePage

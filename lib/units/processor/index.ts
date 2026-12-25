@@ -1,3 +1,6 @@
+import {errorMessage as formatCaughtError} from '../../util/validation.js'
+import { ProviderControlAnnounce } from '../../wire/provider-control.js'
+import { PROVIDER_CONTROL_SERIAL } from '../provider/diagnostics.js'
 //
 // processor: the mediator between the proxy (app side) and the devices.
 //
@@ -17,94 +20,35 @@
 // Pure routing decisions live in ProcessorRouting; presence lives in
 // PresenceTracker; this unit is the ZMQ I/O glue plus the ported dbapi handlers.
 //
-import Promise from 'bluebird'
-import {MessageType} from '@protobuf-ts/runtime'
-import logger from '../../util/logger.js'
-import wire from '../../wire/index.js'
-import wireutil from '../../wire/util.js'
+import { MessageType } from '@protobuf-ts/runtime'
 import db from '../../db/index.js'
 import dbapi from '../../db/models/all/index.js'
-import lifecycle from '../../util/lifecycle.js'
-import srv from '../../util/srv.js'
-import UserModel from '../../db/models/user/index.js'
 import DeviceModel from '../../db/models/device/index.js'
+import UserModel from '../../db/models/user/index.js'
+import { ownerAdbKeys } from '../../util/adbkeyutil.js'
+import {recordAudit} from '../../db/audit.js'
+import lifecycle from '../../util/lifecycle.js'
+import logger from '../../util/logger.js'
+import srv from '../../util/srv.js'
+import { DealerSocket,RouterSocket } from '../../util/zmqsocket.js'
+import { deviceKey,encodeAnnounce,encodeBroadcast,encodeDeviceFrame,encodeHello } from '../../wire/frame.js'
+import { Any } from '../../wire/google/protobuf/any.js'
+import wire from '../../wire/index.js'
+import wireutil from '../../wire/util.js'
 import {defaultStore as introductionStore, saveIntroducedDevice} from './device-introduction.js'
-import {RouterSocket, DealerSocket} from '../../util/zmqsocket.js'
-import {encodeDeviceFrame, encodeAnnounce, encodeBroadcast, encodeHello, deviceKey} from '../../wire/frame.js'
 import {Envelope} from '../../wire/wire.js'
-import {Any} from '../../wire/google/protobuf/any.js'
 import {ProcessorRouting} from './routing.js'
 import {PresenceTracker, type PresenceEvent} from './presence.js'
 import {SilentDevices} from './silent-devices.js'
 import {restoreDeviceOwner} from './owner-restore.js'
+import {DeviceHealth} from './health.js'
+import {Notifier, type NotifyOptions} from '../../util/notify.js'
+import {DEFAULT_HEALTH_POLICY, type HealthPolicy} from '../../util/device-health.js'
+import _ from 'lodash'
 import {storeAdbPublicKey} from './adb-public-key.js'
-import {ownerAdbKeys} from '../../util/adbkeyutil.js'
-import {
-    UserChangeMessage,
-    GroupChangeMessage,
-    DeviceGroupChangeMessage,
-    GroupUserChangeMessage,
-    DeviceHeartbeatMessage,
-    DeviceLogMessage,
-    TransactionProgressMessage,
-    TransactionDoneMessage,
-    TransactionTreeMessage,
-    InstallResultMessage,
-    DeviceLogcatEntryMessage,
-    TemporarilyUnavailableMessage,
-    UpdateRemoteConnectUrl,
-    InstalledApplications,
-    DeviceIntroductionMessage,
-    InitializeIosDeviceState,
-    DevicePresentMessage,
-    DeviceAbsentMessage,
-    DeviceStatusMessage,
-    DeviceReadyMessage,
-    JoinGroupByAdbFingerprintMessage,
-    AdbPublicKeyMessage,
-    JoinGroupByVncAuthResponseMessage,
-    ConnectStartedMessage,
-    ConnectStoppedMessage,
-    JoinGroupMessage,
-    LeaveGroupMessage,
-    GroupMessage,
-    DeviceIdentityMessage,
-    AirplaneModeEvent,
-    BatteryEvent,
-    DeviceBrowserMessage,
-    ConnectivityEvent,
-    PhoneStateEvent,
-    RotationEvent,
-    CapabilitiesMessage,
+import { AdbPublicKeyMessage, AirplaneModeEvent, BatteryEvent, CapabilitiesMessage, ConnectivityEvent, ConnectStartedMessage, ConnectStoppedMessage, DeleteDevice, DeviceAbsentMessage, DeviceBrowserMessage, DeviceGetIsInOrigin, DeviceGroupChangeMessage, DeviceHeartbeatMessage, DeviceIdentityMessage, DeviceIntroductionMessage, DeviceIosIntroductionMessage, DeviceLogcatEntryMessage, DeviceLogMessage, DevicePresentMessage, DeviceReadyMessage, DeviceRegisteredMessage, DeviceStatusMessage, DeviceTypeMessage, GetDeadDevices, GetPresentDevices, GetServicesAvailabilityMessage, GroupChangeMessage, GroupMessage, GroupUserChangeMessage, InitializeIosDeviceState, InstalledApplications, InstallResultMessage, JoinGroupByAdbFingerprintMessage, JoinGroupByVncAuthResponseMessage, JoinGroupMessage, LeaveGroupMessage, PhoneStateEvent, ResolveAdbPortRequest, ResolveAdbPortResponse, RotationEvent, SdkIosVersion, SizeIosDevice, TemporarilyUnavailableMessage, TransactionDoneMessage, TransactionProgressMessage, TransactionTreeMessage, UpdateIosDevice, UpdateRemoteConnectUrl, UserChangeMessage } from '../../wire/wire.js'
 
-    UpdateIosDevice,
-    SdkIosVersion,
-    SizeIosDevice,
-    DeviceTypeMessage,
-    DeleteDevice,
-    GetServicesAvailabilityMessage,
-    DeviceRegisteredMessage,
-    GetPresentDevices,
-    DeviceGetIsInOrigin,
-    GetDeadDevices,
-    DeviceIosIntroductionMessage,
-    ResolveAdbPortRequest,
-    ResolveAdbPortResponse,
-} from '../../wire/wire.js'
 
-interface Options {
-    name: string
-    endpoints: {
-        // proxy DEALER endpoint(s) to connect to (SRV-resolvable).
-        proxy: string[]
-        // ROUTER bind address for devices/providers.
-        deviceRouter: string
-    }
-    heartbeatTimeout: number
-    publicIp: string
-    // Hand a device that disappeared while in use back to its owner when it returns
-    autoRestoreOwner?: boolean
-}
 
 // wireutil.pack/envelope return a Uint8Array; the ZMQ layer wants Buffer.
 const buf = (u: Uint8Array): Buffer => Buffer.from(u)
@@ -121,14 +65,29 @@ const parseDeviceKey = (identity: Buffer, remember = true): {providerName: strin
     const parsed = sep < 0
         ? {providerName: '', serial: s}
         : {providerName: s.slice(0, sep), serial: s.slice(sep + 1)}
-    if (remember) _deviceKeyCache.set(s, parsed)
+    if (remember) {_deviceKeyCache.set(s, parsed)}
     return parsed
 }
 
-const dropDeviceKey = (identity: Buffer) => {
-    _deviceKeyCache.delete(identity.toString())
-}
 
+
+
+interface Options {
+    name?: string
+    endpoints: {
+        // proxy DEALER endpoint(s) to connect to (SRV-resolvable).
+        proxy: string[]
+        // ROUTER bind address for devices/providers.
+        deviceRouter: string
+    }
+    heartbeatTimeout: number
+    publicIp: string
+    // Hand a device that disappeared while in use back to its owner when it returns
+    autoRestoreOwner?: boolean
+    // Automatic quarantine limits; a limit of 0 turns its rule off
+    health?: Partial<HealthPolicy>
+    notify?: NotifyOptions
+}
 
 export default db.ensureConnectivity(async(options: Options) => {
     const log = logger.createLogger('processor')
@@ -142,15 +101,29 @@ export default db.ensureConnectivity(async(options: Options) => {
     // subset of departures, so it is logged where it can be checked
     log.info('Automatic owner restore is %s', options.autoRestoreOwner ? 'on' : 'off')
 
+    const healthPolicy: HealthPolicy = {...DEFAULT_HEALTH_POLICY, ..._.pickBy(options.health, (v) => typeof v === 'number')}
+    const notifier = new Notifier(options.notify ?? {}, async (serial) => {
+        const device = await DeviceModel.loadDeviceBySerial(serial)
+        return [device?.manufacturer, device?.marketName || device?.model].filter(Boolean).join(' ') || undefined
+    })
+    if (notifier.enabled) {
+        log.info('Device notifications are on')
+    }
+    const health = new DeviceHealth(healthPolicy, dbapi, (action, serial, reason) => {
+        notifier.notify({type: action === 'device.quarantine' ? 'device.quarantined' : 'device.quarantine_lifted', serial, reason})
+    })
+    log.info('Automatic quarantine: battery below %s%, temperature above %s°C (0 = off)',
+        String(healthPolicy.minBattery), String(healthPolicy.maxTemp))
+
     // Off by default: a device that disappears releases its owner. Turned on, every departure of a
     // device in use is treated as a reboot it will come back from.
     const reserveOwner = async (serial: string) => {
-        if (!options.autoRestoreOwner) return
+        if (!options.autoRestoreOwner) {return}
         try {
             await dbapi.reserveDeviceOwner(serial)
         }
-        catch (err: any) {
-            log.error('Unable to reserve the owner of device "%s": %s', serial, err?.message)
+        catch (err: unknown) {
+            log.error('Unable to reserve the owner of device "%s": %s', serial, formatCaughtError(err))
         }
     }
 
@@ -184,8 +157,8 @@ export default db.ensureConnectivity(async(options: Options) => {
                 })
             )
         }
-        catch (err: any) {
-            log.fatal('Unable to connect to proxy endpoint %s', err?.message)
+        catch (err: unknown) {
+            log.fatal('Unable to connect to proxy endpoint %s', formatCaughtError(err))
             lifecycle.fatal()
         }
     }))
@@ -193,19 +166,23 @@ export default db.ensureConnectivity(async(options: Options) => {
     // (Re)announce every known provider up to the proxy. Providers are otherwise
     // announced once each, when first learned — NOT on every heartbeat — so this
     // bulk re-announce is what a restarted proxy relies on to relearn them.
-    const announce = () => {
-        for (const send of routing.announceFrames()) {
-            proxyDealer.send(send.frames).catch((err: any) =>
-                log.warn('Announce failed: %s', err?.message))
+    let announcing = false
+    const announce = async () => {
+        if (announcing) {return}
+        announcing = true
+        try {
+            for (const send of routing.announceFrames()) {
+                await proxyDealer.send(send.frames).catch((err) =>
+                    log.warn('Announce failed: %s', err?.message))
+            }
         }
+        finally { announcing = false }
     }
 
-    // Identify ourselves to the proxy as a processor, exactly once. This is the
-    // only way the proxy can tell a processor apart from an app-side unit, so it
-    // can elect the first processor to connect and hand it the startup INIT. It
-    // carries no state and is never repeated.
+    // Idempotently identify ourselves so the proxy can elect one processor
+    // for startup reconciliation. Repeated HELLOs do not repeat the sweep.
     const hello = () => {
-        proxyDealer.send(encodeHello()).catch((err: any) =>
+        proxyDealer.send(encodeHello()).catch((err) =>
             log.warn('Hello to proxy failed: %s', err?.message))
     }
 
@@ -219,7 +196,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     const sendToDevice = (identity: Buffer, envelope: Uint8Array) => {
         const {providerName, serial} = parseDeviceKey(identity, false)
         const frames = encodeDeviceFrame(providerName, serial, buf(envelope))
-        deviceRouter.send([identity, ...frames]).catch((err: any) =>
+        deviceRouter.send([identity, ...frames]).catch((err) =>
             log.warn('Undeliverable to device %s: %s', identity.toString(), err?.message))
     }
 
@@ -227,7 +204,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     // fans it out to the registered broadcast receivers (websocket, log, ...).
     const sendToApp = (envelope: Uint8Array) => {
         proxyDealer.send(encodeBroadcast(buf(envelope)))
-            .catch((err: any) => log.warn('Broadcast to app failed: %s', err?.message))
+            .catch((err) => log.warn('Broadcast to app failed: %s', err?.message))
     }
 
     const silentDevices = new SilentDevices(options.heartbeatTimeout, sendToApp, undefined, (providerName, serial) => {
@@ -235,7 +212,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         const key = deviceKey(providerName, serial)
         sweptKeys.delete(key)
         _deviceKeyCache.delete(key)
-        if (routing.learnProvider(providerName)) announceProvider(providerName)
+        if (routing.learnProvider(providerName)) {announceProvider(providerName)}
     })
 
     lifecycle.observe(() => silentDevices.close())
@@ -279,6 +256,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             return
         }
         log.info('Reaping device "%s" due to heartbeat timeout', event.serial)
+        notifier.notify({type: 'device.absent', serial: event.serial})
 
         const now = Date.now()
         reserveOwner(event.serial).then(() => dbapi.setDeviceAbsent(event.serial, now))
@@ -316,7 +294,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         for (const device of stale) {
             const providerName = device.provider?.name ?? ''
             // The DB read may finish after this address has already introduced a silent worker.
-            if (silentDevices.has(providerName, device.serial)) continue
+            if (silentDevices.has(providerName, device.serial)) {continue}
             sweptKeys.add(deviceKey(providerName, device.serial))
             // silent: we are NOT claiming these devices, so no 'present'
             // broadcast. time = startedAt so they all expire together exactly one
@@ -338,7 +316,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             sweptFlush = null
             const batch = sweptBatch
             sweptBatch = []
-            flushSweptAbsent(batch).catch((err: any) =>
+            flushSweptAbsent(batch).catch((err) =>
                 log.error('Startup presence sweep failed: %s', err?.message || err))
         })
     }
@@ -348,10 +326,10 @@ export default db.ensureConnectivity(async(options: Options) => {
         // presence STILL predates our boot. If another processor adopted it, the
         // introduction bumped presenceChangedAt past the cutoff — leave it alone.
         const stillStale = await DeviceModel.loadDevicesPresentBefore(new Date(startedAt))
-        const stillStaleSerials = new Set(stillStale.map((d: any) => d.serial))
+        const stillStaleSerials = new Set(stillStale.map((d) => d.serial))
 
         for (const {serial, providerName} of batch) {
-            if (silentDevices.has(providerName, serial)) continue
+            if (silentDevices.has(providerName, serial)) {continue}
             if (!stillStaleSerials.has(serial)) {
                 log.info('Device "%s" was adopted by another processor, leaving it present', serial)
                 continue
@@ -389,13 +367,13 @@ export default db.ensureConnectivity(async(options: Options) => {
     type DeviceHandler<T extends object> = (ctx: DeviceContext, message: T) => void | PromiseLike<void>
 
     // Handlers that only forward the inbound Envelope verbatim to the app side.
-    const forwardToApp: DeviceHandler<any> = (ctx) => sendToApp(ctx.data)
+    const forwardToApp: DeviceHandler<object> = (ctx) => sendToApp(ctx.data)
 
     // Register a handler keyed by its protobuf type url, plus its MessageType so
     // we can decode the payload once per message.
-    const handlers = new Map<string, {type: MessageType<any>; handle: DeviceHandler<any>}>()
+    const handlers = new Map<string, {type: MessageType<object>; handle: (ctx: DeviceContext, message: Any) => unknown}>()
     const on = <T extends object>(type: MessageType<T>, handle: DeviceHandler<T>) => {
-        handlers.set(Any.typeNameToUrl(type.typeName), {type, handle})
+        handlers.set(Any.typeNameToUrl(type.typeName), {type, handle: (ctx, message) => handle(ctx, Any.unpack(message, type))})
     }
 
     on(UserChangeMessage, forwardToApp)
@@ -444,12 +422,13 @@ export default db.ensureConnectivity(async(options: Options) => {
         dbapi.initializeIosDeviceState(options.publicIp, message)
     })
     on(DevicePresentMessage, async (ctx, message) => {
-        await dbapi.setDevicePresent(message.serial, message.presenceChangedAt)
+        await dbapi.setDevicePresent(message.serial, message.presenceChangedAt ?? Date.now())
         sendToApp(ctx.data)
     })
     on(DeviceAbsentMessage, async (ctx, message) => {
+        notifier.notify({type: 'device.absent', serial: message.serial})
         await reserveOwner(message.serial)
-        await dbapi.setDeviceAbsent(message.serial, message.presenceChangedAt)
+        await dbapi.setDeviceAbsent(message.serial, message.presenceChangedAt ?? Date.now())
         sendToApp(ctx.data)
     })
     on(DeviceStatusMessage, (ctx, message) => {
@@ -461,17 +440,17 @@ export default db.ensureConnectivity(async(options: Options) => {
         ctx.sendToDevice(wireutil.envelope(new wire.ProbeMessage()))
         // Settled before the device is announced, so it is never offered to anyone else first
         await restoreDeviceOwner(device, {
-            loadUser: email => UserModel.loadUser(email) as Promise<any>,
+            loadUser: email => UserModel.loadUser(email),
             clearClaim: serial => dbapi.clearDeviceRestoreOwner(serial),
             join: (user, claim) => ctx.sendToDevice(wireutil.pack(GroupMessage, {
-                owner: {email: user.email, name: user.name, group: user.group},
+                owner: {email: user.email, name: user.name, group: user.group ?? ''},
                 timeout: claim.timeout || undefined,
                 usage: claim.usage || undefined,
                 requirements: [],
                 ...ownerAdbKeys(user.adbKeys)
             })),
             log
-        }).catch((err: any) =>
+        }).catch((err) =>
             log.error('Unable to restore the owner of device "%s": %s', message.serial, err?.message))
         sendToApp(ctx.data)
     })
@@ -486,8 +465,8 @@ export default db.ensureConnectivity(async(options: Options) => {
                 return
             }
             sendToApp(wireutil.pack(JoinGroupByAdbFingerprintMessage, message))
-        } catch (err: any) {
-            log.error('Unable to lookup user by ADB fingerprint "%s": %s', message.fingerprint, err?.message)
+        } catch (err: unknown) {
+            log.error('Unable to lookup user by ADB fingerprint "%s": %s', message.fingerprint, formatCaughtError(err))
         }
     })
     on(AdbPublicKeyMessage, async (_ctx, message) => {
@@ -495,8 +474,8 @@ export default db.ensureConnectivity(async(options: Options) => {
             if (await storeAdbPublicKey(UserModel, message)) {
                 log.info('Stored the ADB public key "%s" of "%s"', message.fingerprint, message.email)
             }
-        } catch (err: any) {
-            log.warn('Unable to store ADB public key "%s": %s', message.fingerprint, err?.message)
+        } catch (err: unknown) {
+            log.warn('Unable to store ADB public key "%s": %s', message.fingerprint, formatCaughtError(err))
         }
     })
     on(JoinGroupByVncAuthResponseMessage, async (ctx, message) => {
@@ -510,8 +489,8 @@ export default db.ensureConnectivity(async(options: Options) => {
                 return
             }
             sendToApp(wireutil.pack(JoinGroupByVncAuthResponseMessage, message))
-        } catch (err: any) {
-            log.error('Unable to lookup user by VNC auth response "%s": %s', message.response, err?.message)
+        } catch (err: unknown) {
+            log.error('Unable to lookup user by VNC auth response "%s": %s', message.response, formatCaughtError(err))
         }
     })
     on(ConnectStartedMessage, async (ctx, message) => {
@@ -523,13 +502,21 @@ export default db.ensureConnectivity(async(options: Options) => {
         sendToApp(ctx.data)
     })
     on(JoinGroupMessage, async (ctx, message) => {
-        await Promise.all([ // @ts-ignore
+        await Promise.all([
             dbapi.setDeviceState(message.serial, message),
             dbapi.sendEvent(`device_${message.usage || 'use'}`
                 , {}
                 , {deviceSerial: message.serial, userEmail: message.owner!.email, groupId: message.owner!.group}
                 , Date.now()
-            )
+            ),
+            recordAudit({
+                action: 'device.take',
+                source: 'processor',
+                actor: {email: message.owner!.email, name: message.owner!.name},
+                deviceSerial: message.serial,
+                groupId: message.owner!.group,
+                details: {usage: message.usage || 'use'},
+            })
         ])
         sendToApp(ctx.data)
     })
@@ -538,6 +525,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         // the owner is cleared
         if (message.reason === 'device_absent') {
             await reserveOwner(message.serial)
+            notifier.notify({type: 'device.lost_in_use', serial: message.serial, user: message.owner})
         }
         await Promise.all([
             dbapi.setDeviceState(message.serial, {owner: null, usage: null, timeout: 0}),
@@ -545,7 +533,15 @@ export default db.ensureConnectivity(async(options: Options) => {
                 , {}
                 , {deviceSerial: message.serial, userEmail: message.owner!.email, groupId: message.owner!.group}
                 , Date.now()
-            )
+            ),
+            recordAudit({
+                action: 'device.release',
+                source: 'processor',
+                actor: {email: message.owner!.email, name: message.owner!.name},
+                deviceSerial: message.serial,
+                groupId: message.owner!.group,
+                details: {reason: message.reason || undefined},
+            })
         ])
         sendToApp(ctx.data)
     })
@@ -564,6 +560,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     })
     on(BatteryEvent, (ctx, message) => {
         dbapi.setDeviceBattery(message.serial, message)
+        void health.onBattery(message.serial, message)
         sendToApp(ctx.data)
     })
     on(DeviceBrowserMessage, (ctx, message) => {
@@ -642,8 +639,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             sendToApp(envelope)
             return
         }
-        const message = Any.unpack(decoded.message!, entry.type)
-        Promise.resolve(entry.handle(ctx, message)).catch((err: any) =>
+        Promise.resolve(entry.handle(ctx, decoded.message!)).catch((err) =>
             log.error('Handler for %s failed: %s', entry.type.typeName, err?.message || err))
     }
 
@@ -686,17 +682,17 @@ export default db.ensureConnectivity(async(options: Options) => {
     // Send a single [A, providerName] up to the proxy. Idempotent on the proxy.
     const announceProvider = (providerName: string) => {
         proxyDealer.send(encodeAnnounce(providerName))
-            .catch((err: any) => log.warn('Announce failed: %s', err?.message))
+            .catch((err) => log.warn('Announce failed: %s', err?.message))
     }
 
     // Inbound from devices (ROUTER): routing decisions in ProcessorRouting.
     //   via 'dealer'  -> reply headed up to the proxy, forward as-is;
     //   via 'consume' -> device event, decode + dispatch locally.
-    deviceRouter.on('frames', (frames: Buffer[]) => {
+    deviceRouter.on('frames', (frames) => {
         try {
             for (const send of routing.routeFromDevice(frames)) {
                 if (send.via === 'dealer') {
-                    proxyDealer.send(send.frames).catch((err: any) =>
+                    proxyDealer.send(send.frames).catch((err) =>
                         log.warn('Reply to app failed: %s', err?.message))
                 }
                 else if (send.via === 'consume' && send.sender) {
@@ -704,8 +700,8 @@ export default db.ensureConnectivity(async(options: Options) => {
                 }
             }
         }
-        catch (err: any) {
-            log.error('Device routing error: %s', err?.message || err)
+        catch (err: unknown) {
+            log.error('Device routing error: %s', formatCaughtError(err) || err)
         }
     })
 
@@ -717,6 +713,14 @@ export default db.ensureConnectivity(async(options: Options) => {
         // dispatch below.
         const decoded = Envelope.fromBinary(envelope)
         const typeUrl = decoded.message?.typeUrl
+
+        if (typeUrl === Any.typeNameToUrl(ProviderControlAnnounce.typeName)) {
+            const {providerName, serial} = parseDeviceKey(senderId, false)
+            if (serial === PROVIDER_CONTROL_SERIAL && routing.learnProvider(providerName)) {
+                announceProvider(providerName)
+            }
+            return
+        }
 
         if (decoded.silentEvent) {
             const {providerName, serial} = parseDeviceKey(senderId, false)
@@ -739,11 +743,11 @@ export default db.ensureConnectivity(async(options: Options) => {
     }
 
     // Inbound from the proxy (DEALER): [kind, ...] — device-directed commands.
-    proxyDealer.on('frames', (frames: Buffer[]) => {
+    proxyDealer.on('frames', (frames) => {
         try {
             for (const send of routing.routeFromProxy(frames)) {
                 if (send.via === 'router' && send.target) {
-                    deviceRouter.send([send.target, ...send.frames]).catch((err: any) =>
+                    deviceRouter.send([send.target, ...send.frames]).catch((err) =>
                         log.warn('Undeliverable to %s: %s', send.target!.toString(), err?.message))
                 }
                 else if (send.via === 'init') {
@@ -754,13 +758,13 @@ export default db.ensureConnectivity(async(options: Options) => {
                         log.warn('Ignoring INIT with unparseable timestamp "%s"', send.frames[0]?.toString())
                         continue
                     }
-                    runStartupSweep(proxyStartedAt).catch((err: any) =>
+                    runStartupSweep(proxyStartedAt).catch((err) =>
                         log.error('Startup presence sweep failed: %s', err?.message || err))
                 }
             }
         }
-        catch (err: any) {
-            log.error('Proxy routing error: %s', err?.message || err)
+        catch (err: unknown) {
+            log.error('Proxy routing error: %s', formatCaughtError(err) || err)
         }
     })
 
@@ -775,21 +779,27 @@ export default db.ensureConnectivity(async(options: Options) => {
     // A restarted proxy starts with an empty routing table. Since providers are
     // announced only once (when first learned), reconnect replays both the full
     // provider set and HELLO so the new proxy can elect an INIT recipient.
-    proxyDealer.watchReconnect().on('reconnect', () => {
+    proxyDealer.watchReconnect({includeInitial: true}).on('reconnect', () => {
         log.info('Reconnected to the proxy, replaying announcements')
         announce()
         hello()
     })
 
+    // Periodically repair idempotent control state after a failed send. User
+    // commands are never retried automatically.
+    const controlRefresh = setInterval(() => { void announce(); hello() }, 10000)
+    controlRefresh.unref?.()
+
     const shutdown = () => {
+        clearInterval(controlRefresh)
         silentDevices.close()
         presence.stop()
         ;[deviceRouter, proxyDealer].forEach((sock) => {
             try {
                 sock.close()
             }
-            catch (err: any) {
-                log.error('Error while closing socket "%s"', err?.message)
+            catch (err: unknown) {
+                log.error('Error while closing socket "%s"', formatCaughtError(err))
             }
         })
     }

@@ -1,8 +1,8 @@
-import crypto from 'crypto'
 import syrup from '@devicefarmer/stf-syrup'
+import crypto from 'crypto'
 import wireutil from '../../../wire/util.js'
+import { DeviceReadyMessage } from "../../../wire/wire.js"
 import transport from '../support/transport.js'
-import {DeviceReadyMessage} from "../../../wire/wire.js"
 
 export default syrup.serial()
     .dependency(transport)

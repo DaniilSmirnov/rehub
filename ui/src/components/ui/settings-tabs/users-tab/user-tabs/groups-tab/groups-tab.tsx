@@ -1,7 +1,6 @@
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useMemo } from 'react'
-import { createColumnHelper } from '@tanstack/react-table'
 
 import { UserGroupsColumnIds } from '@/components/ui/settings-tabs/users-tab/user-tabs/groups-tab/types'
 import {
@@ -11,6 +10,8 @@ import {
 } from '@/components/ui/settings-tabs/groups-tab/group-item/tabs/group-table'
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 
+import { createTypedColumnHelper as createColumnHelper } from '@/lib/utils/typed-column-helper.util'
+import { requireString } from '@/lib/utils/validation.util'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { useRemoveUserFromGroup } from '@/lib/hooks/use-remove-user-from-group.hook'
 import { useAddUserInGroup } from '@/lib/hooks/use-add-user-in-group.hook'
@@ -43,13 +44,13 @@ export const GroupsTab = observer(({ email }: GroupsTabProps) => {
     }))
   }, [groupSettingsService.groupsQueryResult.data, email])
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<DataWithGroupStatus<GroupListResponseGroupsItem>>[]>(
     () => [
       columnHelper.accessor((row) => row.isInGroup, {
         id: UserGroupsColumnIds.IS_IN_GROUP,
         sortingFn: isInGroupSorting,
         header: () => '',
-        cell: ({ getValue, row }) => {
+        cell: ({ row, getValue }) => {
           const { id: groupId } = row.original
 
           return (
@@ -91,13 +92,13 @@ export const GroupsTab = observer(({ email }: GroupsTabProps) => {
       }),
     ],
     [email, userGroupsData, addUsersInGroup, removeUsersFromGroup]
-  ) as ColumnDef<DataWithGroupStatus<GroupListResponseGroupsItem>>[]
+  )
 
   return (
     <GroupTable
       columns={columns}
       data={userGroupsData}
-      getRowId={(row) => row.id as string}
+      getRowId={(row) => requireString(row.id, 'group ID')}
       isDataLoading={isLoading}
       initialState={{
         sorting: [

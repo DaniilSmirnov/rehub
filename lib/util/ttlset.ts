@@ -33,7 +33,7 @@ class TTLSet extends EventEmitter {
     // Move `value` to the tail (freshest end) with a new timestamp, inserting
     // it if unknown. remove() nulls both links, so the item is always re-linked
     // from scratch; the list is kept ordered oldest-first (head) to newest (tail).
-    bump(value: string, time: number, flags?: any) {
+    bump(value: string, time: number, flags = 0) {
         const existing = this.mapping.get(value)
         const item = existing
             ? this.remove(existing)!
@@ -57,7 +57,7 @@ class TTLSet extends EventEmitter {
         this.scheduleCheck()
     }
 
-    drop(value: string, flags?: any) {
+    drop(value: string, flags = 0) {
         this._drop(this.mapping.get(value), flags)
     }
 
@@ -100,7 +100,7 @@ class TTLSet extends EventEmitter {
     }
 
     // Create a detached item; bump() links it into the list.
-    private create(value: string, flags: any) {
+    private create(value: string, flags = 0) {
         const item = new TTLItem(value, 0, null, null)
         this.mapping.set(value, item)
         if ((flags & TTLSet.SILENT) !== TTLSet.SILENT) {
@@ -109,7 +109,7 @@ class TTLSet extends EventEmitter {
         return item
     }
 
-    private _drop(item: TTLItem | undefined | null, flags?: any) {
+    private _drop(item: TTLItem | undefined | null, flags = 0) {
         if (item) {
             // If we are removing the current head the next-due deadline
             // changes; reset nextExpiry so scheduleCheck() recalculates it

@@ -7,6 +7,7 @@ vi.mock('../../../../lib/db/models/user/index.js', () => ({default: {getUsers: v
 vi.mock('../../../../lib/db/models/group/index.js', () => ({default: {getGroups: vi.fn(async() => [])}}))
 
 import {getMetrics} from '../../../../lib/units/api/controllers/metrics.js'
+import {apiRequest} from '../../support/api.js'
 
 const response = () => {
     const res: any = {status: vi.fn(), json: vi.fn(), send: vi.fn(), set: vi.fn(), setHeader: vi.fn()}
@@ -17,7 +18,7 @@ const response = () => {
 describe('GET /metrics', () => {
     it('is refused to a plain user', async() => {
         const res = response()
-        await getMetrics({user: {privilege: 'user'}}, res)
+        await getMetrics(apiRequest({user: {privilege: 'user'}}), res)
 
         expect(res.status).toHaveBeenCalledWith(403)
         expect(res.send).not.toHaveBeenCalled()
@@ -25,7 +26,7 @@ describe('GET /metrics', () => {
 
     it('serves the metrics to an administrator', async() => {
         const res = response()
-        await getMetrics({user: {privilege: 'admin'}}, res)
+        await getMetrics(apiRequest({user: {privilege: 'admin'}}), res)
 
         expect(res.status).toHaveBeenCalledWith(200)
         expect(res.set).toHaveBeenCalledWith('Content-Type', expect.stringContaining('text/plain'))

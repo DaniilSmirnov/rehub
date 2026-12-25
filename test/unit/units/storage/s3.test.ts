@@ -12,9 +12,12 @@ vi.mock('../../../../lib/db/api.js', () => ({
 import dbapi from '../../../../lib/db/api.js'
 import * as jwtutil from '../../../../lib/util/jwtutil.js'
 import {createApp} from '../../../../lib/units/storage/s3.js'
+import type {WithId} from 'mongodb'
+import type {UserDocument} from '../../../../lib/db/documents.js'
+import {partial} from '../../support/partial.js'
 
 const secret = 'secret'
-const user = {email: 'user@example.com', name: 'User', privilege: 'user'}
+const user = partial<WithId<UserDocument>>({email: 'user@example.com', name: 'User', privilege: 'user'})
 
 describe('S3 storage unit', () => {
     let server: Server

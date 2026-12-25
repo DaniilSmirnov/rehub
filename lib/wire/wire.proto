@@ -13,6 +13,8 @@ message Envelope {
   optional string channel = 3;
   optional SilentEventContext silentEvent = 4;
   optional SilentCommandContext silentCommand = 5;
+  // Unix epoch milliseconds; devices must not start an expired command.
+  optional double commandDeadline = 6;
 }
 
 message SilentEventContext {
@@ -776,6 +778,28 @@ enum RingerMode {
     SILENT = 0;
     VIBRATE = 1;
     NORMAL = 2;
+}
+
+// Emulated environment of an Android device; only the fields that are set change
+message DeviceEnvironmentMessage {
+  optional string timezone = 1;       // IANA id, or "auto" for the network time zone
+  optional string nightMode = 2;      // yes | no | auto
+  optional double latitude = 3;
+  optional double longitude = 4;
+  optional bool clearLocation = 5;
+  optional string appLocalePackage = 6;
+  optional string appLocales = 7;     // comma-separated BCP 47 tags; empty resets
+}
+
+// Records the screen with the device's own screenrecord, in segments of up to 3 minutes
+message ScreenRecordStartMessage {
+  optional uint32 bitRate = 1;        // bits per second
+  optional uint32 maxDuration = 2;    // seconds
+}
+
+// Stops the recording and uploads its segments; the reply body is {files: [{href, name}]}
+message ScreenRecordStopMessage {
+  required string jwt = 1;
 }
 
 message AirplaneSetMessage {

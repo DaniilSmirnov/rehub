@@ -10,7 +10,6 @@ import { DeviceControlStore } from '@/store/device-control-store'
 import { DeviceBySerialStore } from '@/store/device-by-serial-store'
 import { deviceConnectionRequired } from '@/config/inversify/decorators'
 
-import type { Manifest } from '@/types/manifest.type'
 import type { Device, ErrorResponse } from '@/generated/types'
 import type { ActivityOptions, ActivityOptionsSet, RunActivityArgs, SelectOption } from './types'
 import type { QueryObserverResult } from '@tanstack/react-query'
@@ -211,7 +210,6 @@ export class ApplicationInstallationService {
       if (!this.isAndroid) {
         return await this.deviceControlStore.install({
           href: this.href,
-          manifest: { application: { activities: {} } } as unknown as Manifest,
           launch: true,
           pkg,
         })

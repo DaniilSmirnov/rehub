@@ -1,6 +1,6 @@
 # Интерфейсы rehub: анализ и исправления
 
-Анализ: 12 декабря 2026. Подготовка PR и повторная проверка изолированной ветки на актуальном `develop`: 13 декабря 2026. Анализ исходного кода и локальных тестов; доступность и настройки работающего стенда не проверялись. Незавершённые изменения аудио и UI из исходной рабочей папки в PR не входят.
+Дата: 12 декабря 2026. Проверена текущая рабочая копия, включая существовавшие незакоммиченные изменения. Анализ исходного кода и локальных тестов; доступность и настройки работающего стенда не проверялись.
 
 ## Карта взаимодействий
 
@@ -8,7 +8,7 @@
 flowchart LR
     Client[Браузер / интеграция] -->|HTTP JSON| API[REST /api/v1]
     Client <-->|Socket.IO: команды и события| WS[WebSocket unit]
-    Client <-->|WebSocket: кадры| Screen[Device screen server]
+    Client <-->|WebSocket: кадры / звук| Screen[Device screen server]
     Client <-->|HTTP: файлы| Storage[Storage + APK/image plugins]
     CI[CI / оркестратор] -->|HTTP: remote-devices| Provider[Provider API]
     Provider -->|HTTP POST: события| Hook[Webhook consumer]
@@ -28,6 +28,7 @@ flowchart LR
 | Socket.IO, `/` | `input.*`, `device.*`, `shell.*`, `fs.*`, `group.*`; события изменений | `lib/units/websocket/index.ts`, `support/device-command-handlers.ts` |
 | Socket.IO, `/silent` | Адрес устройства `(provider, serial)` в handshake, отдельная аренда с instanceId/leaseId | `support/silent-session.ts`, `base-device/support/silent-runtime.ts` |
 | Экран Android/iOS/VNC | Обычный WebSocket, токен в subprotocol `access_token.<JWT>`; экран отделён от канала команд | `device`, `ios-device`, `vnc-device/plugins/screen/stream.*` |
+| Android audio | Отдельное WS-соединение `?audio=1`, PCM s16le, 48 кГц, stereo; только владелец | `device/plugins/screen/util/audio-relay.ts` |
 | Файлы | `/s/upload/:plugin`, `/s/download/:plugin` у temp storage, `/s/blob/:id/:name`; APK/image plugins | `lib/units/storage` |
 | Provider API | `/api/v1/remote-devices`: GET списка/устройства, POST подключения, DELETE отключения | `provider/remote-devices/api.ts` |
 | Webhooks | POST JSON: connected, connect_failed, ready, acquired, released, disconnected | `provider/remote-devices/webhooks.ts` |
@@ -35,7 +36,7 @@ flowchart LR
 | Прямое управление | Android ADB TCP bridge, iOS WDA HTTP proxy, Tizen SDB TCP, VNC | соответствующие device plugins |
 | Вход | OAuth2, OIDC, SAML, LDAP, mock; выдача общего подписанного токена | `lib/units/auth` |
 
-В OpenAPI описаны 60 путей и 98 HTTP-операций. `/swagger.json` входит в число путей, но не добавляет HTTP-операцию. Часть административных операций обозначена тегом `admin`. Provider API, Socket.IO, screen и storage не входят в этот контракт, поэтому генерация REST-клиента не даёт полного SDK системы.
+В OpenAPI описаны 60 путей и 98 HTTP-операций. `/swagger.json` входит в число путей, но не добавляет HTTP-операцию. Часть административных операций обозначена тегом `admin`. Provider API, Socket.IO, screen/audio и storage не входят в этот контракт, поэтому генерация REST-клиента не даёт полного SDK системы.
 
 ## Семантика команд и авторизации
 

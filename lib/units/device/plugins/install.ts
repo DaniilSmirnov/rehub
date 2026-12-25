@@ -1,28 +1,27 @@
+import {errorDetails} from '../../../util/validation.js'
+import {errorMessage as formatCaughtError, errorStack as caughtErrorStack} from '../../../util/validation.js'
+import syrup from '@devicefarmer/stf-syrup'
+import { Utils } from '@u4/adbkit'
 import fs from 'fs/promises'
 import util from 'util'
-import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
-import wireutil from '../../../wire/util.js'
 import * as promiseutil from '../../../util/promiseutil.js'
-import {Utils} from '@u4/adbkit'
-import adb from '../support/adb.js'
+import wireutil from '../../../wire/util.js'
+import { InstallMessage,InstallResultMessage,UninstallMessage } from '../../../wire/wire.js'
 import router from '../../base-device/support/router.js'
-import transport from '../../base-device/support/transport.js'
 import storage from '../../base-device/support/storage.js'
-import {InstallMessage, InstallResultMessage, UninstallMessage} from '../../../wire/wire.js'
+import transport from '../../base-device/support/transport.js'
+import adb from '../support/adb.js'
 
-interface InstallOptions {
-    serial: string
-    [key: string]: any
-}
+
 
 interface Manifest {
     package: string
     application: {
-        launcherActivities: any[]
-        [key: string]: any
+        launcherActivities: unknown[]
+        [key: string]: unknown
     }
-    [key: string]: any
+    [key: string]: unknown
 }
 
 export default syrup.serial()
@@ -30,16 +29,16 @@ export default syrup.serial()
     .dependency(router)
     .dependency(transport)
     .dependency(storage)
-    .define((options: InstallOptions, adb: any, router: any, transport: any, storage: any) => {
+    .define((options, adb, router, transport, storage) => {
         const log = logger.createLogger('device:plugins:install')
         const reply = wireutil.reply(options.serial)
 
-        router.on(InstallMessage, async (channel: string, message: any) => {
-            const manifest: Manifest = JSON.parse(message.manifest)
+        router.on(InstallMessage, async (channel, message) => {
+            const manifest: Manifest = JSON.parse(message.manifest ?? '{}')
             const pkg = manifest.package
             const installFlags: string[] = message.installFlags
             const isApi: boolean = message.isApi
-            const jwt: string = message.jwt
+            const jwt = message.jwt
 
             log.info('Installing package "%s" from "%s"', pkg, message.href)
 
@@ -54,7 +53,7 @@ export default syrup.serial()
 
             const pushApp = async (channel: string): Promise<string | undefined> => {
                 try {
-                    const {path, cleanup} = await storage.download(message.href, channel, jwt)
+                    const {path, cleanup} = await storage.download(message.href, channel, jwt ?? '')
                     const stats = await fs.stat(path)
 
                     log.info(`Downloaded file. Size: ${stats.size}`)
@@ -65,7 +64,7 @@ export default syrup.serial()
                         .push(path, target, 0o755)
 
                     let transferError: Error | undefined
-                    transfer.on('error', (error: Error) => transferError = error)
+                    transfer.on('error', (error) => transferError = error)
 
                     await transfer.waitForEnd()
                     if (transferError) {
@@ -92,12 +91,12 @@ export default syrup.serial()
 
                         return target
                     }
-                    catch (error: any) {
+                    catch (error: unknown) {
                         await cleanup()
-                        log.error(`Failed to verify pushed file: ${error?.message || error}`)
+                        log.error(`Failed to verify pushed file: ${formatCaughtError(error) || error}`)
                     }
                 }
-                catch (err: any) {
+                catch (err: unknown) {
                     log.error('Pushing file on device failed: %s', err)
                 }
             }
@@ -175,9 +174,9 @@ export default syrup.serial()
                         }
                     }
                 }
-                catch (err: any) {
+                catch (err: unknown) {
                     log.error('Error while installation \n')
-                    log.error(err)
+                    log.error(formatCaughtError(err))
                     throw err
                 }
             }
@@ -201,10 +200,10 @@ export default syrup.serial()
                     250
                 )
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 // Check for timeout-like errors
-                if (err?.name === 'TimeoutError' || err?.message?.includes('timeout')) {
-                    log.error('Installation of package "%s" failed: %s', pkg, err.stack)
+                if (errorDetails(err).name === 'TimeoutError' || formatCaughtError(err)?.includes('timeout')) {
+                    log.error('Installation of package "%s" failed: %s', pkg, caughtErrorStack(err))
                     transport.send([
                         channel,
                         reply.fail('INSTALL_ERROR_TIMEOUT')
@@ -220,7 +219,7 @@ export default syrup.serial()
             }
         })
 
-        router.on(UninstallMessage, async (channel: string, message: any) => {
+        router.on(UninstallMessage, async (channel, message) => {
             log.info('Uninstalling "%s"', message.packageName)
             try {
                 await adb.getDevice(options.serial).uninstall(message.packageName)
@@ -229,7 +228,7 @@ export default syrup.serial()
                     reply.okay('success')
                 ])
             }
-            catch (err: any) {
+            catch (err: unknown) {
                 log.error('Uninstallation failed: %s', err)
                 transport.send([
                     channel,

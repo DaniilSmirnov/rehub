@@ -15,6 +15,7 @@ import {
 
 import { WarningModal } from '@/components/ui/modals'
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { DeviceAudioControl } from '@/components/ui/device-audio-control/device-audio-control'
 import { ScreenQualitySelector } from '@/components/ui/screen-quality-selector'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
@@ -111,6 +112,7 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         />
         <ConditionalRender conditions={[device?.platform === 'Android']}>
           <ScreenQualitySelector useNativeSlider={Boolean(onReturnToTab)} />
+          <DeviceAudioControl enabled={deviceBySerialStore.session.ready} url={device?.display?.url} />
         </ConditionalRender>
         <Button
           appearance='neutral'

@@ -18,10 +18,23 @@ You can watch a presentation about the original project at the Heisenbug 2024 co
 
 ## How to run
 Run `docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up` and a local production-like installation of DeviceHub will be launched on your computer. The nginx proxy listens on ports 80 and 443, so the UI is available at `https://localhost` (the certificate is self-signed). See [docker-compose-prod.yaml](./docker-compose-prod.yaml) for more information.
-And for MacOS you can use `docker compose -f docker-compose-macos.yaml --env-file scripts/variables.env up`. You also need adb server on host. Start it with `adb start-server`
+On macOS add the override file: `docker compose -f docker-compose-prod.yaml -f docker-compose-macos.yaml --env-file scripts/variables.env up`. Docker Desktop cannot pass USB devices into containers, so the provider uses the adb server on the host: start it with `adb start-server`.
 Note: some features require direct access to the provider instance from the browser, so if you are running the provider on a different machine - make sure you pass accessible url to the --public-ip or configure location properly
 
 If you also want to add an iOS device see [this document](doc/ios-docs/ios-device.md)
+
+### Go device agent
+
+`rehub-agent` is a Go replacement for `stf provider`: one process per provider instead of one Node process per device. It speaks the same protocol, so it can replace the Node provider one provider at a time.
+
+- In Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml --env-file scripts/variables.env up -d` (Linux hosts with USB; the override uses the `adbd` container).
+- Android: `rehub-agent -connect-processor tcp://<processor>:7160 …`, with the flags of `stf provider` (single dash).
+- iPhones: `rehub-agent ios …`, with the flags of `stf ios-provider --ios-backend go-ios`.
+- It needs libzmq at run time (`libzmq5`, or `brew install zeromq`): ZeroMQ goes through cgo, because pure Go ZeroMQ has no CURVE.
+- Tizen devices and iPhones on the xcode backend (and simulators) stay on the Node units.
+- On a personal phone pass `-cleanup=false`, otherwise releasing the device uninstalls the apps installed during the session.
+
+Building, every flag, running next to `stf local` and what is not ported yet: [doc/go-agent.md](doc/go-agent.md).
 
 ## Features
 
@@ -86,7 +99,7 @@ However, we have addressed different issues and Common Vulnerabilities and Expos
 We welcome contributions to further enhance the security of the project.
 
 ### Internal message bus
-Units talk to each other over ZeroMQ (the proxy ROUTER on 7110, the processor ROUTER on 7160). Set the same `ZMQ_SECRET` environment variable for every unit, including providers on other hosts, to enable CURVE: traffic is encrypted and only units that know the secret can connect. Without it, anyone who can reach these ports can send commands to devices, so keep them closed to untrusted networks. For the docker-compose setups, uncomment `ZMQ_SECRET` in [scripts/variables.env](scripts/variables.env) and set your own value.
+Units talk to each other over ZeroMQ (the proxy ROUTER on 7110, the processor ROUTER on 7160). Set the same `ZMQ_SECRET` environment variable for every unit, including providers on other hosts, to enable CURVE: traffic is encrypted and only units that know the secret can connect. Without a secret, only loopback and local IPC/inproc endpoints are allowed. Network endpoints refuse to start. Set a random `ZMQ_SECRET` in [scripts/variables.env](scripts/variables.env) for Compose deployments; see [bus security and upgrade notes](doc/ZEROMQ_SECURITY.ru.md).
 
 
 ## Building
@@ -228,7 +241,7 @@ stf local --need-scrcpy
 
 - The browser decodes the stream with WebCodecs: a recent Chrome, Edge, Safari or Firefox, over HTTPS (or `localhost`).
 - `--scrcpy-bit-rate` sets the video bit rate at quality 80, the top of the quality slider (default 4 Mbit/s); lower qualities scale it down, and changing the quality restarts the stream. `--screen-frame-rate` caps the frame rate.
-- The Docker image ships the scrcpy server. Elsewhere, download it once with `node scripts/fetch-scrcpy-server.mjs`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
+- The Docker image ships the scrcpy server. Elsewhere, download it once with `node --import tsx scripts/fetch-scrcpy-server.mts`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
 
 ## Testing
 
@@ -247,3 +260,26 @@ If you still have questions try to [![Ask DeepWiki](https://deepwiki.com/badge.s
 For licensing information, please see [LICENSE](LICENSE).
 
 Copyright © 2024 V Kontakte LLC. Licensed under the Apache License 2.0 (see the [LICENSE](LICENSE) file for the full list of copyright holders).
+
+### Android device audio
+
+The Android device toolbar has a **Listen to device** button. It starts a separate,
+shared audio-only scrcpy session on demand; enabling audio does not restart video
+and also works when the screen uses minicap. Only the device session owner can
+listen. Muting, leaving the page, hiding the browser tab, or ending/changing the
+device lease stops playback and releases capture when the last listener leaves.
+
+The provider must have the bundled scrcpy server available (see above). Android
+11 or newer is required; unlock Android 11 before enabling audio. Device/app audio
+capture restrictions still apply; call audio is not guaranteed. The `output` source
+redirects captured playback away from the phone's speaker while capture is active.
+iOS audio and forwarding microphone audio to the device are not implemented here.
+
+Audio travels through an authenticated WebSocket at the display URL with
+`audio=1`, using the same access-token subprotocol as video. After `auth_success`,
+`audio_start` announces `pcm-s16le`, 48000 Hz, two interleaved channels. Each binary
+message contains complete PCM frames. Web Audio plays it after the user's click;
+no browser audio-codec extension is needed. PCM costs approximately 1.54 Mbit/s
+per listener before transport overhead. Playback queues are bounded and slow
+listeners are disconnected instead of accumulating delayed audio. Audio has its
+own playback clock and is not precisely synchronized with screen video.

@@ -7,7 +7,8 @@ import type { ReactNode } from 'react'
 
 export const LOCAL_STORAGE_THEME_KEY = 'theme'
 
-const defaultTheme = (localStorage.getItem(LOCAL_STORAGE_THEME_KEY) as Theme) ?? 'system'
+const storedTheme = localStorage.getItem(LOCAL_STORAGE_THEME_KEY)
+const defaultTheme: Theme = storedTheme === 'dark' || storedTheme === 'light' ? storedTheme : 'system'
 
 type ThemeProviderProps = {
   children: ReactNode

@@ -61,15 +61,17 @@ services:
         condition: service_healthy
     ports:
       - "7100:7100"
-      - "7110:7110"
       - "7400-7500:7400-7500"
     environment:
       - TZ=America/Los_Angeles
       - MONGODB_PORT_27017_TCP=mongodb://mongo1:27017
       - STF_ADMIN_EMAIL=administrator@fakedomain.com
       - STF_ADMIN_NAME=administrator
+      - ZMQ_SECRET=${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
       # Stream screens with scrcpy (H.264): test/e2e/tests/device-stream.spec.ts checks it
       - DH_NEED_SCRCPY=true
+      # main.spec.ts creates fake devices through GET /api/v1/devices/fake
+      - DH_ALLOW_FAKE_DEVICES=true
     command: stf local --adb-host emulator --public-ip localhost --provider-min-port 7400 --provider-max-port 7500
     healthcheck:
       test: ["CMD", "curl", "-f", "http://devicehub:7100/auth/contact"]

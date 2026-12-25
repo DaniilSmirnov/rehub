@@ -1,3 +1,4 @@
+import {errorMessage as formatCaughtError} from '../util/validation.js'
 //
 // The device-side transport for the ROUTER/DEALER protocol.
 //
@@ -25,39 +26,30 @@
 // correlationId and uses it when the plugin replies. An unknown correlationId
 // is dropped.
 //
-import {EventEmitter} from 'events'
-import {InactivityMonitor} from '../util/inactivity-monitor.js'
+import { EventEmitter } from 'events'
+import { SilentDeviceRuntime } from '../units/base-device/support/silent-runtime.js'
+import { InactivityMonitor } from '../util/inactivity-monitor.js'
 import logger from '../util/logger.js'
-import type {DealerSocket} from '../util/zmqsocket.js'
-import {KIND, CORRELATION_PREFIX, encodeEvent, encodeReply, classifyFrames} from './frame.js'
-import {
-    Envelope,
-    DescribeSilentDevice,
-    AcquireSilentDevice,
-    ReleaseSilentDevice,
-    SilentDeviceSnapshot,
-    DeviceRegisteredMessage,
-    ProbeMessage,
-    GroupMessage,
-    UngroupMessage
-} from './wire.js'
-import {Any} from './google/protobuf/any.js'
+import type { DealerSocket } from '../util/zmqsocket.js'
+import { classifyFrames,CORRELATION_PREFIX,encodeEvent,encodeReply,KIND } from './frame.js'
+import { Any } from './google/protobuf/any.js'
 import wireutil from './util.js'
-import {SilentDeviceRuntime} from '../units/base-device/support/silent-runtime.js'
+import {
+AcquireSilentDevice,
+DescribeSilentDevice,
+DeviceRegisteredMessage,
+Envelope,
+GroupMessage,
+ProbeMessage,
+ReleaseSilentDevice,
+SilentDeviceSnapshot,
+UngroupMessage
+} from './wire.js'
 
-// Envelope.channel is proto field 3, wire type 2 (LEN): tag = (3 << 3) | 2 = 0x1a.
-// Appending this field to an existing Envelope binary injects the channel without a
-// full decode/encode round-trip. Proto optional-string last-occurrence-wins semantics
-// make appending safe when a channel is already present.
-// All correlationIds (txn_<uuid>) are well under 128 bytes — single-byte varint length.
-const CHANNEL_TAG = 0x1a
-
+// Append just the protobuf channel field. Last-occurrence-wins semantics
+// preserve the payload without decoding it, including multi-byte string lengths.
 function injectChannelField(envelope: Buffer, channel: string): Buffer {
-    const bytes = Buffer.from(channel, 'utf8')
-    const header = Buffer.allocUnsafe(2)
-    header[0] = CHANNEL_TAG
-    header[1] = bytes.length
-    return Buffer.concat([envelope, header, bytes])
+    return Buffer.concat([envelope, Buffer.from(Envelope.toBinary({channel}))])
 }
 
 const log = logger.createLogger('wire:device-transport')
@@ -70,6 +62,7 @@ export interface DeviceWireOptions {
     ttl?: number
     // Injectable clock for testing.
     clock?: () => number
+    maxPendingCommands?: number
 }
 
 export interface InboundCommand {
@@ -86,19 +79,21 @@ interface PendingReplyPath {
     // The correlationId (Envelope.channel of the inbound command) — cached here
     // so reply() never needs to decode the reply envelope again.
     correlationId: string
-    // When this entry was recorded (for TTL sweeping).
-    at: number
+    // Keep deduplication at least until the command deadline, even for long jobs.
+    expiresAt: number
 }
 
 const DEFAULT_TTL = 5 * 60 * 1000 // 5 minutes: longer than any transaction.
 
 export class DeviceWire {
+    private maxPendingCommands: number
     private ttl: number
     private clock: () => number
     // correlationId -> the reply-path of the command that carried it.
     private replyPaths = new Map<string, PendingReplyPath>()
 
     constructor(options: DeviceWireOptions = {}) {
+        this.maxPendingCommands = options.maxPendingCommands ?? 10000
         this.ttl = options.ttl ?? DEFAULT_TTL
         this.clock = options.clock ?? Date.now
     }
@@ -106,12 +101,25 @@ export class DeviceWire {
     // Record an inbound command's reply-path and return the (channel, envelope)
     // for the plugin layer. Framing: [D, providerName, serial, ...replyPath, envelope].
     // The reply-path is everything between the serial frame and the body.
-    receiveCommand(frames: Buffer[]): InboundCommand {
+    receiveCommand(frames: Buffer[]): InboundCommand | null {
         const envelope = frames[frames.length - 1]
         const replyPath = frames.slice(3, frames.length - 1)
-        const channel = Envelope.fromBinary(envelope).channel ?? ''
+        const decoded = Envelope.fromBinary(envelope)
+        const channel = decoded.channel ?? ''
+        const now = this.clock()
+        if (decoded.commandDeadline !== undefined &&
+            (!Number.isFinite(decoded.commandDeadline) || decoded.commandDeadline <= now)) {return null}
+        if (channel.startsWith(CORRELATION_PREFIX)) {
+            // Never execute the same transaction twice within the retention window.
+            if (this.replyPaths.has(channel)) {return null}
+            if (this.replyPaths.size >= this.maxPendingCommands) {
+                this.sweep()
+                if (this.replyPaths.size >= this.maxPendingCommands) {return null}
+            }
+        }
         if (channel) {
-            this.replyPaths.set(channel, {replyPath, correlationId: channel, at: this.clock()})
+            if (!this.replyPaths.has(channel) && this.replyPaths.size >= this.maxPendingCommands) {return null}
+            this.replyPaths.set(channel, {replyPath, correlationId: channel, expiresAt: Math.max(now + this.ttl, decoded.commandDeadline ?? 0)})
         }
         return {channel, envelope}
     }
@@ -140,9 +148,9 @@ export class DeviceWire {
     // Drop reply-paths older than the TTL so the map cannot grow without bound
     // (a command whose reply never came would otherwise leak).
     sweep() {
-        const cutoff = this.clock() - this.ttl
+        const now = this.clock()
         for (const [channel, pending] of this.replyPaths) {
-            if (pending.at < cutoff) {
+            if (pending.expiresAt < now) {
                 this.replyPaths.delete(channel)
             }
         }
@@ -185,12 +193,12 @@ export class DeviceTransport extends EventEmitter {
                 inactivity, silentOptions.inactivityTimeout ?? 0, silentOptions.hideHeader ?? false)
         }
 
-        this.dealer.on('frames', (frames: Buffer[]) => {
+        this.dealer.on('frames', (frames) => {
             try {
                 this.onFrames(frames)
             }
-            catch (err: any) {
-                log.error('Inbound framing error: %s', err?.message || err)
+            catch (err: unknown) {
+                log.error('Inbound framing error: %s', formatCaughtError(err) || err)
             }
         })
 
@@ -206,7 +214,9 @@ export class DeviceTransport extends EventEmitter {
         // The device DEALER has already stripped any identity frame.
         const {kind} = classifyFrames(frames, {routerPrepended: false})
         if (kind === KIND.DEVICE) {
-            const {channel, envelope} = this.wire.receiveCommand(frames)
+            const command = this.wire.receiveCommand(frames)
+            if (!command) {return}
+            const {channel, envelope} = command
             const decoded = Envelope.fromBinary(envelope)
             if (decoded.message && Any.contains(decoded.message, DescribeSilentDevice)) {
                 void this.handleSilent(channel, decoded)
@@ -234,7 +244,7 @@ export class DeviceTransport extends EventEmitter {
                         this.silent.authorize(decoded.silentCommand)
                     }
                     catch {
-                        if (channel) this.send([channel, wireutil.reply(this.silent.serial).fail('not_owner')])
+                        if (channel) {this.send([channel, wireutil.reply(this.silent.serial).fail('not_owner')])}
                         return
                     }
                 }
@@ -254,7 +264,7 @@ export class DeviceTransport extends EventEmitter {
                 throw new Error('not_silent')
             }
 
-            let result: any
+            let result: object | undefined
             if (Any.contains(envelope.message!, DescribeSilentDevice)) {
                 result = {device: this.silent.describe(Any.unpack(envelope.message!, DescribeSilentDevice).actor!)}
             }
@@ -269,20 +279,22 @@ export class DeviceTransport extends EventEmitter {
 
             this.send([channel, reply.okay('success', result)])
         }
-        catch (err: any) {
-            this.send([channel, reply.fail(err?.message || 'fail')])
+        catch (err: unknown) {
+            this.send([channel, reply.fail(formatCaughtError(err) || 'fail')])
         }
     }
 
     // Plugins call send([channel, envelope]); accept that array shape loosely
     // (callsites are untyped legacy JS).
-    send(args: [string, Uint8Array] | any[]) {
+    send(args: readonly unknown[]) {
         if (this.closed) {
             return
         }
 
-        const channel = String(args[0])
-        const payload = args[1] as Uint8Array
+        const [channel, payload] = args
+        if (typeof channel !== 'string' || !(payload instanceof Uint8Array)) {
+            throw new TypeError('Invalid device transport frame')
+        }
         const envelope = Buffer.isBuffer(payload) ? payload : Buffer.from(payload)
         const out = this.wire.send(channel, envelope)
         if (!out) {
@@ -294,12 +306,12 @@ export class DeviceTransport extends EventEmitter {
             const forward = !decoded.message || this.silent.observe(decoded.message)
 
             // State is already published as a snapshot. Keep intros, ready/absent, heartbeats and replies.
-            if (!forward && out[0].toString() === KIND.EVENT) return
+            if (!forward && out[0].toString() === KIND.EVENT) {return}
             decoded.silentEvent = this.silent.context()
             out[out.length - 1] = Buffer.from(Envelope.toBinary(decoded))
         }
 
-        this.dealer.send(out).catch((err: any) =>
+        this.dealer.send(out).catch((err) =>
             log.warn('Undeliverable to processor: %s', err?.message))
     }
 

@@ -1,17 +1,18 @@
 import {EventEmitter} from 'node:events'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {registerDeviceCommands} from '../../../../lib/units/websocket/support/device-command-handlers.js'
+import {type DeviceCommands, registerDeviceCommands} from '../../../../lib/units/websocket/support/device-command-handlers.js'
 class Socket extends EventEmitter {
-    sent: any[][] = []
-    emit(event: string, ...args: any[]) {this.sent.push([event, ...args]); return true}
-    async receive(event: string, ...args: any[]) {await Promise.all(this.listeners(event).map(fn => fn(...args)))}
+    sent: unknown[][] = []
+    emit(event: string, ...args: unknown[]) {this.sent.push([event, ...args]); return true}
+    async receive(event: string, ...args: unknown[]) {await Promise.all(this.listeners(event).map(fn => Reflect.apply(fn, this, args)))}
 }
 let socket: Socket
-let commands: any
+const createCommands = () => ({send: vi.fn<DeviceCommands['send']>(async () => {}), run: vi.fn<DeviceCommands['run']>(async () => {}), acquire: vi.fn<DeviceCommands['acquire']>(async () => {}), release: vi.fn<DeviceCommands['release']>(async () => {})})
+let commands: ReturnType<typeof createCommands>
 beforeEach(() => {
     socket = new Socket()
-    commands = {send: vi.fn(async () => {}), run: vi.fn(async () => {}), acquire: vi.fn(async () => {}), release: vi.fn(async () => {})}
-    registerDeviceCommands(socket as any, commands, 'jwt')
+    commands = createCommands()
+    registerDeviceCommands(socket, commands, 'jwt')
 })
 describe('shared device command methods', () => {
     it.each([
@@ -27,9 +28,11 @@ describe('shared device command methods', () => {
         ['browser.open', {url: 'https://example.com', browser: 'chrome'}, 'BrowserOpenMessage', {url: 'https://example.com', browser: 'chrome'}],
         ['fs.list', {dir: '/sdcard'}, 'FileSystemListMessage', {dir: '/sdcard'}],
         ['fs.retrieveIos', {file: '/tmp/file'}, 'FileSystemGetMessage', {file: '/tmp/file', jwt: 'jwt'}],
+        ['screen.capture', undefined, 'ScreenCaptureMessage', {jwt: 'jwt'}],
+        ['screen.captureIos', undefined, 'ScreenCaptureMessage', {jwt: 'jwt'}],
         ['device.install', {href: '/s/blob/apk', launch: true, manifest: {name: 'app'}}, 'InstallMessage', {href: '/s/blob/apk', launch: true, jwt: 'jwt', installFlags: ['-r']}],
     ])('routes %s with the correct message and credentials', async (event, data, type, body) => {
-        await socket.receive(event as string, 's1', 'rc', data)
+        await socket.receive(String(event), 's1', 'rc', data)
         expect(commands.run).toHaveBeenCalledTimes(1)
         const [serial, rc, messageType, message] = commands.run.mock.calls[0]
         expect([serial, rc, messageType.typeName]).toEqual(['s1', 'rc', type])
@@ -56,4 +59,29 @@ describe('shared device command methods', () => {
         expect(commands.acquire).toHaveBeenCalledWith('s1', 'a', {requirements: {}})
         expect(commands.release).toHaveBeenCalledWith('s1', 'b', {requirements: {}})
     })
+    it.each([
+        ['wifi.set', {enabled: 'true'}],
+        ['shell.command', {command: 123}],
+        ['browser.open', {url: 'https://example.test', browser: false}],
+        ['device.install', {href: 42}],
+        ['group.invite', {requirements: {serial: {match: 'unknown', value: 's1'}}}],
+        ['group.invite', {timeout: Infinity}],
+    ])('rejects invalid fields for %s before calling an adapter', async (event, data) => {
+        await socket.receive(event, 's1', 'rc', data)
+        expect(commands.run).not.toHaveBeenCalled()
+        expect(commands.acquire).not.toHaveBeenCalled()
+        expect(socket.sent.at(-1)).toEqual(['tx.done', 'rc', {source: 's1', success: false, data: 'invalid_arguments'}])
+    })
+    it('keeps omitted group data and shell timeouts compatible with existing clients', async () => {
+        await socket.receive('group.invite', 's1', 'a')
+        await socket.receive('shell.command', 's1', 'b', {command: 'id'})
+        expect(commands.acquire).toHaveBeenCalledWith('s1', 'a', {requirements: {}})
+        expect(commands.run.mock.calls[0][3]).toEqual({command: 'id', timeout: 0})
+    })
+    it('drops input with malformed field types', async () => {
+        await socket.receive('input.type', 's1', {text: 123})
+        await socket.receive('input.touchDown', 's1', {seq: 1, contact: 0, x: '0', y: 0})
+        expect(commands.send).not.toHaveBeenCalled()
+    })
+
 })

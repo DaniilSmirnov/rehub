@@ -3,8 +3,11 @@ vi.mock('../../../../lib/db/api.js', () => ({default: {loadUser: vi.fn(), loadAc
 import db from '../../../../lib/db/api.js'
 import auth from '../../../../lib/units/websocket/middleware/auth.js'
 import * as jwt from '../../../../lib/util/jwtutil.js'
+import type {Document, WithId} from 'mongodb'
+import type {UserDocument} from '../../../../lib/db/documents.js'
+import {partial} from '../../support/partial.js'
 const secret = 'secret'
-const user = {email: 'owner@x'}
+const user = partial<WithId<UserDocument>>({email: 'owner@x'})
 const connect = async (payload: any, exp?: number) => {
     const packet: Function[] = []
     const socket: any = {request: {}, handshake: {auth: {token: jwt.encode({payload, secret, exp})}},
@@ -44,7 +47,7 @@ describe('Socket.IO authentication', () => {
     })
     it('disconnects after a revoked token leaves the revocation cache', async () => {
         vi.useFakeTimers()
-        vi.mocked(db.loadAccessTokenById).mockResolvedValue({id: 'ws-revocable'})
+        vi.mocked(db.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({id: 'ws-revocable'}))
         const {socket, packet} = await connect({email: user.email, jti: 'ws-revocable'})
         vi.mocked(db.loadAccessTokenById).mockResolvedValue(null)
         vi.advanceTimersByTime(120001)
@@ -52,5 +55,19 @@ describe('Socket.IO authentication', () => {
         await packet[0](['shell.command'], proceed)
         expect(socket.disconnect).toHaveBeenCalledWith(true)
         expect(proceed).toHaveBeenCalledWith(expect.any(Error))
+    })
+})
+describe('Socket.IO authentication with token scopes', () => {
+    it('refuses read-only tokens', async () => {
+        const {next} = await connect({email: user.email, scope: 'read'})
+        expect(next).toHaveBeenCalledWith(expect.any(Error))
+        expect(db.loadUser).not.toHaveBeenCalled()
+    })
+    it('drops admin rights for devices tokens', async () => {
+        vi.mocked(db.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: user.email, privilege: 'admin'}))
+        const {socket, next} = await connect({email: user.email, scope: 'devices'})
+        expect(next).toHaveBeenCalledWith()
+        expect(socket.request.user.privilege).toBe('user')
+        expect(socket.request.tokenScope).toBe('devices')
     })
 })

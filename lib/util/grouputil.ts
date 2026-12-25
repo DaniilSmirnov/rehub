@@ -1,33 +1,28 @@
-import util from 'util'
-import semver from 'semver' // @ts-ignore
-import minimatch from 'minimatch' // TODO: update
-import {RequirementType} from '../wire/wire.js'
+import minimatch from 'minimatch'; // TODO: update
+import semver from 'semver';
+import util from 'util';
+import { RequirementType } from '../wire/wire.js';
+import { NamedError } from './named-error.js';
 
-export class RequirementMismatchError extends Error {
+export class RequirementMismatchError extends NamedError {
     constructor(name: string) {
         super()
-        this.name = 'RequirementMismatchError'
         this.message = util.format('Requirement mismatch for "%s"', name)
-        Error.captureStackTrace(this, RequirementMismatchError)
-    }
+}
 }
 
-export class AlreadyGroupedError extends Error {
+export class AlreadyGroupedError extends NamedError {
     constructor() {
         super()
-        this.name = 'AlreadyGroupedError'
         this.message = 'Already a member of another group'
-        Error.captureStackTrace(this, AlreadyGroupedError)
-    }
+}
 }
 
-export class NoGroupError extends Error {
+export class NoGroupError extends NamedError {
     constructor() {
         super()
-        this.name = 'NoGroupError'
         this.message = 'Not a member of any group'
-        Error.captureStackTrace(this, NoGroupError)
-    }
+}
 }
 
 interface Requirements {
@@ -36,10 +31,10 @@ interface Requirements {
     type: RequirementType
 }
 
-export const match = async(capabilities: any, requirements: Requirements[]) => {
+export const match = async(capabilities: object, requirements: Requirements[]) => {
     return requirements.every((req) => {
-        const capability = capabilities[req.name]
-        if (!capability) {
+        const capability = Reflect.get(capabilities, req.name)
+        if (typeof capability !== 'string' || !capability) {
             throw new RequirementMismatchError(req.name)
         }
 

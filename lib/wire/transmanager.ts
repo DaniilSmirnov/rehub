@@ -1,27 +1,22 @@
-import {v4 as uuidv4} from 'uuid'
-import {MessageType} from '@protobuf-ts/runtime'
+import { MessageType } from '@protobuf-ts/runtime'
 import * as Sentry from '@sentry/node'
+import { v4 as uuidv4 } from 'uuid'
 import apiutil from '../util/apiutil.js'
-import {WireRouter} from './router.js'
-import {TransactionDoneMessage, TransactionProgressMessage, Envelope} from './wire.js'
-import {Any} from './google/protobuf/any.js'
-import {CORRELATION_PREFIX} from './frame.js'
-import type {AppTransport} from './app-transport.js'
+import type { AppTransport } from './app-transport.js'
+import { CORRELATION_PREFIX } from './frame.js'
+import { Any } from './google/protobuf/any.js'
+import { WireRouter } from './router.js'
+import { Envelope,TransactionDoneMessage,TransactionProgressMessage } from './wire.js'
 
-// The one Envelope encoder transmanager needs (channel-in-slot for reply
-// correlation); inlined to avoid importing the whole wireutil object.
-const tr = <T extends object>(channel: string, messageType: MessageType<T>, message: T): Uint8Array =>
-    Envelope.toBinary({message: Any.pack(message, messageType), channel})
-
-const sentryTransactionSpan = <T = Promise<any>>(target: string, message: any, timeout: number, cb: () => T): T =>
+const sentryTransactionSpan = <T>(target: string, message: object, timeout: number, cb: () => T): T =>
     Sentry.startSpan({
         op: 'wireTransaction',
-        name: message?.$code,
-        attributes: {message, target, timeout},
+        name: 'wireTransaction',
+        attributes: {message: JSON.stringify(message), target, timeout},
         forceTransaction: true,
     }, cb)
 
-const sentryCaptureTimeout = (target: string, message: any, timeout: number) => {
+const sentryCaptureTimeout = (target: string, message: object, timeout: number) => {
     Sentry.addBreadcrumb({
         data: {target, message, timeout},
         message: 'Transaction context',
@@ -37,7 +32,7 @@ const sentryCaptureTimeout = (target: string, message: any, timeout: number) => 
 export interface TransactionResult {
     success: boolean
     data?: string
-    body: any
+    body: unknown
 }
 
 // A progress callback fires for every TransactionProgressMessage a device
@@ -68,12 +63,12 @@ export class TransactionManager {
 
     constructor(private transport: AppTransport) {
         const router = new WireRouter()
-            .on(TransactionProgressMessage, (correlationId: string, message: any) => {
+            .on(TransactionProgressMessage, (correlationId, message) => {
                 this.pending.get(correlationId)?.onProgress?.(
                     message.data, message.progress, message.seq
                 )
             })
-            .on(TransactionDoneMessage, (correlationId: string, message: any) => {
+            .on(TransactionDoneMessage, (correlationId, message) => {
                 this.settle(correlationId, message)
             })
             .handler()
@@ -82,9 +77,16 @@ export class TransactionManager {
         // is the Envelope.channel (the correlationId), which WireRouter also
         // reads, so this is the single reply dispatch point.
         this.transport.on('message', router)
+        this.transport.on('close', () => {
+            for (const entry of this.pending.values()) {
+                clearTimeout(entry.timer)
+                entry.reject(new Error('Command transport closed; execution outcome may be unknown'))
+            }
+            this.pending.clear()
+        })
     }
 
-    private settle(correlationId: string, message: any) {
+    private settle(correlationId: string, message: TransactionDoneMessage) {
         const entry = this.pending.get(correlationId)
         if (!entry) {
             return
@@ -96,7 +98,7 @@ export class TransactionManager {
         // scalar — e.g. a connect url or install result string) and `body` (an
         // optional JSON blob). Surface both, plus `success`, so callers can pick
         // whichever their transaction produces.
-        let body
+        let body: unknown
         try {
             body = message.body ? JSON.parse(message.body) : {}
         }
@@ -120,6 +122,12 @@ export class TransactionManager {
         message: T,
         {timeout = apiutil.GRPC_WAIT_TIMEOUT, onProgress, silentCommand}: {timeout?: number; onProgress?: ProgressCallback; silentCommand?: import('./wire.js').SilentCommandContext} = {}
     ): Promise<TransactionResult> {
+        if (!Number.isSafeInteger(timeout) || timeout <= 0 || timeout > 2147483647) {
+            return Promise.reject(new Error('Invalid transaction timeout'))
+        }
+        if (this.pending.size >= 4096) {
+            return Promise.reject(new Error('Too many pending transactions'))
+        }
         const target = providerName + '/' + serial
         return sentryTransactionSpan(target, message, timeout, () => {
             const correlationId = CORRELATION_PREFIX + uuidv4()
@@ -136,13 +144,19 @@ export class TransactionManager {
                 // The Envelope carries the correlationId in its channel slot;
                 // AppTransport encodes it as a device-directed frame.
                 try {
-                    this.transport.sendCommand(
+                    const sent = this.transport.sendCommand(
                         providerName,
                         serial,
-                        silentCommand
-                            ? Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId, silentCommand})
-                            : tr(correlationId, messageType, message)
+                        Envelope.toBinary({message: Any.pack(message, messageType), channel: correlationId,
+                            silentCommand, commandDeadline: Date.now() + timeout}),
+                        true
                     )
+                    Promise.resolve(sent).catch(error => {
+                        if (!this.pending.has(correlationId)) {return}
+                        clearTimeout(timer)
+                        this.pending.delete(correlationId)
+                        reject(error)
+                    })
                 }
                 catch (error) {
                     clearTimeout(timer)

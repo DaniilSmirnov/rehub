@@ -1,11 +1,12 @@
 import mongo from 'mongodb'
-import _setup from './setup.js'
+import logger from '../util/logger.js'
 import srv from '../util/srv.js'
+import type { AppTransport } from '../wire/app-transport.js'
+import type { TransactionManager } from '../wire/transmanager.js'
+import type { Collections } from './documents.js'
 import GroupChangeHandler from './handlers/group/index.js'
 import UserChangeHandler from './handlers/user/index.js'
-import logger from '../util/logger.js'
-import type {AppTransport} from '../wire/app-transport.js'
-import type {TransactionManager} from '../wire/transmanager.js'
+import _setup from './setup.js'
 
 const log = logger.createLogger('db')
 
@@ -92,7 +93,7 @@ export default class DbClient {
         return (DbClient.connection = conn.db(options.db))
     }
 
-    static collection = (name: string) => DbClient.connection.collection(name)
+    static collection = <K extends keyof Collections>(name: K) => DbClient.connection.collection<Collections[K]>(name)
 
     static get groups() {
         return DbClient.collection('groups')
@@ -116,11 +117,11 @@ export default class DbClient {
     // an issue with the processor unit, as it started processing messages before
     // it was actually truly able to save anything to the database. This lead to
     // lost messages in certain situations.
-    static ensureConnectivity = <T extends (...args: any[]) => any>(fn: T) =>
-        async(...args: Parameters<T>): Promise<ReturnType<T>> => {
+    static ensureConnectivity = <Args extends unknown[], Result>(fn: (...args: Args) => Result) =>
+        async(...args: Args): Promise<Awaited<Result>> => {
             await DbClient.connect();
             log.info("Db is up");
-            return fn(...args);
+            return await fn(...args);
         }
 
     // Sets up the database

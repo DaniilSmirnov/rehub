@@ -26,15 +26,30 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 Самый простой способ это:
 1) Добавьте эту строчку: `127.0.0.1 devicehub-mongo` в ваш файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` если вы на Windows)
 2) Убедиться что установлен питон и в нём установлен setuptools (нужен для одной из наших npm зависимостей)
-3) Установить Node.js 20 (как в CI и Dockerfile; рекомендуем nvm)
+3) Установить Node.js 22.18 или новее (в CI и Dockerfile используется Node.js 22; рекомендуем nvm)
 4) `npm ci` - скачать и установить зависимости
 5) `npm link --force` - Добавить исполняемый файл в текущий PATH
-6) `MONGODB_PORT_27017_TCP=mongodb://localhost:27017 stf provider --connect-sub "tcp://localhost:7250" --connect-push "tcp://localhost:7270" --storage-url "http://localhost/"`
+6) Задайте локально тот же `ZMQ_SECRET`, что указан в `scripts/variables.env` (см. [защиту шины](doc/ZEROMQ_SECURITY.ru.md)), затем запустите:
+
+`MONGODB_PORT_27017_TCP=mongodb://localhost:27017 stf provider --connect-processor "tcp://localhost:7160" --storage-url "http://localhost/"`
 
 Замечание:
 Некоторый функционал требует наличия прямого доступа до провайдера из браузера. Поэтому в случае сложных инсталляций не забудьте передать внешнедоступный url в параметр --public-ip
 
 Если вы хотите добавить iOS устройство, смотрите [этот документ (на английском)](doc/ios-docs/ios-device.md)
+
+### Go-агент устройств
+
+`rehub-agent` заменяет `stf provider` на Go: один процесс на провайдер вместо Node-процесса на каждое устройство. Протокол тот же, поэтому провайдеры можно переводить по одному.
+
+- В Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml --env-file scripts/variables.env up -d` (Linux с USB; override работает через контейнер `adbd`).
+- Android: `rehub-agent -connect-processor tcp://<processor>:7160 …`, флаги те же, что у `stf provider`, но с одним дефисом.
+- iPhone: `rehub-agent ios …`, флаги как у `stf ios-provider --ios-backend go-ios`.
+- Нужна libzmq (`libzmq5` или `brew install zeromq`): ZeroMQ подключается через cgo, потому что в чистом Go нет CURVE.
+- Tizen и iPhone на xcode-бэкенде (и симуляторы) остаются на Node.
+- На личном телефоне запускайте с `-cleanup=false`, иначе при освобождении устройства удалятся приложения, поставленные за сессию.
+
+Сборка, все флаги, запуск рядом с `stf local` и что ещё не перенесено: [doc/go-agent.md](doc/go-agent.md) (на английском).
 
 ## Функционал
 
@@ -98,7 +113,7 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 Мы приветствуем вклад в дальнейшее повышение безопасности проекта.
 
 ### Внутренняя шина сообщений
-Юниты общаются через ZeroMQ (ROUTER прокси на 7110, ROUTER процессора на 7160). Задайте одинаковую переменную окружения `ZMQ_SECRET` всем юнитам, включая провайдеры на других хостах, чтобы включить CURVE: трафик шифруется, и подключиться могут только юниты, знающие секрет. Без неё любой, кто достучится до этих портов, может отправлять команды устройствам, поэтому не открывайте их в недоверенные сети. Для docker-compose раскомментируйте `ZMQ_SECRET` в [scripts/variables.env](scripts/variables.env) и задайте своё значение.
+Юниты общаются через ZeroMQ (ROUTER прокси на 7110, ROUTER процессора на 7160). Задайте одинаковую переменную окружения `ZMQ_SECRET` всем юнитам, включая провайдеры на других хостах, чтобы включить CURVE: трафик шифруется, и подключиться могут только юниты, знающие секрет. Без секрета разрешены только loopback/IPC-соединения; для сетевых адресов запуск блокируется. Настройка и ограничения описаны в [защите шины ZeroMQ](doc/ZEROMQ_SECURITY.ru.md).
 
 ## Building
 
@@ -239,7 +254,7 @@ stf local --need-scrcpy
 
 - The browser decodes the stream with WebCodecs: a recent Chrome, Edge, Safari or Firefox, over HTTPS (or `localhost`).
 - `--scrcpy-bit-rate` sets the video bit rate at quality 80, the top of the quality slider (default 4 Mbit/s); lower qualities scale it down, and changing the quality restarts the stream. `--screen-frame-rate` caps the frame rate.
-- The Docker image ships the scrcpy server. Elsewhere, download it once with `node scripts/fetch-scrcpy-server.mjs`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
+- The Docker image ships the scrcpy server. Elsewhere, download it once with `node --import tsx scripts/fetch-scrcpy-server.mts`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
 
 ## Testing
 

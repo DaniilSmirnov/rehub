@@ -10,8 +10,10 @@ import { AssetsTabContent } from './tabs/assets-tab'
 
 import styles from './inspector.module.css'
 
-import type { Decode } from 'console-feed'
+import type { ComponentProps } from 'react'
 import type { ApplicationAssetsListItem } from '@/types/application.type'
+
+export type InspectorLog = ComponentProps<typeof Console>['logs'][number]
 
 export type InspectorTab = 'dom' | 'assets' | 'console'
 
@@ -21,20 +23,12 @@ export interface InspectorProps {
   assetsList?: ApplicationAssetsListItem[]
   onAssetDownload?: (url: string) => void
   html: string
-  logs?: ReturnType<typeof Decode>[]
+  logs?: InspectorLog[]
   onConsoleCommand?: (command: string) => void
 }
 
 export const Inspector = observer<InspectorProps>(
-  ({
-    activeTab = 'dom',
-    onTabChange,
-    assetsList = [],
-    onAssetDownload,
-    html,
-    logs = [] as Array<{ id: string; data?: unknown[]; method: string; timestamp?: string }>,
-    onConsoleCommand,
-  }) => {
+  ({ activeTab = 'dom', onTabChange, assetsList = [], onAssetDownload, html, logs = [], onConsoleCommand }) => {
     const { t } = useTranslation()
     const [selectedTab, setSelectedTab] = useState<InspectorTab>(activeTab)
     const [consoleActive, setConsoleActive] = useState(false)
@@ -92,7 +86,7 @@ export const Inspector = observer<InspectorProps>(
     const renderConsolePanel = () => (
       <div className={styles.consolePanel}>
         <div className={styles.consoleFeed}>
-          <Console logs={logs as never} variant='dark' />
+          <Console logs={logs} variant='dark' />
         </div>
         <div className={styles.consoleInput}>
           <Input

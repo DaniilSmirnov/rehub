@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {beforeEach, describe, expect, it, vi, type Mock} from 'vitest'
 import {deviceSerial} from '../../../../lib/units/provider/ADBObserver.ts'
 import {ConflictError, RemoteDeviceManager} from '../../../../lib/units/provider/remote-devices/manager.ts'
 import {parseConnectRequest} from '../../../../lib/units/provider/remote-devices/request.ts'
@@ -25,7 +25,7 @@ const fakeTracker = () => {
 describe('RemoteDeviceManager', () => {
     let tracker: ReturnType<typeof fakeTracker>
     let webhooks: WebhookHub
-    let removeWorker: ReturnType<typeof vi.fn>
+    let removeWorker: Mock<(serial: string) => Promise<void>>
     let manager: RemoteDeviceManager
 
     const request = (body: Record<string, unknown> = {}) =>

@@ -4,13 +4,13 @@ export class StickyTableHeader {
   private currentFrameRequest?: number
   private containerScrollListener?: EventListener
   private clickListener?: (event: MouseEvent) => void
-  private tableContainerParent: HTMLDivElement
+  private tableContainerParent: HTMLElement
   private tableContainer: HTMLTableElement
   private cloneContainer: HTMLTableElement
-  private cloneContainerParent: HTMLDivElement
-  private cloneHeader: HTMLTableRowElement | null = null
+  private cloneContainerParent: HTMLElement
+  private cloneHeader: HTMLTableSectionElement | null = null
   private scrollParents: HTMLElement[]
-  private header: HTMLTableRowElement
+  private header: HTMLTableSectionElement
   private top: { max: number | string; [key: number]: number | string }
 
   constructor(
@@ -18,17 +18,17 @@ export class StickyTableHeader {
     cloneContainer: HTMLTableElement,
     top?: { max: number | string; [key: number]: number | string }
   ) {
-    const header = tableContainer.querySelector<HTMLTableRowElement>('thead')
+    const header = tableContainer.querySelector<HTMLTableSectionElement>('thead')
     this.tableContainer = tableContainer
     this.cloneContainer = cloneContainer
     this.top = top || { max: 0 }
 
-    if (!header || !this.tableContainer.parentNode) {
+    if (!header || !this.tableContainer.parentElement || !this.cloneContainer.parentElement) {
       throw new Error('Header or parent node of sticky header table container not found!')
     }
 
-    this.tableContainerParent = this.tableContainer.parentNode as HTMLDivElement
-    this.cloneContainerParent = this.cloneContainer.parentNode as HTMLDivElement
+    this.tableContainerParent = this.tableContainer.parentElement
+    this.cloneContainerParent = this.cloneContainer.parentElement
     this.header = header
     this.scrollParents = this.getScrollParents(this.tableContainer)
 
@@ -37,14 +37,14 @@ export class StickyTableHeader {
 
   private getScrollParents(node: HTMLElement): HTMLElement[] {
     const parents: HTMLElement[] = []
-    let parent = node.parentNode as HTMLElement | null
+    let parent = node.parentElement
 
     while (parent) {
       if (parent.scrollHeight > parent.clientHeight) {
         parents.push(parent)
       }
 
-      parent = parent.parentNode as HTMLElement | null
+      parent = parent.parentElement
     }
 
     return parents
@@ -93,7 +93,7 @@ export class StickyTableHeader {
       return document.scrollingElement || document.body
     }
 
-    const target = node.parentNode as HTMLElement
+    const target = node.parentElement
 
     if (!target) {
       return document.scrollingElement || document.body
@@ -145,16 +145,16 @@ export class StickyTableHeader {
       do {
         target = document.elementFromPoint(headerRect.x + distX, headerRect.y + distY)
 
-        if (target && !this.header.contains(target)) {
+        if (target instanceof HTMLElement && !this.header.contains(target)) {
           // @TODO: Switch this solution to scroll-margin-top one as that is less intrusive.
           // Possible to switch once chrome issue is fixed: https://issues.chromium.org/issues/40074749
-          ;(target as HTMLElement).style.visibility = 'collapse'
-          hiddenTargets.push(target as HTMLElement)
+          target.style.visibility = 'collapse'
+          hiddenTargets.push(target)
         }
-      } while (target && !this.header.contains(target) && hiddenTargets.length < 10)
+      } while (target instanceof HTMLElement && !this.header.contains(target) && hiddenTargets.length < 10)
 
-      if (target && (target as HTMLElement).click) {
-        ;(target as HTMLElement).click()
+      if (target instanceof HTMLElement) {
+        target.click()
       }
 
       hiddenTargets.forEach((t) => t.style.removeProperty('visibility'))
@@ -165,8 +165,8 @@ export class StickyTableHeader {
   }
 
   private setupSticky(): void {
-    if (this.cloneContainerParent.parentNode) {
-      ;(this.cloneContainerParent.parentNode as HTMLElement).style.position = 'relative'
+    if (this.cloneContainerParent.parentElement) {
+      this.cloneContainerParent.parentElement.style.position = 'relative'
     }
 
     const updateSticky = (): void => {
@@ -237,16 +237,21 @@ export class StickyTableHeader {
     this.tableContainerParent.addEventListener('scroll', this.containerScrollListener)
   }
 
-  private createClone(): HTMLTableRowElement {
-    const clone = this.header.cloneNode(true) as HTMLTableRowElement
+  private createClone(): HTMLTableSectionElement {
+    const clone = this.header.cloneNode(true)
+
+    if (!(clone instanceof HTMLTableSectionElement)) throw new Error('Invalid table header clone')
     this.cloneContainer.append(clone)
 
     const headerSize = this.header.getBoundingClientRect().width
 
     Array.from(this.header.children).forEach((row, rowIndex) => {
       Array.from(row.children).forEach((cell, index) => {
-        ;(clone.children[rowIndex].children[index] as HTMLTableCellElement).style.width =
-          (cell.getBoundingClientRect().width / headerSize) * 100 + '%'
+        const clonedCell = clone.children[rowIndex]?.children[index]
+
+        if (clonedCell instanceof HTMLTableCellElement) {
+          clonedCell.style.width = (cell.getBoundingClientRect().width / headerSize) * 100 + '%'
+        }
       })
     })
 

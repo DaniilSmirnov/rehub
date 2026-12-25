@@ -1,8 +1,10 @@
+import {errorMessage} from '../../../util/validation.js'
+import type { Socket } from 'socket.io'
 import dbapi from '../../../db/api.js'
+import { createAccessTokenCheck } from '../../../util/access-token-check.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import logger from '../../../util/logger.js'
-import {createAccessTokenCheck} from '../../../util/access-token-check.js'
-import type {Socket} from 'socket.io'
+import {allowsWebSocket, scopeOf, userForScope} from '../../../util/token-scope.js'
 
 /* Shared by every namespace of the unit */
 const accessTokenExists = createAccessTokenCheck(id => dbapi.loadAccessTokenById(id).then(Boolean))
@@ -15,13 +17,18 @@ export default (options: AuthOptions) => {
     const log = logger.createLogger('websocket')
     return async (socket: Socket, next: (err?: Error) => void) => {
         try {
-            const req = socket.request as any
+            const req = socket.request
             const tokenRaw = socket.handshake.auth.token
             const token = jwtutil.decode(tokenRaw, options.secret)
-            req.internalJwt = tokenRaw
+            if (typeof tokenRaw !== 'string') {return next(new Error('Invalid authorization token'))}
+            Object.assign(req, {internalJwt: tokenRaw})
 
             if (!token?.email || token.watch !== undefined) {
                 return next(new Error('Invalid user'))
+            }
+            // A read-only token must not control devices
+            if (!allowsWebSocket(scopeOf(token))) {
+                return next(new Error('Token scope does not allow WebSocket access'))
             }
 
             try {
@@ -31,7 +38,7 @@ export default (options: AuthOptions) => {
 
                 const user = await dbapi.loadUser(token.email)
                 if (user) {
-                    req.user = user
+                    Object.assign(req, {user: userForScope(user, scopeOf(token)), tokenScope: scopeOf(token)})
                     // An established connection must not outlive expiry or token revocation.
                     socket.use(async (_packet, proceed) => {
                         try {
@@ -53,13 +60,13 @@ export default (options: AuthOptions) => {
                     return next(new Error('Invalid user'))
                 }
             }
-            catch (e: any) {
-                log.error('WS Auth error: %s', e?.message ?? 'Unknown error')
+            catch (e: unknown) {
+                log.error('WS Auth error: %s', errorMessage(e))
                 return next(new Error('Unknown error'))
             }
         }
-        catch (e: any) {
-            log.error('WS Auth error: %s', e?.message ?? 'Unknown error')
+        catch (e: unknown) {
+            log.error('WS Auth error: %s', errorMessage(e))
             return next(new Error('Missing authorization token'))
         }
     }

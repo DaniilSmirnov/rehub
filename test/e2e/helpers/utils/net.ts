@@ -1,6 +1,6 @@
 import net from 'net'
 
-export async function isTcpPortOpen(host: string, port: string, timeout = 2000): Promise<boolean> {
+export async function isTcpPortOpen(host: string, port: number | string, timeout = 2000): Promise<boolean> {
     return new Promise((resolve) => {
         const socket = new net.Socket()
         let isConnected = false
@@ -24,6 +24,6 @@ export async function isTcpPortOpen(host: string, port: string, timeout = 2000):
             resolve(isConnected)
         })
 
-        socket.connect(port, host)
+        socket.connect(Number(port), host)
     })
 }

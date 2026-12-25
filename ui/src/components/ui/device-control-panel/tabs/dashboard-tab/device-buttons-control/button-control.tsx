@@ -13,6 +13,7 @@ type ButtonControlProps = {
   tooltipText: string
   children?: string
   className?: string
+  disabled?: boolean
   appearance?: 'accent' | 'neutral' | 'positive' | 'negative' | 'overlay' | 'accent-invariable'
   onClick?: () => void
 }
@@ -23,6 +24,7 @@ export const ButtonControl = ({
   children,
   tooltipText,
   className,
+  disabled,
   onClick,
   iconWidth = 20,
   iconHeight = 20,
@@ -32,6 +34,7 @@ export const ButtonControl = ({
       appearance={appearance}
       before={icon ? cloneElement(icon, { width: iconWidth, height: iconHeight }) : undefined}
       className={cn(styles.buttonTooltip, className)}
+      disabled={disabled}
       label={tooltipText}
       mode='secondary'
       onClick={onClick}

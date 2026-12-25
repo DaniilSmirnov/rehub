@@ -1,13 +1,14 @@
+import {isRecord} from '../../../util/validation.js'
 export interface LogcatFilter {
     tag: string
     priority: number
 }
 
 const isLogcatFilter = (value: unknown): value is LogcatFilter => {
-    if (!value || typeof value !== 'object') {
+    if (!isRecord(value)) {
         return false
     }
-    const filter = value as Partial<LogcatFilter>
+    const filter = value
     return typeof filter.tag === 'string' &&
         typeof filter.priority === 'number' &&
         Number.isInteger(filter.priority) &&
