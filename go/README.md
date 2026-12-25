@@ -2,6 +2,9 @@
 
 The device agents in Go: see [doc/go-agent.md](../doc/go-agent.md) for the plan and its phases.
 
+Needs libzmq (`apt install libzmq3-dev`, `brew install zeromq`): the ZMQ bus goes through it
+with cgo, because pure Go implementations have no CURVE.
+
 ```sh
 cd go
 go test ./...
