@@ -54,6 +54,14 @@ func run(args []string) error {
 		maxPort     = flags.Int("max-port", 7700, "highest port to give devices")
 		heartbeat   = flags.Int("heartbeat-interval", 10000, "heartbeat interval in milliseconds")
 		groupTTL    = flags.Int("group-timeout", 900, "seconds of inactivity before a device is released")
+		publicIP    = flags.String("public-ip", "localhost", "address clients reach the device ports at")
+		urlPattern  = flags.String("screen-ws-url-pattern", "ws://${publicIp}:${publicPort}", "screen WebSocket URL pattern")
+		quality     = flags.Int("screen-jpeg-quality", 80, "JPEG quality of the screen")
+		frameRate   = flags.Float64("screen-frame-rate", 20, "screen frames a second; 0 is unlimited")
+		grabber     = flags.String("screen-grabber", "minicap-bin", "minicap-bin or minicap-apk")
+		needScrcpy  = flags.Bool("need-scrcpy", false, "stream the screen as H.264 with scrcpy, falling back to minicap")
+		secretFlag  = flags.String("secret", os.Getenv("SECRET"), "secret of the auth JSON Web Tokens (default $SECRET)")
+		root        = flags.String("resources-root", ".", "directory holding vendor/scrcpy and node_modules/@devicefarmer/minicap-prebuilt")
 	)
 	flags.Var(&processors, "connect-processor", "processor ROUTER endpoint (tcp://host:port); repeatable")
 	flags.Var(&serials, "serial", "serve only these serials; repeatable")
@@ -78,6 +86,16 @@ func run(args []string) error {
 		}
 	}
 
+	secret := *secretFlag
+	if secret == "" {
+		return fmt.Errorf("-secret or SECRET is required: screen tokens are signed with it")
+	}
+	screenCfg := agent.ScreenConfig{
+		Secret: secret, URLPattern: *urlPattern, PublicIP: *publicIP,
+		Quality: *quality, FrameRate: *frameRate, Grabber: *grabber, BitRate: 8_000_000,
+		Resources: agent.Resources{Root: *root, Scrcpy: *needScrcpy},
+	}
+
 	var ports []int
 	for p := *minPort; p <= *maxPort; p++ {
 		ports = append(ports, p)
@@ -90,6 +108,9 @@ func run(args []string) error {
 		HeartbeatInterval: time.Duration(*heartbeat) * time.Millisecond,
 		GroupTimeout:      time.Duration(*groupTTL) * time.Second,
 		Log:               log,
+		Plugins: func() []agent.Plugin {
+			return []agent.Plugin{&agent.Screen{Config: screenCfg, Provider: *name}}
+		},
 	}
 	p := provider.New(provider.Options{
 		ADBAddr:     net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),

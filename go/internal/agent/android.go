@@ -27,8 +27,16 @@ type Config struct {
 	// How long the processor may take to confirm the introduction
 	RegisterTimeout time.Duration
 	Log             *slog.Logger
-	// Runs the device's plugins once it is registered, until ctx ends
-	Plugins func(ctx context.Context, d *Device) error
+	// Makes the plugins of one device run
+	Plugins func() []Plugin
+}
+
+// Plugin is one feature of a device (a Node device plugin).
+type Plugin interface {
+	// Prepare runs before the device registers; it may fill in the identity
+	Prepare(ctx context.Context, d *Device) error
+	// Run serves the feature until ctx ends; an error restarts the device
+	Run(ctx context.Context, d *Device) error
 }
 
 // Device is a registered device, as plugins see it.
@@ -56,6 +64,17 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	identity := Identity(serial, props, MarketName(ctx, client, props), LoadDisplay(ctx, client, props))
 	log.Info("solved identity", "model", identity.GetModel(), "sdk", identity.GetSdk(),
 		"display", fmt.Sprintf("%dx%d", identity.GetDisplay().GetWidth(), identity.GetDisplay().GetHeight()))
+
+	d := &Device{Serial: serial, Ports: ports, ADB: client, Props: props, Identity: identity, Log: log}
+	var plugins []Plugin
+	if cfg.Plugins != nil {
+		plugins = cfg.Plugins()
+	}
+	for _, p := range plugins {
+		if err := p.Prepare(ctx, d); err != nil {
+			return err
+		}
+	}
 
 	transport, err := device.Dial(cfg.Provider, serial, cfg.Endpoints, cfg.Keys, log)
 	if err != nil {
@@ -89,10 +108,10 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	}
 	go device.Heartbeat(ctx, transport, serial, interval)
 
-	d := &Device{Serial: serial, Ports: ports, ADB: client, Props: props, Identity: identity, Transport: transport, Group: group, Log: log}
-	pluginsDone := make(chan error, 1)
-	if cfg.Plugins != nil {
-		go func() { pluginsDone <- cfg.Plugins(ctx, d) }()
+	d.Transport, d.Group = transport, group
+	pluginsDone := make(chan error, len(plugins))
+	for _, p := range plugins {
+		go func() { pluginsDone <- p.Run(ctx, d) }()
 	}
 	device.Ready(transport, serial)
 	log.Info("fully operational")

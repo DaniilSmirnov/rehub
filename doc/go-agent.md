@@ -99,8 +99,15 @@ The agent reads `getprop` (plus MAC address and RAM), the marketing name and the
 (`wm size`, `wm density`, `dumpsys display` with the same vendor rules as `devutil.getDisplayInfo`)
 before it registers, and answers the processor's `ProbeMessage` with `DeviceIdentityMessage`.
 Checked against `stf local`: model, manufacturer, market name, SDK, version, RAM and display land
-in MongoDB. Phone info (IMEI and so on) needs the STFService agent and is still empty; the display
-URL stays empty until the screen stream is wired in.
+in MongoDB. Phone info (IMEI and so on) needs the STFService agent and is still empty.
+
+The screen stream runs inside the agent on the device's first port. Before registering, the agent
+pushes minicap (from `node_modules/@devicefarmer/minicap-prebuilt`, `-resources-root`) and, with
+`-need-scrcpy`, the scrcpy server (from `vendor/scrcpy`) over the adb sync protocol, and puts the
+URL from `-screen-ws-url-pattern` in the display. Group joins, renewals and leaves feed the screen
+leases, so tokens are checked against the current owner. Checked against `stf local`: a device
+booked through the API streams minicap frames to the owner's token. Rotation changes need
+STFService and are not followed yet.
 
 ## Testing
 
