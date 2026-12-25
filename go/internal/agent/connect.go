@@ -98,10 +98,10 @@ func ConnectURL(pattern, publicIP string, port int, serial, provider, model, nam
 			slug = slugify(name + " " + model)
 		}
 	}
-	return strings.NewReplacer(
-		"${publicIp}", publicIP, "${publicPort}", strconv.Itoa(port), "${serial}", serial,
-		"${provider}", provider, "${model}", model, "${name}", name, "${slug}", slug,
-	).Replace(pattern)
+	return FillTemplate(pattern, map[string]string{
+		"publicIp": publicIP, "publicPort": strconv.Itoa(port), "serial": serial,
+		"provider": provider, "model": model, "name": name, "slug": slug,
+	})
 }
 
 func (c *Connect) Run(ctx context.Context, d *Device) error {

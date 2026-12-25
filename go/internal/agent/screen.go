@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,14 +34,27 @@ type ScreenConfig struct {
 	Resources Resources
 }
 
+// templateVar is a variable of a lodash template: ${name} or <%= name %>
+var templateVar = regexp.MustCompile(`\$\{\s*(\w+)\s*\}|<%=\s*(\w+)\s*%>`)
+
+// FillTemplate fills the variables of a URL pattern, which the Node units
+// read as lodash templates; a variable it does not know stays as written.
+func FillTemplate(pattern string, vars map[string]string) string {
+	return templateVar.ReplaceAllStringFunc(pattern, func(match string) string {
+		m := templateVar.FindStringSubmatch(match)
+		name := m[1] + m[2]
+		if v, ok := vars[name]; ok {
+			return v
+		}
+		return match
+	})
+}
+
 // ScreenURL fills the URL pattern the way screen-ws-url.ts does.
 func ScreenURL(pattern, publicIP string, port int, serial, provider string) string {
-	return strings.NewReplacer(
-		"${publicIp}", publicIP,
-		"${publicPort}", strconv.Itoa(port),
-		"${serial}", serial,
-		"${provider}", provider,
-	).Replace(pattern)
+	return FillTemplate(pattern, map[string]string{
+		"publicIp": publicIP, "publicPort": strconv.Itoa(port), "serial": serial, "provider": provider,
+	})
 }
 
 // slogWriter turns the screen packages' "<level> message" lines into slog

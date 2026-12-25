@@ -86,3 +86,12 @@ func TestScreenPrepareWithoutMinicap(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestFillTemplate(t *testing.T) {
+	if got := ScreenURL("wss://h:443/d/p/<%= publicPort %>/${serial}/<%=nope%>", "ip", 7400, "s1", "p"); got != "wss://h:443/d/p/7400/s1/<%=nope%>" {
+		t.Fatal(got)
+	}
+	if got := ConnectURL("${ slug }:${publicPort}", "ip", 1, "s", "p", "Pixel 7", ""); got != "pixel-7:1" {
+		t.Fatal(got)
+	}
+}

@@ -1,7 +1,8 @@
 # Device agents in Go
 
-Status: in progress (branch `di/go-agent`). Decision 2026-12-25: the device agents are rewritten
-whole in Go, not one module at a time inside the Node workers.
+Status: all phases implemented (branch `di/go-agent-full`), not yet run on real devices.
+Decision 2026-12-25: the device agents are rewritten whole in Go, not one module at a time inside
+the Node workers.
 
 ## Goal
 
@@ -29,96 +30,109 @@ side by side and switch one provider at a time:
 - the screen WebSocket protocol the UI uses (`access_token.<jwt>` subprotocol, `on`/`off`/`size`,
   `start <banner>`, binary frames, `auth_success`/`auth_error`, close 1008/1011/1013);
 - device-side binaries: STFService, minitouch, minicap, minirev, scrcpy-server, WebDriverAgent;
-- CLI flags of `stf provider`, `stf ios-provider`, `stf vnc-device` (the Go binary takes the same
-  names).
+- CLI flags of `stf provider` and `stf ios-provider` (the Go binary takes the same names with one
+  dash); VNC devices come through the provider API, as with `stf provider --enable-api`.
 
 Units that are not device agents stay in Node: app, api, auth-*, websocket, processor, proxy,
-groups-engine, storage-*, migrate. Tizen devices stay in Node until decided otherwise.
+groups-engine, storage-*, migrate. Tizen devices stay in Node.
 
 ## Layout
 
 ```
 go/
-  cmd/rehub-agent/      provider entry point (android; ios, vnc later)    phase 2 started
-  cmd/rehub-screen/     screen streams alone, for testing against a device  done
-  internal/auth         screen tokens (jwtutil)                             done
-  internal/screen       leases, roles, WebSocket clients                    done
-  internal/adb          adb server host protocol client                     started
-  internal/android      scrcpy/minicap stream, H.264 relay, audio           done
-  internal/ios          WDA MJPEG stream                                    done
-  internal/vnc          RFB client, framebuffer, JPEG stream                done
-  internal/control      stdio link (rehub-screen only)                      done
-  internal/wire         generated protobuf + frames + DeviceWire            phase 1
-  internal/zmq          DEALER/ROUTER over libzmq, CURVE                    phase 1
-  internal/device       group, heartbeat, solo, registration, presence      phase 1
-  internal/provider     adb track-devices, device supervision, ports        phase 2 started
-  internal/agent        one device: register, heartbeat, plugins, absent    phase 2 started
-  ...                   one package per Node plugin family                  phase 3-7
+  cmd/rehub-agent/      the provider: Android (default), `rehub-agent ios`
+  cmd/rehub-screen/     screen streams alone, for testing against a device
+  internal/auth         screen tokens (jwtutil)
+  internal/screen       leases, roles, WebSocket clients
+  internal/adb          adb server client: host services, shell, sync, track-devices
+  internal/adbbridge    ADB transport server for `adb connect`, minirev reverse tunnels
+  internal/android      scrcpy/minicap stream, H.264 relay, audio
+  internal/ios          WDA MJPEG stream
+  internal/ios/wda      WebDriverAgent client (gestures, keys, rotation, battery, display)
+  internal/ios/usbmux   usbmuxd client and port forwarding
+  internal/ios/goios    go-ios commands, syslog parsing
+  internal/vnc          RFB client, framebuffer, JPEG stream
+  internal/control      stdio link (rehub-screen only)
+  internal/wire         generated protobuf, frames, DeviceWire, replies
+  internal/zmq          DEALER/ROUTER over libzmq, CURVE
+  internal/device       transport, group, heartbeat, registration, presence, silent devices
+  internal/stfservice   STFService agent and service protocol
+  internal/provider     Android and iOS providers, health, diagnostics, emulators, HTTP API
+  internal/srv          srv+ endpoints
+  internal/agent        one device: Android, iOS and VNC agents and their plugins
 ```
 
 ZeroMQ goes through libzmq with cgo (`github.com/pebbe/zmq4`): pure Go implementations have no
-CURVE. The runtime image needs `libzmq5`.
+CURVE. The image installs `libzmq5`; the Dockerfile builds the binary in a `go-builder` stage and
+puts it at `/usr/local/bin/rehub-agent`.
 
 ## Phases
 
-Each phase lands as its own pull request into `develop`, with Go tests that run in CI. Nothing in
-production uses the Go agent until phase 8.
+All phases are done on `di/go-agent-full`.
 
 | Phase | Content | Node code it replaces |
 |---|---|---|
-| 0 | Plan, module, screen streams (Android scrcpy/minicap/audio, iOS MJPEG, VNC), JWT, leases | `*/plugins/screen/stream.ts`, `screen/util/*`, `resources/scrcpy.ts`, `vnc-device/support/*` |
-| 1 | Core: protobuf, frames, DeviceWire, ZMQ + CURVE, router, group, heartbeat, solo, registration, absent on exit, logging | `base-device/**`, `lib/wire/{frame,device-transport,router,util}.ts`, `lib/util/{zmqsocket,zmqcurve,lifecycle,logger}.ts` |
-| 2 | Android provider: adb observer (poll, health check, stuck, idle reconnect), supervision and restart of device agents, port pool, diagnostics, emulator pool | `provider/{index,ADBObserver,control,diagnostics,emulator-pool}.ts`, `lib/util/ProcessManager.ts` |
-| 3 | Android device: identity, properties, abi/sdk, display, STFService agent, minitouch, screen capture and recording, shell, logcat, install, reboot, clipboard, browser, ringer, wifi, bluetooth, airplane, mute, sd, filesystem, cleanup, environment, emulator reset | `device/plugins/**`, `device/resources/**`, `device/support/**` |
-| 4 | Remote ADB (`adb connect`): ADB transport server with AUTH, minirev reverse tunnels, payload up to 1 MB | `device/plugins/connect.ts`, `device/plugins/adb-reverse/*` |
-| 5 | iOS: provider (usbmuxd / go-ios), device (WDA client, touch incl. ESP32, install, filesystem, device log, info, port redirects) | `ios-provider/**`, `ios-device/**` |
-| 6 | VNC devices and remote devices (API, webhooks, workers) | `vnc-device/**`, `provider/remote-devices/**` |
-| 7 | Silent devices (acquire/release/describe, snapshots), remote debug | `base-device/support/silent-*`, `*/plugins/remotedebug.ts` |
-| 8 | Cutover: Docker image with the agent, compose files, e2e suites against the Go provider, then removal of the Node device units | `lib/cli/{provider,device,ios-provider,ios-device,vnc-device}` |
+| 0 | Screen streams (Android scrcpy/minicap/audio, iOS MJPEG, VNC), JWT, leases | `*/plugins/screen/stream.ts`, `screen/util/*`, `resources/scrcpy.ts`, `vnc-device/support/*` |
+| 1 | Core: protobuf, frames, DeviceWire, ZMQ + CURVE, router, group, heartbeat, solo, registration, absent on exit | `base-device/**`, `lib/wire/{frame,device-transport,router,util}.ts`, `lib/util/{zmqsocket,zmqcurve}.ts` |
+| 2 | Android provider: track-devices, health check every 30 s (3 failures make a device stuck), recovery (TCP reconnect, USB `usb:` restart, backoff 30 s → 5 min), idle reconnect, adb autostart, `srv+` endpoints, diagnostics and manual recovery, emulator pool | `provider/{index,ADBObserver,control,diagnostics,emulator-pool}.ts`, `lib/util/ProcessManager.ts` |
+| 3 | Android device: identity, STFService, minitouch, screen, shell, logcat, install, reboot, clipboard, browser, ringer, wifi, bluetooth, airplane, mute, filesystem, cleanup, emulator reset, boot wait | `device/plugins/**`, `device/resources/**`, `device/support/**` |
+| 4 | Remote ADB: ADB transport server with RSA AUTH against the owner's keys, minirev reverse tunnels (`adb reverse`), remote debug URL | `device/plugins/connect.ts`, `device/plugins/adb-reverse/*` |
+| 5 | iOS with the go-ios backend: discovery (`ios list`), WDA (`ios runwda`) with usbmuxd forwarding, WDA client, screen, remote WDA behind the owner's token, syslog, install, reboot, diagnostics | `ios-provider/**`, `ios-device/**` (go-ios backend) |
+| 6 | VNC devices and the provider API (remote adb and VNC devices on demand, overrides, recovery window, webhooks, bearer token) | `vnc-device/**`, `provider/remote-devices/**` |
+| 7 | Silent devices (acquire/release/describe, snapshots, leases) | `base-device/support/silent-*` |
+| 8 | Docker image with the agent, `docker-compose-go-agent.yaml`, e2e against `stf local` | — |
 
-### Phase 2 so far
+The Node device units stay in the repository: removing them is a separate decision once the Go
+provider has run in production.
 
-`rehub-agent` tracks the adb server (`host:track-devices`, no polling), gives each usable device two
-ports from the pool, and runs an agent goroutine for it: it connects to the processor, registers,
-answers group messages, sends heartbeats and `DeviceReadyMessage`, and reports the device absent
-when it goes away or the provider stops. A failed agent starts again after 10 s while adb still
-reports the device. Flags follow `stf provider`: `-name`, `-adb-host`, `-adb-port`,
-`-connect-processor` (repeatable, `tcp://` only), `-serial`, `-allow-remote`, `-min-port`,
-`-max-port`, `-heartbeat-interval`, `-group-timeout`; CURVE keys come from `ZMQ_SECRET`.
+## Running
 
-Checked against a real `stf local` (Node processor, MongoDB): the device appears with
-`present: true, ready: true` under the Go provider's name, stays present on heartbeats, and turns
-`present: false` when the agent stops.
+Android, with the flags of `stf provider` (single dash, same names):
 
-Still to do in phase 2: health check and stuck-device detection, idle reconnect, `srv+` processor
-endpoints, diagnostics, emulator pool, provider API.
+```
+rehub-agent -name provider1 -connect-processor tcp://processor:7160 -adb-host adbd \
+    -public-ip devices.example.com -min-port 7400 -max-port 7700 -secret $SECRET \
+    -storage-url http://storage:3000/ -resources-root /app [-enable-api -api-token …]
+```
 
-### Phase 3 so far
+iPhones, with the flags of `stf ios-provider --ios-backend go-ios`:
 
-The agent reads `getprop` (plus MAC address and RAM), the marketing name and the display
-(`wm size`, `wm density`, `dumpsys display` with the same vendor rules as `devutil.getDisplayInfo`)
-before it registers, and answers the processor's `ProbeMessage` with `DeviceIdentityMessage`.
-Checked against `stf local`: model, manufacturer, market name, SDK, version, RAM and display land
-in MongoDB. Phone info (IMEI and so on) needs the STFService agent and is still empty.
+```
+rehub-agent ios -name mac1 -connect-processor tcp://processor:7160 -go-ios-path ios \
+    -wda-bundle-id com.dhub.WebDriverAgentRunner -min-port 8100 -max-port 8499 -secret $SECRET
+```
 
-The screen stream runs inside the agent on the device's first port. Before registering, the agent
-pushes minicap (from `node_modules/@devicefarmer/minicap-prebuilt`, `-resources-root`) and, with
-`-need-scrcpy`, the scrcpy server (from `vendor/scrcpy`) over the adb sync protocol, and puts the
-URL from `-screen-ws-url-pattern` in the display. Group joins, renewals and leaves feed the screen
-leases, so tokens are checked against the current owner. Checked against `stf local`: a device
-booked through the API streams minicap frames to the owner's token. Rotation changes need
-STFService and are not followed yet.
+Each iPhone takes four ports (screen, remote WDA, WDA, MJPEG). URL patterns accept both
+`${publicPort}` and `<%= publicPort %>`, as the Node units do (compose files need the second form).
+In Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml up -d`.
 
-## Testing
+## What the Go provider does not do
 
-- Unit tests per package (`go test ./...`), with fakes for the adb server, RFB server and WDA.
-- Protocol tests that decode frames produced by the Node code (fixtures checked into
-  `go/testdata`), so both sides stay compatible.
-- Phase 8: the existing API and e2e suites run against a provider started from the Go binary.
+- Tizen devices: `stf tizen-device` stays in Node; the API refuses the `tizen` type.
+- iOS with the xcode backend (Appium's WebDriverAgent build with xcodebuild) and iOS simulators:
+  they stay in `stf ios-provider`. The go-ios backend works on Linux and macOS.
+- ESP32 touch for iPhones: the Node provider never hands a board out either.
+- File access on iPhones: no go-ios equivalent of `idb file` (the Node go-ios backend refuses it
+  too).
+- WDA health: the Go agent gives up after 4 failed checks in a row, where the Node worker stopped
+  on the first.
+
+## Checked
+
+- `go test -race ./...` in CI (`go_checks.yaml`), with fakes for adb, STFService, RFB, WDA and
+  usbmuxd, and fixtures produced by the Node code for the protocol.
+- Against `stf local` (Node processor, MongoDB, UI):
+  - Android device from a fake adb server: registration, identity, heartbeats, absent, screen
+    stream to the owner's token, recovery of an API device whose agent fails;
+  - a real `adb` 34 client through the remote ADB bridge: connect, shell, push/pull, `reverse`;
+  - VNC through the provider API: the VNC browser e2e suite (`playwright.vnc.config.ts`) passes 5/5;
+  - iPhone from fake go-ios and usbmuxd: identity, battery, display, MJPEG screen in the UI, taps
+    reaching WDA, remote WDA URL.
+- Not yet run on real devices.
 
 ## Open questions
 
-1. Tizen: port it too, or keep `stf tizen-device` in Node?
+1. Tizen: port it too, or keep `stf tizen-device` in Node (the current state)?
 2. Mixed farms: is running a Node provider and a Go provider against one processor in production
    wanted during the switch, or is it a staging-only step?
 3. iOS on macOS: build the agent for darwin/arm64 in CI and ship it as a release asset?
