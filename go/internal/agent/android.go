@@ -3,9 +3,11 @@
 package agent
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,7 +31,14 @@ type Config struct {
 	RegisterTimeout time.Duration
 	Log             *slog.Logger
 	// Makes the plugins of one device run
-	Plugins func() []Plugin
+	Plugins func(serial string) []Plugin
+	// Told when a user takes the device and when it is released, so that the
+	// provider leaves a device in use alone (the Node worker's device-state)
+	OnBusy func(serial string, busy bool)
+	// How long a device may take to finish booting; 0 means 60 s
+	BootTimeout time.Duration
+	// Told once the device is registered and serving
+	OnReady func(serial string)
 }
 
 // Plugin is one feature of a device (a Node device plugin).
@@ -85,6 +94,9 @@ func (d *Device) rotated(rotation int) {
 func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) error {
 	log := cfg.Log.With("serial", serial)
 	client := &adb.Client{Addr: cfg.ADBAddr, Serial: serial}
+	if err := WaitBootComplete(ctx, client, cfg.BootTimeout, log); err != nil {
+		return err
+	}
 	props, err := LoadProperties(ctx, client)
 	if err != nil {
 		return err
@@ -96,7 +108,7 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	d := &Device{Serial: serial, Ports: ports, ADB: client, Props: props, Identity: identity, Log: log}
 	var plugins []Plugin
 	if cfg.Plugins != nil {
-		plugins = cfg.Plugins()
+		plugins = cfg.Plugins(serial)
 	}
 	for _, p := range plugins {
 		if err := p.Prepare(ctx, d); err != nil {
@@ -117,6 +129,11 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	// Plugins register their handlers once the device is known; the group
 	// must already answer then
 	group := device.NewGroup(serial, cfg.GroupTimeout, transport, log)
+	if cfg.OnBusy != nil {
+		group.OnJoin(func(device.JoinEvent) { cfg.OnBusy(serial, true) })
+		group.OnLeave(func(device.Owner, string) { cfg.OnBusy(serial, false) })
+		defer cfg.OnBusy(serial, false)
+	}
 	transport.Router.On(&pb.ProbeMessage{}, func(string, proto.Message, []byte) {
 		transport.Send(wire.Global, wire.MustPack(identity, ""))
 	})
@@ -144,6 +161,9 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 		go func() { pluginsDone <- p.Run(ctx, d) }()
 	}
 	device.Ready(transport, serial)
+	if cfg.OnReady != nil {
+		cfg.OnReady(serial)
+	}
 	log.Info("fully operational")
 
 	select {
@@ -155,4 +175,32 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 		}
 		return err
 	}
+}
+
+// WaitBootComplete waits for sys.boot_completed (adbkit waitBootComplete).
+func WaitBootComplete(ctx context.Context, client *adb.Client, timeout time.Duration, log *slog.Logger) error {
+	if timeout == 0 {
+		timeout = 60 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	conn, err := client.Shell(ctx, "while getprop sys.boot_completed 2>/dev/null; do sleep 1; done")
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	notify := time.AfterFunc(time.Second, func() { log.Info("waiting for boot to complete") })
+	defer notify.Stop()
+	scanner := bufio.NewScanner(conn)
+	for scanner.Scan() {
+		if strings.TrimSpace(scanner.Text()) == "1" {
+			return nil
+		}
+	}
+	if ctx.Err() != nil {
+		return fmt.Errorf("boot did not complete in %s", timeout)
+	}
+	return fmt.Errorf("boot did not complete: %v", scanner.Err())
 }

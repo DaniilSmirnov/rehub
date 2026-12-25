@@ -30,6 +30,8 @@ type Server struct {
 	KeepOpen func(command string) bool
 	// Local handles a socket the client opens (localabstract:…); nil fails it
 	Local func(address string, conn net.Conn) bool
+	// Host answers another host request (host:connect:…); nil fails it
+	Host func(request string) (reply string, ok bool)
 
 	listener net.Listener
 	mu       sync.Mutex
@@ -132,6 +134,26 @@ func (s *Server) serve(conn net.Conn) {
 		s.mu.Unlock()
 		fmt.Fprintf(conn, "%04x%s", len(list), list)
 		keep = true
+		return
+	}
+	if req == "host:devices" {
+		s.mu.Lock()
+		list := s.devices
+		s.mu.Unlock()
+		fmt.Fprintf(conn, "OKAY%04x%s", len(list), list)
+		return
+	}
+	if !strings.HasPrefix(req, "host:transport:") {
+		if s.Host == nil {
+			fail(conn, "unknown host service")
+			return
+		}
+		reply, ok := s.Host(req)
+		if !ok {
+			fail(conn, reply)
+			return
+		}
+		fmt.Fprintf(conn, "OKAY%04x%s", len(reply), reply)
 		return
 	}
 	if req != "host:transport:"+s.Serial {

@@ -64,6 +64,9 @@ type Options struct {
 	RestartDelay time.Duration
 	Agent        Agent
 	Log          *slog.Logger
+	Health       HealthOptions
+	// Starts the adb server when it is unreachable (--adb-autostart); nil never
+	StartServer func(ctx context.Context) error
 }
 
 type worker struct {
@@ -80,13 +83,17 @@ type Provider struct {
 	mu    sync.Mutex
 	state map[string]string
 	work  map[string]*worker
+	ready map[string]bool
+	h     health
+	diag  diagnostics
 }
 
 func New(opts Options, pool *Pool) *Provider {
 	if opts.RestartDelay == 0 {
 		opts.RestartDelay = 10 * time.Second
 	}
-	return &Provider{opts: opts, pool: pool, log: opts.Log, state: map[string]string{}, work: map[string]*worker{}}
+	opts.Health.defaults()
+	return &Provider{opts: opts, pool: pool, log: opts.Log, state: map[string]string{}, work: map[string]*worker{}, ready: map[string]bool{}, h: newHealth()}
 }
 
 func (p *Provider) wanted(serial string) bool {
@@ -110,6 +117,13 @@ func (p *Provider) wanted(serial string) bool {
 
 // Run tracks the adb server until ctx ends, then stops every agent.
 func (p *Provider) Run(ctx context.Context) {
+	healthDone := make(chan struct{})
+	go func() {
+		defer close(healthDone)
+		p.healthLoop(ctx)
+	}()
+	defer func() { <-healthDone }()
+	var starting sync.Mutex
 	adb.Track(ctx, p.opts.ADBAddr, func(devices []adb.Device) {
 		if devices == nil {
 			// The server is unreachable: keep the agents, adb may come back
@@ -118,6 +132,14 @@ func (p *Provider) Run(ctx context.Context) {
 		p.update(ctx, devices)
 	}, func(err error) {
 		p.log.Warn("adb server unreachable", "addr", p.opts.ADBAddr, "err", err)
+		if p.opts.StartServer != nil && starting.TryLock() {
+			go func() {
+				defer starting.Unlock()
+				if err := p.opts.StartServer(ctx); err != nil {
+					p.log.Error("unable to start the adb server", "err", err)
+				}
+			}()
+		}
 	})
 	p.mu.Lock()
 	var all []*worker
@@ -156,8 +178,22 @@ func (p *Provider) update(ctx context.Context, devices []adb.Device) {
 		p.mu.Unlock()
 		if old != d.State {
 			p.log.Info("device state", "serial", d.Serial, "state", d.State, "was", old)
+			status, reason, detail := "starting", "", "ADB: "+d.State
+			if d.State != "device" {
+				status, reason = "waiting", d.State
+			}
+			if old != "" {
+				detail = "ADB: " + old + " → " + d.State
+			}
+			p.diag.record(d.Serial, status, detail, reason, time.Time{})
 		}
-		if d.State == "device" && !running {
+		if old == "device" && d.State != "device" && running {
+			// Its worker can only fail now: start it again once adb has the device back
+			p.log.Info("device went offline", "serial", d.Serial, "state", d.State)
+			p.stop(d.Serial)
+			running = false
+		}
+		if d.State == "device" && !running && !p.h.isStuck(d.Serial) {
 			p.start(ctx, d.Serial)
 		}
 	}
@@ -172,19 +208,26 @@ func (p *Provider) update(ctx context.Context, devices []adb.Device) {
 	p.mu.Unlock()
 	for _, serial := range gone {
 		p.log.Info("device disconnected", "serial", serial)
+		p.diag.record(serial, "disconnected", "Device disappeared from ADB", "connection_lost", time.Time{})
+		p.h.forget(serial)
 		p.stop(serial)
 	}
 }
 
 func (p *Provider) start(ctx context.Context, serial string) {
+	p.mu.Lock()
+	if _, running := p.work[serial]; running {
+		p.mu.Unlock()
+		return
+	}
 	ports, err := p.pool.Take()
 	if err != nil {
+		p.mu.Unlock()
 		p.log.Error("unable to serve device", "serial", serial, "err", err)
 		return
 	}
 	workCtx, cancel := context.WithCancel(ctx)
 	w := &worker{cancel: cancel, done: make(chan struct{}), ports: ports}
-	p.mu.Lock()
 	p.work[serial] = w
 	p.mu.Unlock()
 	go func() {
@@ -197,6 +240,14 @@ func (p *Provider) start(ctx context.Context, serial string) {
 				return
 			}
 			p.log.Error("device agent failed", "serial", serial, "err", err)
+			p.mu.Lock()
+			delete(p.ready, serial)
+			p.mu.Unlock()
+			detail := "device agent failed"
+			if err != nil {
+				detail = err.Error()
+			}
+			p.diag.record(serial, "waiting", detail, "worker_failed", time.Time{})
 			select {
 			case <-workCtx.Done():
 				return
@@ -204,8 +255,8 @@ func (p *Provider) start(ctx context.Context, serial string) {
 			}
 			// Starting it on a device adb does not report usable only fails again
 			p.mu.Lock()
-			usable := p.state[serial] == "device"
-			if !usable {
+			usable := p.state[serial] == "device" && !p.h.isStuck(serial)
+			if !usable && p.work[serial] == w {
 				delete(p.work, serial)
 			}
 			p.mu.Unlock()
@@ -221,6 +272,7 @@ func (p *Provider) stop(serial string) {
 	p.mu.Lock()
 	w := p.work[serial]
 	delete(p.work, serial)
+	delete(p.ready, serial)
 	p.mu.Unlock()
 	if w != nil {
 		w.cancel()

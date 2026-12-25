@@ -7,3 +7,4 @@
 package pb
 
 //go:generate protoc --proto_path=../../../../lib/wire --go_out=. --go_opt=paths=source_relative --go_opt=Mwire.proto=github.com/DaniilSmirnov/rehub/go/internal/wire/pb wire.proto
+//go:generate protoc --proto_path=../../../../lib/wire --go_out=. --go_opt=paths=source_relative --go_opt=Mprovider-control.proto=github.com/DaniilSmirnov/rehub/go/internal/wire/pb provider-control.proto

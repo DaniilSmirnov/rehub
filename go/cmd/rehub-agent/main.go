@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -18,7 +19,9 @@ import (
 	"time"
 
 	"github.com/DaniilSmirnov/rehub/go/internal/agent"
+	"github.com/DaniilSmirnov/rehub/go/internal/device"
 	"github.com/DaniilSmirnov/rehub/go/internal/provider"
+	"github.com/DaniilSmirnov/rehub/go/internal/srv"
 	"github.com/DaniilSmirnov/rehub/go/internal/zmq"
 )
 
@@ -50,10 +53,14 @@ func run(args []string) error {
 		name        = flags.String("name", hostname, "name of the provider")
 		adbHost     = flags.String("adb-host", "127.0.0.1", "adb server host")
 		adbPort     = flags.Int("adb-port", 5037, "adb server port")
+		autostart   = flags.Bool("adb-autostart", false, "start the adb server when it is down (only for an adb server on this host)")
+		adbPath     = flags.String("adb-path", "adb", "adb binary that -adb-autostart runs")
+		idle        = flags.Int("idle-device-reconnect", 0, "reconnect a device idle this many minutes; 0 never")
 		allowRemote = flags.Bool("allow-remote", false, "serve devices connected over TCP (host:port serials)")
 		minPort     = flags.Int("min-port", 7400, "lowest port to give devices")
 		maxPort     = flags.Int("max-port", 7700, "highest port to give devices")
 		heartbeat   = flags.Int("heartbeat-interval", 10000, "heartbeat interval in milliseconds")
+		bootTimeout = flags.Int("boot-complete-timeout", 60000, "milliseconds a device may take to finish booting")
 		groupTTL    = flags.Int("group-timeout", 900, "seconds of inactivity before a device is released")
 		publicIP    = flags.String("public-ip", "localhost", "address clients reach the device ports at")
 		urlPattern  = flags.String("screen-ws-url-pattern", "ws://${publicIp}:${publicPort}", "screen WebSocket URL pattern")
@@ -77,7 +84,11 @@ func run(args []string) error {
 	)
 	flags.Var(&cleanupFolders, "cleanup-folder", "folder whose contents cleanup removes; repeatable")
 	flags.Var(&clearPackages, "cleanup-clear-packages", "package whose data cleanup clears; repeatable")
-	flags.Var(&processors, "connect-processor", "processor ROUTER endpoint (tcp://host:port); repeatable")
+	flags.Var(&processors, "connect-processor", "processor ROUTER endpoint (tcp://host:port or srv+tcp://name); repeatable")
+	var avds list
+	flags.Var(&avds, "emulator-avd", "Android emulator (AVD name) to start and keep running; repeatable")
+	emuBinary := flags.String("emulator-binary", "emulator", "emulator binary that -emulator-avd runs")
+	emuArgs := flags.String("emulator-args", "", "more arguments for every emulator, separated by spaces")
 	flags.Var(&serials, "serial", "serve only these serials; repeatable")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -91,14 +102,15 @@ func run(args []string) error {
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil)).With("provider", *name)
 	keys := zmq.CurveKeys(os.Getenv("ZMQ_SECRET"))
-	for _, endpoint := range processors {
-		if strings.HasPrefix(endpoint, "srv+") {
-			return fmt.Errorf("SRV endpoints are not supported yet: %s", endpoint)
-		}
-		if err := zmq.CheckEndpoint(endpoint, keys != nil); err != nil {
-			return err
-		}
+	// One processor for every device of the provider, as lib/units/provider does
+	processor, err := srv.First(context.Background(), net.DefaultResolver, processors)
+	if err != nil {
+		return fmt.Errorf("unable to resolve the processor endpoint: %w", err)
 	}
+	if err := zmq.CheckEndpoint(processor, keys != nil); err != nil {
+		return err
+	}
+	log.Info("devices will connect to processor", "endpoint", processor)
 
 	secret := *secretFlag
 	if secret == "" {
@@ -126,15 +138,25 @@ func run(args []string) error {
 	for p := *minPort; p <= *maxPort; p++ {
 		ports = append(ports, p)
 	}
+	var emulators *provider.Emulators
+	if len(avds) > 0 {
+		emulators = &provider.Emulators{Binary: *emuBinary, AVDs: avds, ExtraArgs: strings.Fields(*emuArgs), Log: log.With("unit", "emulators")}
+		if err := emulators.Check(); err != nil {
+			return err
+		}
+	}
+	var p *provider.Provider
 	cfg := agent.Config{
+		OnBusy:            func(serial string, busy bool) { p.SetBusy(serial, busy) },
 		Provider:          *name,
 		ADBAddr:           net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),
-		Endpoints:         processors,
+		Endpoints:         []string{processor},
 		Keys:              keys,
 		HeartbeatInterval: time.Duration(*heartbeat) * time.Millisecond,
 		GroupTimeout:      time.Duration(*groupTTL) * time.Second,
+		BootTimeout:       time.Duration(*bootTimeout) * time.Millisecond,
 		Log:               log,
-		Plugins: func() []agent.Plugin {
+		Plugins: func(serial string) []agent.Plugin {
 			screen := &agent.Screen{Config: screenCfg, Provider: *name}
 			return []agent.Plugin{
 				&agent.Android{
@@ -142,7 +164,7 @@ func run(args []string) error {
 					MuteMaster:    *muteMaster,
 					ScreenReset:   *screenReset,
 					DeviceCode:    *deviceCode,
-					EmulatorReset: *emuReset,
+					EmulatorReset: *emuReset && emulators.Owns(serial),
 					Storage:       agent.Storage{URL: *storageURL},
 					MinicapApk:    screen.MinicapApk,
 					Cleanup: agent.Cleanup{
@@ -156,7 +178,27 @@ func run(args []string) error {
 			}
 		},
 	}
-	p := provider.New(provider.Options{
+	var startServer func(context.Context) error
+	if *autostart {
+		switch *adbHost {
+		case "localhost", "127.0.0.1", "::1", "0.0.0.0":
+			log.Info("adb server autostart is enabled", "adb", *adbPath)
+			startServer = func(ctx context.Context) error {
+				ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+				defer cancel()
+				out, err := exec.CommandContext(ctx, *adbPath, "-P", strconv.Itoa(*adbPort), "start-server").CombinedOutput()
+				if err != nil {
+					return fmt.Errorf("%s start-server: %w: %s", *adbPath, err, strings.TrimSpace(string(out)))
+				}
+				return nil
+			}
+		default:
+			log.Warn("-adb-autostart only works for an adb server on this host", "adb-host", *adbHost)
+		}
+	}
+	p = provider.New(provider.Options{
+		StartServer: startServer,
+		Health:      provider.HealthOptions{IdleReconnect: time.Duration(*idle) * time.Minute},
 		ADBAddr:     net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),
 		AllowRemote: *allowRemote,
 		Serials:     serials,
@@ -169,6 +211,17 @@ func run(args []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 	log.Info("tracking devices", "adb", net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)), "processor", processors)
+	control, err := device.Dial(*name, provider.ControlSerial, []string{processor}, keys, log)
+	if err != nil {
+		return err
+	}
+	go p.ServeControl(ctx, control)
+	if emulators != nil {
+		log.Info("starting emulators", "serials", emulators.Serials())
+		emulatorsDone := make(chan struct{})
+		go func() { emulators.Run(ctx); close(emulatorsDone) }()
+		defer func() { <-emulatorsDone }()
+	}
 	p.Run(ctx)
 	log.Info("stopped")
 	return nil
