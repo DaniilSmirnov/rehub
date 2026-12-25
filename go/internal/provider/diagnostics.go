@@ -92,6 +92,8 @@ func (p *Provider) Ready(serial string) {
 	p.mu.Lock()
 	p.ready[serial] = true
 	p.mu.Unlock()
+	p.Remote.workerReady(serial)
+	p.Workers.workerReady(serial)
 	p.diag.record(serial, "ready", "Worker is ready", "", time.Time{})
 }
 
@@ -116,7 +118,7 @@ func (p *Provider) Diagnose(ctx context.Context, serial string, retry bool) (any
 	switch {
 	case p.h.isBusy(serial):
 		blocked = "Device is in use"
-	case diagnostic.ExternallyManaged:
+	case diagnostic.ExternallyManaged || p.Remote.Has(serial):
 		blocked = "Connection is managed by the provider API"
 	case !tracked && !tcp:
 		blocked = "Device is absent from ADB; check its connection"

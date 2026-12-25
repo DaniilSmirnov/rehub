@@ -67,6 +67,10 @@ type Options struct {
 	Health       HealthOptions
 	// Starts the adb server when it is unreachable (--adb-autostart); nil never
 	StartServer func(ctx context.Context) error
+	// Runs a device with a worker of its own (vnc), connected through the API
+	Worker func(ctx context.Context, req *WorkerRequest, serial string, ports []int) error
+	// Provider name, for webhooks
+	Name string
 }
 
 type worker struct {
@@ -86,6 +90,9 @@ type Provider struct {
 	ready map[string]bool
 	h     health
 	diag  diagnostics
+	// Devices connected through the API
+	Remote  *RemoteDevices
+	Workers *Workers
 }
 
 func New(opts Options, pool *Pool) *Provider {
@@ -93,13 +100,36 @@ func New(opts Options, pool *Pool) *Provider {
 		opts.RestartDelay = 10 * time.Second
 	}
 	opts.Health.defaults()
-	return &Provider{opts: opts, pool: pool, log: opts.Log, state: map[string]string{}, work: map[string]*worker{}, ready: map[string]bool{}, h: newHealth()}
+	p := &Provider{opts: opts, pool: pool, log: opts.Log, state: map[string]string{}, work: map[string]*worker{}, ready: map[string]bool{}, h: newHealth()}
+	webhooks := &Webhooks{Provider: opts.Name, Log: opts.Log}
+	p.Remote = newRemoteDevices(p, webhooks)
+	p.Workers = newWorkers(p, webhooks)
+	return p
+}
+
+// adbState is what adb last reported for serial, "" when it lists no such device.
+func (p *Provider) adbState(serial string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.state[serial]
+}
+
+// Overrides are the settings the API gave the device, nil for none.
+func (p *Provider) Overrides(serial string) *DeviceOverrides {
+	return p.Remote.Overrides(serial)
 }
 
 func (p *Provider) wanted(serial string) bool {
 	if serial == "" || serial == "????????????" {
 		p.log.Warn("adb lists a weird device", "serial", serial)
 		return false
+	}
+	// Being released by the API: adb may still list it, but it is not ours to serve
+	if p.Remote.isReleasing(serial) {
+		return false
+	}
+	if p.Remote.Has(serial) {
+		return true
 	}
 	if !p.opts.AllowRemote && strings.Contains(serial, ":") {
 		return false
@@ -141,6 +171,8 @@ func (p *Provider) Run(ctx context.Context) {
 			}()
 		}
 	})
+	p.Remote.shutdown()
+	p.Workers.shutdown()
 	p.mu.Lock()
 	var all []*worker
 	for _, w := range p.work {
@@ -187,6 +219,9 @@ func (p *Provider) update(ctx context.Context, devices []adb.Device) {
 			}
 			p.diag.record(d.Serial, status, detail, reason, time.Time{})
 		}
+		if old != d.State && d.State != "device" {
+			p.Remote.startRecovery(d.Serial, "adb state "+d.State)
+		}
 		if old == "device" && d.State != "device" && running {
 			// Its worker can only fail now: start it again once adb has the device back
 			p.log.Info("device went offline", "serial", d.Serial, "state", d.State)
@@ -210,6 +245,9 @@ func (p *Provider) update(ctx context.Context, devices []adb.Device) {
 		p.log.Info("device disconnected", "serial", serial)
 		p.diag.record(serial, "disconnected", "Device disappeared from ADB", "connection_lost", time.Time{})
 		p.h.forget(serial)
+		if p.Remote.lost(serial, "connection_lost") {
+			continue
+		}
 		p.stop(serial)
 	}
 }
@@ -248,6 +286,7 @@ func (p *Provider) start(ctx context.Context, serial string) {
 				detail = err.Error()
 			}
 			p.diag.record(serial, "waiting", detail, "worker_failed", time.Time{})
+			p.Remote.startRecovery(serial, "worker failed")
 			select {
 			case <-workCtx.Done():
 				return

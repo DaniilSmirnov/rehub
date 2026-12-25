@@ -92,16 +92,19 @@ func (h *health) forget(serial string) {
 }
 
 // SetBusy is called by an agent when a user takes or releases its device: a
-// device in use is never checked or reconnected.
-func (p *Provider) SetBusy(serial string, busy bool) {
+// device in use is never checked or reconnected. email is the owner's,
+// reason why it was released.
+func (p *Provider) SetBusy(serial string, busy bool, email, reason string) {
 	p.h.mu.Lock()
-	defer p.h.mu.Unlock()
 	if busy {
 		p.h.busy[serial] = true
 		delete(p.h.idleSince, serial)
 	} else {
 		delete(p.h.busy, serial)
 	}
+	p.h.mu.Unlock()
+	p.Remote.workerState(serial, busy, email, reason)
+	p.Workers.workerState(serial, busy, email, reason)
 }
 
 func (p *Provider) healthLoop(ctx context.Context) {
@@ -167,6 +170,9 @@ func (p *Provider) checkHealth(ctx context.Context) {
 			p.h.stuck[serial] = true
 		}
 		p.h.mu.Unlock()
+		if stuck && p.Remote.lost(serial, "stuck") {
+			continue
+		}
 		if stuck {
 			p.diag.record(serial, "waiting", strconv.Itoa(p.opts.Health.MaxFailures)+" health checks failed", "healthcheck_failed", time.Time{})
 			p.log.Warn("device is stuck", "serial", serial, "failures", p.opts.Health.MaxFailures)
@@ -186,7 +192,8 @@ func (p *Provider) probe(ctx context.Context, serial string) bool {
 }
 
 func (p *Provider) idleTooLong(ctx context.Context, serial, state string) bool {
-	if p.opts.Health.IdleReconnect == 0 {
+	// The API owns the connection of its devices
+	if p.opts.Health.IdleReconnect == 0 || p.Remote.Has(serial) {
 		return false
 	}
 	now := time.Now()
@@ -208,7 +215,7 @@ func (p *Provider) idleTooLong(ctx context.Context, serial, state string) bool {
 
 func (p *Provider) recover(ctx context.Context, serial, state string) {
 	wireless := strings.Contains(serial, ":")
-	if p.h.isBusy(serial) || (!wireless && state != "device") {
+	if p.Remote.Has(serial) || p.h.isBusy(serial) || (!wireless && state != "device") {
 		return
 	}
 	p.h.mu.Lock()

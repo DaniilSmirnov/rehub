@@ -62,7 +62,7 @@ func TestStuckDeviceIsReconnected(t *testing.T) {
 	}, NewPool([]int{1, 2}))
 
 	// In use: failed checks are not counted
-	p.SetBusy(serial, true)
+	p.SetBusy(serial, true, "", "")
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { p.Run(ctx); close(done) }()
@@ -73,7 +73,7 @@ func TestStuckDeviceIsReconnected(t *testing.T) {
 	}
 
 	// Released: three failures make it stuck, it is reconnected and served again
-	p.SetBusy(serial, false)
+	p.SetBusy(serial, false, "", "")
 	waitFor(t, func() bool { mu.Lock(); defer mu.Unlock(); return starts == 2 && running == 1 })
 	if connects.Load() != 1 || disconnects.Load() != 1 {
 		t.Fatalf("connects %d disconnects %d", connects.Load(), disconnects.Load())
@@ -158,7 +158,7 @@ func TestDiagnose(t *testing.T) {
 	if !reply.CanRetry || reply.RetryBlockedReason != nil || len(reply.History) != 2 {
 		t.Fatalf("%+v", reply)
 	}
-	p.SetBusy("usb2", true)
+	p.SetBusy("usb2", true, "", "")
 	if _, err := p.Diagnose(ctx, "usb2", true); err == nil || err.Error() != "Device is in use" {
 		t.Fatal(err)
 	}

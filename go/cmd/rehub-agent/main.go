@@ -81,6 +81,14 @@ func run(args []string) error {
 		cleanupBT   = flags.Bool("cleanup-disable-bluetooth", false, "disable Bluetooth during cleanup")
 		cleanupBond = flags.Bool("cleanup-bluetooth-bonds", false, "remove Bluetooth bonds during cleanup")
 		cleanupSet  = flags.Bool("cleanup-reset-settings", false, "reset font size, animations and rotation during cleanup")
+		enableAPI   = flags.Bool("enable-api", false, "start the HTTP API for connecting remote adb and VNC devices on demand")
+		apiHost     = flags.String("api-host", "127.0.0.1", "address the provider API listens on")
+		apiPort     = flags.Int("api-port", 7130, "port the provider API listens on")
+		apiToken    = flags.String("api-token", "", "bearer token of the provider API; required outside loopback")
+		apiRecovery = flags.Int("api-recovery-timeout", 30, "seconds an API device may stay offline or without a working agent before it is disconnected")
+		pingMs      = flags.Int("screen-ping-interval", 30000, "milliseconds between pings of a screen WebSocket")
+		vncTimeout  = flags.Int("vnc-connect-timeout", 10000, "milliseconds to connect to a VNC server")
+		vncFPS      = flags.Float64("vnc-max-fps", 15, "most VNC frames a second")
 		rebootEvery = flags.Int("cleanup-reboot-every", 0, "reboot after every this many sessions; 0 never")
 	)
 	flags.Var(&cleanupFolders, "cleanup-folder", "folder whose contents cleanup removes; repeatable")
@@ -148,7 +156,15 @@ func run(args []string) error {
 	}
 	var p *provider.Provider
 	cfg := agent.Config{
-		OnBusy:            func(serial string, busy bool) { p.SetBusy(serial, busy) },
+		OnBusy: func(serial string, busy bool, email, reason string) { p.SetBusy(serial, busy, email, reason) },
+		Overrides: func(serial string) *agent.Overrides {
+			o := p.Overrides(serial)
+			if o == nil {
+				return nil
+			}
+			return &agent.Overrides{Silent: o.Silent, SilentAllowedEmail: o.SilentAllowedEmail, GroupTimeout: o.GroupTimeout,
+				ConnectURL: o.ConnectURL, GroupID: o.GroupID, HideHeader: o.HideHeader}
+		},
 		Provider:          *name,
 		ADBAddr:           net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),
 		Endpoints:         []string{processor},
@@ -198,7 +214,23 @@ func run(args []string) error {
 			log.Warn("-adb-autostart only works for an adb server on this host", "adb-host", *adbHost)
 		}
 	}
+	vncCfg := agent.VNCConfig{
+		Secret: secret, URLPattern: *urlPattern, PublicIP: *publicIP, Quality: *quality,
+		PingInterval: time.Duration(*pingMs) * time.Millisecond, MaxFPS: *vncFPS,
+		ConnectTimeout: time.Duration(*vncTimeout) * time.Millisecond,
+	}
 	p = provider.New(provider.Options{
+		Name: *name,
+		Worker: func(ctx context.Context, req *provider.WorkerRequest, serial string, ports []int) error {
+			v := agent.VNCDevice{Serial: serial, Host: req.Host, Port: req.Port, Name: req.Name, OS: req.OS, Model: req.Model}
+			if req.Password != nil {
+				v.Password = *req.Password
+			}
+			if req.IdleTTL != nil {
+				v.GroupTimeout = time.Duration(*req.IdleTTL * float64(time.Second))
+			}
+			return agent.RunVNC(ctx, cfg, vncCfg, v, ports)
+		},
 		StartServer: startServer,
 		Health:      provider.HealthOptions{IdleReconnect: time.Duration(*idle) * time.Minute},
 		ADBAddr:     net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),
@@ -218,6 +250,20 @@ func run(args []string) error {
 		return err
 	}
 	go p.ServeControl(ctx, control)
+	p.Remote.RecoveryTimeout = time.Duration(*apiRecovery) * time.Second
+	if *enableAPI {
+		apiErr := make(chan error, 1)
+		go func() {
+			apiErr <- p.ServeAPI(ctx, provider.APIOptions{Host: *apiHost, Port: *apiPort, Token: *apiToken})
+		}()
+		select {
+		case err := <-apiErr:
+			if err != nil {
+				return err
+			}
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 	if emulators != nil {
 		log.Info("starting emulators", "serials", emulators.Serials())
 		emulatorsDone := make(chan struct{})

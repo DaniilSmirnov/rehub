@@ -130,7 +130,11 @@ func (c *Connect) Run(ctx context.Context, d *Device) error {
 		defer pending.Unlock()
 		c.stop(d, channel, reply)
 	})
-	d.Group.OnJoin(func(e device.JoinEvent) { c.setOwner(d, e) })
+	d.Group.OnJoin(func(e device.JoinEvent) {
+		c.setOwner(d, e)
+		// base-device/plugins/remotedebug: the owner's UI asks for the connect URL again
+		d.Transport.Send(e.Owner.Group, wire.MustPack(&pb.UpdateRemoteConnectUrl{Serial: proto.String(d.Serial)}, ""))
+	})
 	d.Group.OnLeave(func(device.Owner, string) {
 		c.mu.Lock()
 		c.owner = nil

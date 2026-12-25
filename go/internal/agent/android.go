@@ -34,7 +34,7 @@ type Config struct {
 	Plugins func(serial string) []Plugin
 	// Told when a user takes the device and when it is released, so that the
 	// provider leaves a device in use alone (the Node worker's device-state)
-	OnBusy func(serial string, busy bool)
+	OnBusy func(serial string, busy bool, email, reason string)
 	// How long a device may take to finish booting; 0 means 60 s
 	BootTimeout time.Duration
 	// Told once the device is registered and serving
@@ -165,9 +165,9 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	}
 	group := device.NewGroup(serial, groupTimeout, transport, log)
 	if cfg.OnBusy != nil {
-		group.OnJoin(func(device.JoinEvent) { cfg.OnBusy(serial, true) })
-		group.OnLeave(func(device.Owner, string) { cfg.OnBusy(serial, false) })
-		defer cfg.OnBusy(serial, false)
+		group.OnJoin(func(e device.JoinEvent) { cfg.OnBusy(serial, true, e.Owner.Email, "") })
+		group.OnLeave(func(_ device.Owner, reason string) { cfg.OnBusy(serial, false, "", reason) })
+		defer cfg.OnBusy(serial, false, "", "device_absent")
 	}
 	transport.Router.On(&pb.ProbeMessage{}, func(string, proto.Message, []byte) {
 		transport.Send(wire.Global, wire.MustPack(identity, ""))
