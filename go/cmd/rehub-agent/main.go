@@ -84,6 +84,7 @@ func run(args []string) error {
 	}
 	cfg := agent.Config{
 		Provider:          *name,
+		ADBAddr:           net.JoinHostPort(*adbHost, strconv.Itoa(*adbPort)),
 		Endpoints:         processors,
 		Keys:              keys,
 		HeartbeatInterval: time.Duration(*heartbeat) * time.Millisecond,

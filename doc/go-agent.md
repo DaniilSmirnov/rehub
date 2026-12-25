@@ -93,6 +93,15 @@ Checked against a real `stf local` (Node processor, MongoDB): the device appears
 Still to do in phase 2: health check and stuck-device detection, idle reconnect, `srv+` processor
 endpoints, diagnostics, emulator pool, provider API.
 
+### Phase 3 so far
+
+The agent reads `getprop` (plus MAC address and RAM), the marketing name and the display
+(`wm size`, `wm density`, `dumpsys display` with the same vendor rules as `devutil.getDisplayInfo`)
+before it registers, and answers the processor's `ProbeMessage` with `DeviceIdentityMessage`.
+Checked against `stf local`: model, manufacturer, market name, SDK, version, RAM and display land
+in MongoDB. Phone info (IMEI and so on) needs the STFService agent and is still empty; the display
+URL stays empty until the screen stream is wired in.
+
 ## Testing
 
 - Unit tests per package (`go test ./...`), with fakes for the adb server, RFB server and WDA.
