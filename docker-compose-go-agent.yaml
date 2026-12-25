@@ -1,0 +1,13 @@
+# The Go provider (rehub-agent) in place of `stf provider`, on top of the
+# production stack:
+#   docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml up -d
+# It serves the same devices on the same ports; see doc/go-agent.md.
+services:
+    devicehub-provider:
+        command: >-
+            rehub-agent -name devicehub-provider -adb-host adbd -cleanup=false
+            -connect-processor tcp://devicehub-processor:7160
+            -storage-url http://devicehub-storage-plugin-apk:3000/
+            -public-ip ${STF_DOMAIN} -min-port 12010 -max-port 12100 -heartbeat-interval 10000
+            -screen-ws-url-pattern "wss://${STF_DOMAIN}:${STF_PORT}/d/devicehub-provider/<%= publicPort %>/"
+            -secret ${STF_SECRET} -resources-root /app
