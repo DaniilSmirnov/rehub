@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -43,7 +44,7 @@ func main() {
 
 func run(args []string) error {
 	flags := flag.NewFlagSet("rehub-agent", flag.ContinueOnError)
-	var processors, serials list
+	var processors, serials, cleanupFolders, clearPackages list
 	hostname, _ := os.Hostname()
 	var (
 		name        = flags.String("name", hostname, "name of the provider")
@@ -61,8 +62,21 @@ func run(args []string) error {
 		grabber     = flags.String("screen-grabber", "minicap-bin", "minicap-bin or minicap-apk")
 		needScrcpy  = flags.Bool("need-scrcpy", false, "stream the screen as H.264 with scrcpy, falling back to minicap")
 		secretFlag  = flags.String("secret", os.Getenv("SECRET"), "secret of the auth JSON Web Tokens (default $SECRET)")
-		root        = flags.String("resources-root", ".", "directory holding vendor/scrcpy and node_modules/@devicefarmer/minicap-prebuilt")
+		root        = flags.String("resources-root", ".", "directory holding vendor/ and node_modules/ (scrcpy, STFService, minicap, minitouch)")
+		bitRate     = flags.Int("scrcpy-bit-rate", 8_000_000, "scrcpy H.264 bit rate at JPEG quality 80")
+		storageURL  = flags.String("storage-url", "http://localhost:7100/", "URL of the storage unit")
+		muteMaster  = flags.String("mute-master", "never", "mute the master volume: always, inuse or never")
+		screenReset = flags.Bool("screen-reset", true, "go home and clean up the browser when a user releases a device")
+		deviceCode  = flags.String("device-code", "0000", "PIN or pattern code that unlocks devices")
+		emuReset    = flags.Bool("emulator-reset-on-release", true, "restart an emulator from its clean state when released")
+		cleanup     = flags.Bool("cleanup", true, "uninstall apps a user installed and clean up when released")
+		cleanupBT   = flags.Bool("cleanup-disable-bluetooth", false, "disable Bluetooth during cleanup")
+		cleanupBond = flags.Bool("cleanup-bluetooth-bonds", false, "remove Bluetooth bonds during cleanup")
+		cleanupSet  = flags.Bool("cleanup-reset-settings", false, "reset font size, animations and rotation during cleanup")
+		rebootEvery = flags.Int("cleanup-reboot-every", 0, "reboot after every this many sessions; 0 never")
 	)
+	flags.Var(&cleanupFolders, "cleanup-folder", "folder whose contents cleanup removes; repeatable")
+	flags.Var(&clearPackages, "cleanup-clear-packages", "package whose data cleanup clears; repeatable")
 	flags.Var(&processors, "connect-processor", "processor ROUTER endpoint (tcp://host:port); repeatable")
 	flags.Var(&serials, "serial", "serve only these serials; repeatable")
 	if err := flags.Parse(args); err != nil {
@@ -92,8 +106,20 @@ func run(args []string) error {
 	}
 	screenCfg := agent.ScreenConfig{
 		Secret: secret, URLPattern: *urlPattern, PublicIP: *publicIP,
-		Quality: *quality, FrameRate: *frameRate, Grabber: *grabber, BitRate: 8_000_000,
+		Quality: *quality, FrameRate: *frameRate, Grabber: *grabber, BitRate: *bitRate,
 		Resources: agent.Resources{Root: *root, Scrcpy: *needScrcpy},
+	}
+
+	if _, err := agent.CheckCleanupFolders(cleanupFolders); err != nil {
+		return err
+	}
+	if _, err := agent.CheckClearPackages(clearPackages); err != nil {
+		return err
+	}
+	switch *muteMaster {
+	case "always", "inuse", "never":
+	default:
+		return fmt.Errorf("-mute-master must be always, inuse or never")
 	}
 
 	var ports []int
@@ -109,7 +135,25 @@ func run(args []string) error {
 		GroupTimeout:      time.Duration(*groupTTL) * time.Second,
 		Log:               log,
 		Plugins: func() []agent.Plugin {
-			return []agent.Plugin{&agent.Screen{Config: screenCfg, Provider: *name}}
+			screen := &agent.Screen{Config: screenCfg, Provider: *name}
+			return []agent.Plugin{
+				&agent.Android{
+					APK:           filepath.Join(*root, "vendor/STFService/STFService.apk"),
+					MuteMaster:    *muteMaster,
+					ScreenReset:   *screenReset,
+					DeviceCode:    *deviceCode,
+					EmulatorReset: *emuReset,
+					Storage:       agent.Storage{URL: *storageURL},
+					MinicapApk:    screen.MinicapApk,
+					Cleanup: agent.Cleanup{
+						Enabled: *cleanup, Folders: cleanupFolders, ClearPackages: clearPackages,
+						DisableBluetooth: *cleanupBT, BluetoothBonds: *cleanupBond,
+						ResetSettings: *cleanupSet, RebootEvery: *rebootEvery,
+					},
+				},
+				screen,
+				&agent.Touch{Root: *root},
+			}
 		},
 	}
 	p := provider.New(provider.Options{

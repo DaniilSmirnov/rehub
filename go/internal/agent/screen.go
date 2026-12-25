@@ -100,6 +100,9 @@ type Screen struct {
 	installed Installed
 }
 
+// MinicapApk is the minicap apk launcher once Prepare pushed it.
+func (s *Screen) MinicapApk() string { return s.installed.MinicapApk }
+
 // Prepare pushes the screen tools and sets the display URL, before the device
 // registers, so the identity carries the URL.
 func (s *Screen) Prepare(ctx context.Context, d *Device) error {
@@ -142,6 +145,7 @@ func (s *Screen) Run(ctx context.Context, d *Device) error {
 		MinicapBin: installed.MinicapBin, MinicapApk: installed.MinicapApk, Grabber: cfg.Grabber,
 		ScrcpyJar: installed.ScrcpyJar, ScrcpyVersion: ScrcpyVersion, ScrcpyBitRate: cfg.BitRate,
 	}, d.ADB, link, leases)
+	d.OnRotation(stream.UpdateRotation)
 	d.Transport.Router.On(&pb.ChangeQualityMessage{}, func(_ string, m proto.Message, _ []byte) {
 		stream.ChangeQuality(int(m.(*pb.ChangeQualityMessage).GetQuality()))
 	})

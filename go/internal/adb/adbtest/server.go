@@ -59,6 +59,13 @@ func (s *Server) Close() {
 	}
 }
 
+// Put stores a file on the fake device.
+func (s *Server) Put(path string, data []byte, mode uint32) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.files[path] = File{Data: data, Mode: mode}
+}
+
 // File returns a pushed file.
 func (s *Server) File(path string) (File, bool) {
 	s.mu.Lock()
@@ -190,6 +197,38 @@ func (s *Server) sync(conn net.Conn) {
 				binary.LittleEndian.PutUint32(answer[8:], uint32(len(f.Data)))
 			}
 			conn.Write(answer)
+		case "LIST":
+			dir := strings.TrimSuffix(string(payload), "/") + "/"
+			s.mu.Lock()
+			for name, f := range s.files {
+				rest, ok := strings.CutPrefix(name, dir)
+				if !ok || strings.Contains(rest, "/") {
+					continue
+				}
+				dent := make([]byte, 20)
+				copy(dent, "DENT")
+				binary.LittleEndian.PutUint32(dent[4:], 0o100000|f.Mode)
+				binary.LittleEndian.PutUint32(dent[8:], uint32(len(f.Data)))
+				binary.LittleEndian.PutUint32(dent[16:], uint32(len(rest)))
+				conn.Write(append(dent, rest...))
+			}
+			s.mu.Unlock()
+			conn.Write([]byte("DONE\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"))
+		case "RECV":
+			s.mu.Lock()
+			f, ok := s.files[string(payload)]
+			s.mu.Unlock()
+			if !ok {
+				msg := "No such file or directory"
+				head := []byte("FAIL\x00\x00\x00\x00")
+				binary.LittleEndian.PutUint32(head[4:], uint32(len(msg)))
+				conn.Write(append(head, msg...))
+				continue
+			}
+			head := []byte("DATA\x00\x00\x00\x00")
+			binary.LittleEndian.PutUint32(head[4:], uint32(len(f.Data)))
+			conn.Write(append(head, f.Data...))
+			conn.Write([]byte("DONE\x00\x00\x00\x00"))
 		case "SEND":
 			path, modeText, _ := strings.Cut(string(payload), ",")
 			mode, _ := strconv.Atoi(modeText)

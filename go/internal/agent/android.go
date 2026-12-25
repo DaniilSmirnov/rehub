@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/DaniilSmirnov/rehub/go/internal/adb"
@@ -49,6 +50,33 @@ type Device struct {
 	Transport *device.Transport
 	Group     *device.Group
 	Log       *slog.Logger
+
+	mu       sync.Mutex
+	rotation []func(int)
+}
+
+// OnRotation registers a listener for rotation changes the device reports.
+func (d *Device) OnRotation(fn func(int)) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.rotation = append(d.rotation, fn)
+}
+
+// registered tells whether the device has its transport yet; events of the
+// device before that have nowhere to go.
+func (d *Device) registered() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.Transport != nil
+}
+
+func (d *Device) rotated(rotation int) {
+	d.mu.Lock()
+	listeners := append([]func(int){}, d.rotation...)
+	d.mu.Unlock()
+	for _, fn := range listeners {
+		fn(rotation)
+	}
 }
 
 // RunAndroid serves one Android device until ctx ends. It returns an error
@@ -108,7 +136,9 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	}
 	go device.Heartbeat(ctx, transport, serial, interval)
 
+	d.mu.Lock()
 	d.Transport, d.Group = transport, group
+	d.mu.Unlock()
 	pluginsDone := make(chan error, len(plugins))
 	for _, p := range plugins {
 		go func() { pluginsDone <- p.Run(ctx, d) }()

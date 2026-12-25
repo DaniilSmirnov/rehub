@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -126,4 +128,129 @@ func (c *Client) Stat(ctx context.Context, path string) (Stat, error) {
 		Size:  binary.LittleEndian.Uint32(answer[8:]),
 		MTime: binary.LittleEndian.Uint32(answer[12:]),
 	}, nil
+}
+
+// Install pushes the apk at src and installs it with pm, replacing an
+// installed version (adbkit's install).
+func (c *Client) Install(ctx context.Context, src string, flags ...string) error {
+	const temp = "/data/local/tmp/_install.apk"
+	if err := c.PushFile(ctx, src, temp, 0o644); err != nil {
+		return err
+	}
+	defer c.ShellOutput(context.WithoutCancel(ctx), Command("rm", "-f", temp))
+	args := append([]string{"pm", "install", "-r"}, flags...)
+	out, err := c.ShellOutput(ctx, Command(append(args, temp)...))
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(string(out), "Success") {
+		return fmt.Errorf("pm install %s: %s", path.Base(src), strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// Entry is a directory entry of the device (sync: LIST).
+type Entry struct {
+	Name  string
+	Mode  uint32
+	Size  uint32
+	MTime time.Time
+}
+
+// List reads a directory of the device; "." and ".." are left out.
+func (c *Client) List(ctx context.Context, dir string) ([]Entry, error) {
+	conn, err := c.Open(ctx, "sync:")
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	if err := syncRequest(conn, "LIST", []byte(dir)); err != nil {
+		return nil, err
+	}
+	entries := []Entry{}
+	header := make([]byte, 20)
+	for {
+		if _, err := io.ReadFull(conn, header[:4]); err != nil {
+			return nil, err
+		}
+		switch string(header[:4]) {
+		case "DONE":
+			return entries, nil
+		case "DENT":
+			if _, err := io.ReadFull(conn, header[4:20]); err != nil {
+				return nil, err
+			}
+			name := make([]byte, binary.LittleEndian.Uint32(header[16:]))
+			if _, err := io.ReadFull(conn, name); err != nil {
+				return nil, err
+			}
+			if n := string(name); n != "." && n != ".." {
+				entries = append(entries, Entry{
+					Name:  n,
+					Mode:  binary.LittleEndian.Uint32(header[4:]),
+					Size:  binary.LittleEndian.Uint32(header[8:]),
+					MTime: time.Unix(int64(binary.LittleEndian.Uint32(header[12:])), 0),
+				})
+			}
+		default:
+			return nil, syncFail(conn, header[:4])
+		}
+	}
+}
+
+// Pull reads a file of the device (sync: RECV). The reader ends with the
+// file; closing it ends the transfer.
+func (c *Client) Pull(ctx context.Context, path string) (io.ReadCloser, error) {
+	conn, err := c.Open(ctx, "sync:")
+	if err != nil {
+		return nil, err
+	}
+	if err := syncRequest(conn, "RECV", []byte(path)); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	pr, pw := io.Pipe()
+	go func() {
+		defer conn.Close()
+		header := make([]byte, 8)
+		for {
+			if _, err := io.ReadFull(conn, header); err != nil {
+				pw.CloseWithError(err)
+				return
+			}
+			n := binary.LittleEndian.Uint32(header[4:])
+			switch string(header[:4]) {
+			case "DATA":
+				if _, err := io.CopyN(pw, conn, int64(n)); err != nil {
+					pw.CloseWithError(err)
+					return
+				}
+			case "DONE":
+				pw.Close()
+				return
+			case "FAIL":
+				message := make([]byte, n)
+				io.ReadFull(conn, message)
+				pw.CloseWithError(&Error{Message: string(message)})
+				return
+			default:
+				pw.CloseWithError(fmt.Errorf("adb sync: unexpected answer %q", header[:4]))
+				return
+			}
+		}
+	}()
+	return pr, nil
+}
+
+// Reboot restarts the device (reboot: service).
+func (c *Client) Reboot(ctx context.Context) error {
+	conn, err := c.Open(ctx, "reboot:")
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	io.Copy(io.Discard, conn)
+	return nil
 }

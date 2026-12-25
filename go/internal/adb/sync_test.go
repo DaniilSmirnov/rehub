@@ -3,6 +3,7 @@ package adb_test
 import (
 	"bytes"
 	"context"
+	"io"
 	"testing"
 
 	"github.com/DaniilSmirnov/rehub/go/internal/adb"
@@ -31,5 +32,29 @@ func TestPushAndStat(t *testing.T) {
 	}
 	if st, _ := client.Stat(ctx, "/missing"); st.Mode != 0 {
 		t.Fatal("missing file has a mode")
+	}
+}
+
+func TestListAndPull(t *testing.T) {
+	server, _ := adbtest.Start("s1")
+	defer server.Close()
+	server.Put("/sdcard/a.txt", []byte("hello"), 0o644)
+	server.Put("/sdcard/sub/b.txt", []byte("x"), 0o644)
+	client := &adb.Client{Addr: server.Addr, Serial: "s1"}
+	entries, err := client.List(context.Background(), "/sdcard")
+	if err != nil || len(entries) != 1 || entries[0].Name != "a.txt" || entries[0].Size != 5 {
+		t.Fatalf("%+v %v", entries, err)
+	}
+	r, err := client.Pull(context.Background(), "/sdcard/a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(r)
+	if err != nil || string(data) != "hello" {
+		t.Fatalf("%q %v", data, err)
+	}
+	r, _ = client.Pull(context.Background(), "/missing")
+	if _, err := io.ReadAll(r); err == nil {
+		t.Fatal("missing file pulled")
 	}
 }
