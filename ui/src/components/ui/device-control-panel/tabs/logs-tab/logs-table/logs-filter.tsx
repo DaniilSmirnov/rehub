@@ -36,7 +36,9 @@ export const LogsFilter = observer(({ column }: { column: Column<LogcatEntryMess
           mode='plain'
           placeholder={filterPlaceholder}
           type={column.id === LogsTableColumnIds.PID || column.id === LogsTableColumnIds.TID ? 'number' : 'text'}
-          value={typeof columnFilterValue === 'string' || typeof columnFilterValue === 'number' ? columnFilterValue : ''}
+          value={
+            typeof columnFilterValue === 'string' || typeof columnFilterValue === 'number' ? columnFilterValue : ''
+          }
           onChange={(event) => {
             column.setFilterValue(event.target.value)
           }}

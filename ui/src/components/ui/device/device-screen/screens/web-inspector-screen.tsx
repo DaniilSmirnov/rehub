@@ -72,7 +72,7 @@ export const WebInspectorScreen = observer(() => {
       } else {
         const log = Decode(data)
 
-        setConsoleLogs((prev) => [...prev, {...log, id: crypto.randomUUID(), data: log.data ?? []}])
+        setConsoleLogs((prev) => [...prev, { ...log, id: crypto.randomUUID(), data: log.data ?? [] }])
       }
     }
 

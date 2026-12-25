@@ -1,4 +1,3 @@
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -15,9 +14,21 @@ vi.mock('@vkontakte/vkui', () => ({
     </button>
   ),
   ['Spinner']: () => <span />,
-  ['Popover']: ({ children, content, shown, onShownChange }: { children?: ReactNode; content?: ReactNode; shown: boolean; onShownChange: (shown: boolean) => void }) => (
+  ['Popover']: ({
+    children,
+    content,
+    shown,
+    onShownChange,
+  }: {
+    children?: ReactNode
+    content?: ReactNode
+    shown: boolean
+    onShownChange: (shown: boolean) => void
+  }) => (
     <div>
-      <div role='button' tabIndex={0} onClick={() => onShownChange(!shown)} onKeyDown={() => onShownChange(!shown)}>{children}</div>
+      <div role='button' tabIndex={0} onClick={() => onShownChange(!shown)} onKeyDown={() => onShownChange(!shown)}>
+        {children}
+      </div>
       {shown && content}
     </div>
   ),
@@ -25,7 +36,6 @@ vi.mock('@vkontakte/vkui', () => ({
 import { DeviceDiagnosticsButton } from './device-diagnostics'
 
 import type { ComponentProps, ReactNode } from 'react'
-
 
 const diagnostic = {
   serial: 'usb',

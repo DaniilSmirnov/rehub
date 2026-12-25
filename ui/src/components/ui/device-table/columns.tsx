@@ -120,7 +120,14 @@ export const DEVICE_COLUMNS = [
     cell: ({ getValue, row }) => {
       const { serial, quarantine } = row.original
 
-      return <DeviceStatusCell deviceState={getValue()} platform={row.original.platform} quarantineReason={quarantine?.reason} serial={serial} />
+      return (
+        <DeviceStatusCell
+          deviceState={getValue()}
+          platform={row.original.platform}
+          quarantineReason={quarantine?.reason}
+          serial={serial}
+        />
+      )
     },
   }),
   /* NOTE: OS & Hardware Group */

@@ -2,7 +2,6 @@ import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useMemo } from 'react'
 
-
 import { UserGroupsColumnIds } from '@/components/ui/settings-tabs/users-tab/user-tabs/groups-tab/types'
 import {
   GroupTable,
