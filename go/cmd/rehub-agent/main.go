@@ -156,7 +156,8 @@ func run(args []string) error {
 	}
 	var p *provider.Provider
 	cfg := agent.Config{
-		OnBusy: func(serial string, busy bool, email, reason string) { p.SetBusy(serial, busy, email, reason) },
+		OnBusy:  func(serial string, busy bool, email, reason string) { p.SetBusy(serial, busy, email, reason) },
+		OnReady: func(serial string) { p.Ready(serial) },
 		Overrides: func(serial string) *agent.Overrides {
 			o := p.Overrides(serial)
 			if o == nil {
