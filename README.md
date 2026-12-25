@@ -23,6 +23,19 @@ Note: some features require direct access to the provider instance from the brow
 
 If you also want to add an iOS device see [this document](doc/ios-docs/ios-device.md)
 
+### Go device agent
+
+`rehub-agent` is a Go replacement for `stf provider`: one process per provider instead of one Node process per device. It speaks the same protocol, so it can replace the Node provider one provider at a time.
+
+- In Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml --env-file scripts/variables.env up -d` (Linux hosts with USB; the override uses the `adbd` container).
+- Android: `rehub-agent -connect-processor tcp://<processor>:7160 …`, with the flags of `stf provider` (single dash).
+- iPhones: `rehub-agent ios …`, with the flags of `stf ios-provider --ios-backend go-ios`.
+- It needs libzmq at run time (`libzmq5`, or `brew install zeromq`): ZeroMQ goes through cgo, because pure Go ZeroMQ has no CURVE.
+- Tizen devices and iPhones on the xcode backend (and simulators) stay on the Node units.
+- On a personal phone pass `-cleanup=false`, otherwise releasing the device uninstalls the apps installed during the session.
+
+Building, every flag, running next to `stf local` and what is not ported yet: [doc/go-agent.md](doc/go-agent.md).
+
 ## Features
 
 ### Database
