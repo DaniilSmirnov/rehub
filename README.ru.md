@@ -38,6 +38,19 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 
 Если вы хотите добавить iOS устройство, смотрите [этот документ (на английском)](doc/ios-docs/ios-device.md)
 
+### Go-агент устройств
+
+`rehub-agent` заменяет `stf provider` на Go: один процесс на провайдер вместо Node-процесса на каждое устройство. Протокол тот же, поэтому провайдеры можно переводить по одному.
+
+- В Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml --env-file scripts/variables.env up -d` (Linux с USB; override работает через контейнер `adbd`).
+- Android: `rehub-agent -connect-processor tcp://<processor>:7160 …`, флаги те же, что у `stf provider`, но с одним дефисом.
+- iPhone: `rehub-agent ios …`, флаги как у `stf ios-provider --ios-backend go-ios`.
+- Нужна libzmq (`libzmq5` или `brew install zeromq`): ZeroMQ подключается через cgo, потому что в чистом Go нет CURVE.
+- Tizen и iPhone на xcode-бэкенде (и симуляторы) остаются на Node.
+- На личном телефоне запускайте с `-cleanup=false`, иначе при освобождении устройства удалятся приложения, поставленные за сессию.
+
+Сборка, все флаги, запуск рядом с `stf local` и что ещё не перенесено: [doc/go-agent.md](doc/go-agent.md) (на английском).
+
 ## Функционал
 
 ### База данных

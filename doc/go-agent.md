@@ -1,6 +1,7 @@
 # Device agents in Go
 
-Status: all phases implemented (branch `di/go-agent-full`), not yet run on real devices.
+Status: all phases are in `develop` (PR #91). Tried on a real Android phone on 2026-12-25 (see
+[Checked](#checked)); not yet run in production. How to start it: [Running](#running).
 Decision 2026-12-25: the device agents are rewritten whole in Go, not one module at a time inside
 the Node workers.
 
@@ -87,7 +88,33 @@ provider has run in production.
 
 ## Running
 
-Android, with the flags of `stf provider` (single dash, same names):
+`rehub-agent` replaces `stf provider` (Android) and `stf ios-provider --ios-backend go-ios`
+(iPhones). Everything else (processor, triproxy, websocket, app, api, auth, storage, MongoDB) is
+the same Node stack as before, so start that first and point the agent at the processor.
+
+### Requirements
+
+- **libzmq** at run time: `libzmq5` on Debian/Ubuntu, `zeromq` from Homebrew on macOS. The agent
+  is built with cgo (`github.com/pebbe/zmq4`) because pure Go ZeroMQ has no CURVE, so it is not a
+  fully static binary and does not start without the library.
+- To build it: Go 1.26 and the libzmq headers (`apt install libzmq3-dev` or `brew install zeromq`).
+- The device-side resources (STFService, minicap, minitouch, scrcpy-server) come from the
+  repository: `-resources-root` must point at a checkout with `vendor/` and `node_modules/`
+  installed (`npm ci`). The Docker image has them at `/app`.
+- The same `ZMQ_SECRET` as the rest of the deployment (see
+  [ZEROMQ_SECURITY.ru.md](ZEROMQ_SECURITY.ru.md)); on loopback endpoints it may be empty.
+- The same JWT secret as the auth unit: `-secret`, or `SECRET` in the environment.
+
+### Building
+
+```sh
+cd go
+CGO_ENABLED=1 go build -o ../.build/bin/rehub-agent ./cmd/rehub-agent
+```
+
+### Android
+
+With the flags of `stf provider` (single dash, same names; `rehub-agent -h` lists them):
 
 ```
 rehub-agent -name provider1 -connect-processor tcp://processor:7160 -adb-host adbd \
@@ -95,7 +122,14 @@ rehub-agent -name provider1 -connect-processor tcp://processor:7160 -adb-host ad
     -storage-url http://storage:3000/ -resources-root /app [-enable-api -api-token …]
 ```
 
-iPhones, with the flags of `stf ios-provider --ios-backend go-ios`:
+`-connect-processor` is required and may be repeated. `-adb-host` takes a host only (the port is
+`-adb-port`, 5037 by default). Add `-need-scrcpy` for H.264 screens, as with the Node provider.
+
+### iPhones
+
+`rehub-agent ios`, with the flags of `stf ios-provider --ios-backend go-ios`; it needs
+[go-ios](https://github.com/danielpaulus/go-ios) on the `PATH` (or `-go-ios-path`) and a running
+usbmuxd. It works on Linux and macOS:
 
 ```
 rehub-agent ios -name mac1 -connect-processor tcp://processor:7160 -go-ios-path ios \
@@ -104,7 +138,46 @@ rehub-agent ios -name mac1 -connect-processor tcp://processor:7160 -go-ios-path 
 
 Each iPhone takes four ports (screen, remote WDA, WDA, MJPEG). URL patterns accept both
 `${publicPort}` and `<%= publicPort %>`, as the Node units do (compose files need the second form).
-In Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml up -d`.
+
+### Docker
+
+The image builds the agent in a `go-builder` stage, installs `libzmq5` and puts the binary at
+`/usr/local/bin/rehub-agent`. [docker-compose-go-agent.yaml](../docker-compose-go-agent.yaml)
+swaps the command of `devicehub-provider` for `rehub-agent`, with the same devices and ports:
+
+```sh
+docker compose -f docker-compose-prod.yaml -f docker-compose-go-agent.yaml \
+    --env-file scripts/variables.env up -d
+```
+
+The override talks to the `adbd` container, so it is for Linux hosts with USB. With Docker
+Desktop on macOS run the agent on the host instead (below), or pass
+`-adb-host host.docker.internal` in your own override.
+
+### Locally, next to `stf local`
+
+Start the Node stack without its provider and run the agent against the adb server on the host:
+
+```sh
+stf local --without-provider --auth-type mock
+./.build/bin/rehub-agent -connect-processor tcp://127.0.0.1:7160 \
+    -storage-url http://localhost:7100/ -secret "kute kittykat" -resources-root . -cleanup=false
+```
+
+The defaults (`-adb-host 127.0.0.1`, ports 7400–7700, `-public-ip localhost`) match `stf local`;
+`-secret` must equal its `--auth-secret` (`kute kittykat` unless `SECRET` is set).
+
+Tips from running it on real phones:
+
+- Use **`-cleanup=false` on personal phones**. Cleanup is on by default and, when a device is
+  released, uninstalls every app a user installed during the session and cleans the folders of
+  `-cleanup-folder`. On a farm that is what you want; on your own phone it removes your apps.
+- Tizen devices stay on Node: keep `stf tizen-device` (or the Node provider) running for them,
+  the Go agent does not serve them. The same goes for iPhones on the xcode backend and simulators,
+  see below.
+- A device whose firmware only installs whitelisted packages (some payment terminals refuse
+  STFService with `INSTALL_FAILED_INVALID_APK … WhiteList-package`) cannot be served by either
+  provider; the agent keeps retrying and logs an error every attempt.
 
 ## What the Go provider does not do
 
@@ -128,7 +201,10 @@ In Docker: `docker compose -f docker-compose-prod.yaml -f docker-compose-go-agen
   - VNC through the provider API: the VNC browser e2e suite (`playwright.vnc.config.ts`) passes 5/5;
   - iPhone from fake go-ios and usbmuxd: identity, battery, display, MJPEG screen in the UI, taps
     reaching WDA, remote WDA URL.
-- Not yet run on real devices.
+- On a real Android 15 phone (2026-12-25, `stf local --without-provider` on macOS):
+  registration, booking and release, screen in the UI, minitouch input, Home key, screenshot,
+  health checks every 30 s without failures.
+- Not yet run in production, nor on a real iPhone.
 
 ## Open questions
 
