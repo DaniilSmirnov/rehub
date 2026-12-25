@@ -28,15 +28,7 @@ export interface InspectorProps {
 }
 
 export const Inspector = observer<InspectorProps>(
-  ({
-    activeTab = 'dom',
-    onTabChange,
-    assetsList = [],
-    onAssetDownload,
-    html,
-    logs = [],
-    onConsoleCommand,
-  }) => {
+  ({ activeTab = 'dom', onTabChange, assetsList = [], onAssetDownload, html, logs = [], onConsoleCommand }) => {
     const { t } = useTranslation()
     const [selectedTab, setSelectedTab] = useState<InspectorTab>(activeTab)
     const [consoleActive, setConsoleActive] = useState(false)

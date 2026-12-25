@@ -2,7 +2,6 @@ import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useMemo } from 'react'
 
-
 import { TeamGroupsColumnIds } from '@/components/ui/settings-tabs/teams-tab/team-item/tabs/team-groups-table/types'
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 

@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 
-
 import { getNetworkString } from '@/components/ui/device-table/helpers'
 import { TextWithTranslation } from '@/components/lib/text-with-translation'
 

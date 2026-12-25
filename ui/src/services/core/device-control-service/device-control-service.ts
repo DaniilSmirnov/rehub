@@ -10,7 +10,13 @@ import type {
 import type { FSListMessage } from '@/types/fs-list-message.type'
 import type { TransactionFactory } from '@/types/transaction-factory.type'
 import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
-import type { DeviceEnvironmentRequest, ScreenRecordingResult, TouchDownArgs, TouchMoveArgs, TouchMoveIosArgs } from './types'
+import type {
+  DeviceEnvironmentRequest,
+  ScreenRecordingResult,
+  TouchDownArgs,
+  TouchMoveArgs,
+  TouchMoveIosArgs,
+} from './types'
 import type { InitializeTransactionReturn, InstallOptions } from '@/services/core/transaction-service/types'
 
 export type DeviceRadio = 'wifi' | 'bluetooth'

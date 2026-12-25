@@ -99,10 +99,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
         </Button>
       </ConditionalRender>
       <ConditionalRender conditions={[!!quarantineReason]}>
-        <Tooltip
-          appearance='accent'
-          description={`${t('Not picked for autotests (quarantine)')}: ${quarantineReason}`}
-        >
+        <Tooltip appearance='accent' description={`${t('Not picked for autotests (quarantine)')}: ${quarantineReason}`}>
           <Icon16WarningTriangle
             aria-label={t('Not picked for autotests (quarantine)')}
             color='var(--vkui--color_icon_negative)'
