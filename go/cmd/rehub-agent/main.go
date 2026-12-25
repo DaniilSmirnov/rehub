@@ -63,6 +63,7 @@ func run(args []string) error {
 		bootTimeout = flags.Int("boot-complete-timeout", 60000, "milliseconds a device may take to finish booting")
 		groupTTL    = flags.Int("group-timeout", 900, "seconds of inactivity before a device is released")
 		publicIP    = flags.String("public-ip", "localhost", "address clients reach the device ports at")
+		connectPat  = flags.String("connect-url-pattern", "${publicIp}:${publicPort}", "URL pattern shown for adb connect; empty asks the processor for the public adb port")
 		urlPattern  = flags.String("screen-ws-url-pattern", "ws://${publicIp}:${publicPort}", "screen WebSocket URL pattern")
 		quality     = flags.Int("screen-jpeg-quality", 80, "JPEG quality of the screen")
 		frameRate   = flags.Float64("screen-frame-rate", 20, "screen frames a second; 0 is unlimited")
@@ -175,6 +176,7 @@ func run(args []string) error {
 				},
 				screen,
 				&agent.Touch{Root: *root},
+				&agent.Connect{Root: *root, URLPattern: *connectPat, PublicIP: *publicIP, Provider: *name},
 			}
 		},
 	}
