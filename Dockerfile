@@ -1,5 +1,5 @@
 # -------- BUILDER --------
-FROM --platform=linux/amd64 node:22-bookworm-slim AS builder
+FROM --platform=linux/amd64 node:26-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -29,7 +29,7 @@ COPY go/ ./
 RUN CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/rehub-agent ./cmd/rehub-agent
 
 # -------- RUNTIME --------
-FROM --platform=linux/amd64 node:22-bookworm-slim
+FROM --platform=linux/amd64 node:26-bookworm-slim
 
 LABEL org.opencontainers.image.source=https://github.com/VKCOM/devicehub
 LABEL org.opencontainers.image.title=DeviceHub
