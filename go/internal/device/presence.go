@@ -48,6 +48,8 @@ type Introduction struct {
 	DeviceType string
 	Silent     bool
 	GroupID    string
+	// An iOS device introduces itself with DeviceIosIntroductionMessage
+	IOS bool
 }
 
 // ErrRegistration means the processor did not confirm the introduction.
@@ -63,6 +65,13 @@ func Register(ctx context.Context, t *Transport, intro Introduction, timeout tim
 		default:
 		}
 	})
+	if intro.IOS {
+		t.Send(wire.Global, wire.MustPack(&pb.DeviceIosIntroductionMessage{
+			Serial: proto.String(intro.Serial), Status: intro.Status.Enum(),
+			Provider: &pb.ProviderIosMessage{Channel: proto.String(Channel(intro.Serial)), Name: proto.String(intro.Provider)},
+		}, ""))
+		return awaitRegistered(ctx, registered, timeout)
+	}
 	message := &pb.DeviceIntroductionMessage{
 		Serial:   proto.String(intro.Serial),
 		Status:   intro.Status.Enum(),
@@ -78,6 +87,10 @@ func Register(ctx context.Context, t *Transport, intro Introduction, timeout tim
 		message.GroupId = proto.String(intro.GroupID)
 	}
 	t.Send(wire.Global, wire.MustPack(message, ""))
+	return awaitRegistered(ctx, registered, timeout)
+}
+
+func awaitRegistered(ctx context.Context, registered <-chan struct{}, timeout time.Duration) error {
 	select {
 	case <-registered:
 		return nil

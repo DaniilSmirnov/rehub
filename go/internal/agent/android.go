@@ -41,6 +41,15 @@ type Config struct {
 	OnReady func(serial string)
 	// Settings of one device, given by the provider API; nil for none
 	Overrides func(serial string) *Overrides
+	// Connects a device to the processor; nil dials Endpoints
+	Dial func(serial string, log *slog.Logger) (*device.Transport, error)
+}
+
+func (c Config) dial(serial string, log *slog.Logger) (*device.Transport, error) {
+	if c.Dial != nil {
+		return c.Dial(serial, log)
+	}
+	return device.Dial(c.Provider, serial, c.Endpoints, c.Keys, log)
 }
 
 // Overrides are the per-device settings of a device connected through the
@@ -140,7 +149,7 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 		}
 	}
 
-	transport, err := device.Dial(cfg.Provider, serial, cfg.Endpoints, cfg.Keys, log)
+	transport, err := cfg.dial(serial, log)
 	if err != nil {
 		return fmt.Errorf("unable to connect to the processor: %w", err)
 	}

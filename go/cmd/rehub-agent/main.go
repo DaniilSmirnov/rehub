@@ -1,6 +1,7 @@
 // rehub-agent is the Go provider: it serves every Android device of an adb
 // server from one process, speaking the same protocol as `stf provider` and
-// its device workers. See doc/go-agent.md for what it does so far.
+// its device workers; `rehub-agent ios` does the same for the iPhones go-ios
+// sees. See doc/go-agent.md.
 package main
 
 import (
@@ -46,6 +47,9 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "ios" {
+		return runIOS(args[1:])
+	}
 	flags := flag.NewFlagSet("rehub-agent", flag.ContinueOnError)
 	var processors, serials, cleanupFolders, clearPackages list
 	hostname, _ := os.Hostname()

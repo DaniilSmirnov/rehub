@@ -24,10 +24,13 @@ type Pool struct {
 	free [][]int
 }
 
-func NewPool(ports []int) *Pool {
+func NewPool(ports []int) *Pool { return NewPoolOf(ports, PortsPerDevice) }
+
+// NewPoolOf hands out per ports at a time.
+func NewPoolOf(ports []int, per int) *Pool {
 	p := &Pool{}
-	for i := 0; i+PortsPerDevice <= len(ports); i += PortsPerDevice {
-		p.free = append(p.free, append([]int(nil), ports[i:i+PortsPerDevice]...))
+	for i := 0; i+per <= len(ports); i += per {
+		p.free = append(p.free, append([]int(nil), ports[i:i+per]...))
 	}
 	return p
 }

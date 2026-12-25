@@ -211,10 +211,14 @@ func (p *Provider) manualRecovery(ctx context.Context, serial string, tracked bo
 // own connection to the processor, announcing itself every 10 s so that the
 // processor learns where to route them. It returns when ctx ends.
 func (p *Provider) ServeControl(ctx context.Context, transport *device.Transport) {
+	serveControl(ctx, transport, p.Diagnose)
+}
+
+func serveControl(ctx context.Context, transport *device.Transport, diagnose func(context.Context, string, bool) (any, error)) {
 	replier := wire.NewReplier(ControlSerial)
 	transport.Router.On(&pb.DeviceDiagnosticsRequest{}, func(channel string, message proto.Message, _ []byte) {
 		request := message.(*pb.DeviceDiagnosticsRequest)
-		body, err := p.Diagnose(ctx, request.GetSerial(), request.GetRetry())
+		body, err := diagnose(ctx, request.GetSerial(), request.GetRetry())
 		if err != nil {
 			transport.Send(channel, replier.Fail(err.Error(), nil))
 			return

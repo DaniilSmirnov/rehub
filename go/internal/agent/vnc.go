@@ -96,7 +96,7 @@ func CharKeySym(r rune) uint32 {
 func RunVNC(ctx context.Context, cfg Config, vcfg VNCConfig, v VNCDevice, ports []int) error {
 	log := cfg.Log.With("serial", v.Serial)
 	log.Info("preparing VNC device", "at", fmt.Sprintf("%s:%d", v.Host, v.Port))
-	transport, err := device.Dial(cfg.Provider, v.Serial, cfg.Endpoints, cfg.Keys, log)
+	transport, err := cfg.dial(v.Serial, log)
 	if err != nil {
 		return fmt.Errorf("unable to connect to the processor: %w", err)
 	}
