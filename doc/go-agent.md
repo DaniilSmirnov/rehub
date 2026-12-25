@@ -39,7 +39,7 @@ groups-engine, storage-*, migrate. Tizen devices stay in Node until decided othe
 
 ```
 go/
-  cmd/rehub-agent/      provider entry point (android, ios, vnc)          phase 1-2
+  cmd/rehub-agent/      provider entry point (android; ios, vnc later)    phase 2 started
   cmd/rehub-screen/     screen streams alone, for testing against a device  done
   internal/auth         screen tokens (jwtutil)                             done
   internal/screen       leases, roles, WebSocket clients                    done
@@ -51,7 +51,8 @@ go/
   internal/wire         generated protobuf + frames + DeviceWire            phase 1
   internal/zmq          DEALER/ROUTER over libzmq, CURVE                    phase 1
   internal/device       group, heartbeat, solo, registration, presence      phase 1
-  internal/provider     adb observer, device supervision, ports             phase 2
+  internal/provider     adb track-devices, device supervision, ports        phase 2 started
+  internal/agent        one device: register, heartbeat, plugins, absent    phase 2 started
   ...                   one package per Node plugin family                  phase 3-7
 ```
 
@@ -74,6 +75,23 @@ production uses the Go agent until phase 8.
 | 6 | VNC devices and remote devices (API, webhooks, workers) | `vnc-device/**`, `provider/remote-devices/**` |
 | 7 | Silent devices (acquire/release/describe, snapshots), remote debug | `base-device/support/silent-*`, `*/plugins/remotedebug.ts` |
 | 8 | Cutover: Docker image with the agent, compose files, e2e suites against the Go provider, then removal of the Node device units | `lib/cli/{provider,device,ios-provider,ios-device,vnc-device}` |
+
+### Phase 2 so far
+
+`rehub-agent` tracks the adb server (`host:track-devices`, no polling), gives each usable device two
+ports from the pool, and runs an agent goroutine for it: it connects to the processor, registers,
+answers group messages, sends heartbeats and `DeviceReadyMessage`, and reports the device absent
+when it goes away or the provider stops. A failed agent starts again after 10 s while adb still
+reports the device. Flags follow `stf provider`: `-name`, `-adb-host`, `-adb-port`,
+`-connect-processor` (repeatable, `tcp://` only), `-serial`, `-allow-remote`, `-min-port`,
+`-max-port`, `-heartbeat-interval`, `-group-timeout`; CURVE keys come from `ZMQ_SECRET`.
+
+Checked against a real `stf local` (Node processor, MongoDB): the device appears with
+`present: true, ready: true` under the Go provider's name, stays present on heartbeats, and turns
+`present: false` when the agent stops.
+
+Still to do in phase 2: health check and stuck-device detection, idle reconnect, `srv+` processor
+endpoints, diagnostics, emulator pool, provider API.
 
 ## Testing
 
