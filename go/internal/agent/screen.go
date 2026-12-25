@@ -144,6 +144,7 @@ func (s *Screen) Run(ctx context.Context, d *Device) error {
 		Rotation: int(display.GetRotation()), Quality: cfg.Quality, FrameRate: cfg.FrameRate,
 		MinicapBin: installed.MinicapBin, MinicapApk: installed.MinicapApk, Grabber: cfg.Grabber,
 		ScrcpyJar: installed.ScrcpyJar, ScrcpyVersion: ScrcpyVersion, ScrcpyBitRate: cfg.BitRate,
+		Silent: d.Overrides.Silent,
 	}, d.ADB, link, leases)
 	d.OnRotation(stream.UpdateRotation)
 	d.Transport.Router.On(&pb.ChangeQualityMessage{}, func(_ string, m proto.Message, _ []byte) {

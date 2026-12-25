@@ -39,6 +39,23 @@ type Config struct {
 	BootTimeout time.Duration
 	// Told once the device is registered and serving
 	OnReady func(serial string)
+	// Settings of one device, given by the provider API; nil for none
+	Overrides func(serial string) *Overrides
+}
+
+// Overrides are the per-device settings of a device connected through the
+// provider API (remote-devices/manager.ts DeviceForkOverrides).
+type Overrides struct {
+	Silent bool
+	// Users allowed to take a silent device; empty allows everyone
+	SilentAllowedEmail []string
+	// Inactivity timeout of the device's lease; 0 keeps the provider's
+	GroupTimeout time.Duration
+	// Shown for adb connect instead of the pattern; literal, never a template
+	ConnectURL string
+	// Origin group the device is placed into
+	GroupID    string
+	HideHeader bool
 }
 
 // Plugin is one feature of a device (a Node device plugin).
@@ -59,6 +76,7 @@ type Device struct {
 	Transport *device.Transport
 	Group     *device.Group
 	Log       *slog.Logger
+	Overrides Overrides
 
 	mu       sync.Mutex
 	rotation []func(int)
@@ -105,7 +123,13 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	log.Info("solved identity", "model", identity.GetModel(), "sdk", identity.GetSdk(),
 		"display", fmt.Sprintf("%dx%d", identity.GetDisplay().GetWidth(), identity.GetDisplay().GetHeight()))
 
-	d := &Device{Serial: serial, Ports: ports, ADB: client, Props: props, Identity: identity, Log: log}
+	var over Overrides
+	if cfg.Overrides != nil {
+		if o := cfg.Overrides(serial); o != nil {
+			over = *o
+		}
+	}
+	d := &Device{Serial: serial, Ports: ports, ADB: client, Props: props, Identity: identity, Log: log, Overrides: over}
 	var plugins []Plugin
 	if cfg.Plugins != nil {
 		plugins = cfg.Plugins(serial)
@@ -128,7 +152,18 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	}
 	// Plugins register their handlers once the device is known; the group
 	// must already answer then
-	group := device.NewGroup(serial, cfg.GroupTimeout, transport, log)
+	groupTimeout := cfg.GroupTimeout
+	if over.GroupTimeout != 0 {
+		groupTimeout = over.GroupTimeout
+	}
+	var silent *device.Silent
+	if over.Silent {
+		silent = transport.EnableSilent(device.SilentOptions{
+			Provider: cfg.Provider, Serial: serial, AllowedEmails: over.SilentAllowedEmail,
+			Timeout: groupTimeout, HideHeader: over.HideHeader,
+		})
+	}
+	group := device.NewGroup(serial, groupTimeout, transport, log)
 	if cfg.OnBusy != nil {
 		group.OnJoin(func(device.JoinEvent) { cfg.OnBusy(serial, true) })
 		group.OnLeave(func(device.Owner, string) { cfg.OnBusy(serial, false) })
@@ -139,11 +174,16 @@ func RunAndroid(ctx context.Context, cfg Config, serial string, ports []int) err
 	})
 	if err := device.Register(ctx, transport, device.Introduction{
 		Serial: serial, Provider: cfg.Provider, Status: device.StatusOf("device"),
+		Silent: over.Silent, GroupID: over.GroupID,
 	}, timeout); err != nil {
 		return fmt.Errorf("registration for device %s failed: %w", serial, err)
 	}
 	defer func() {
-		group.Leave("device_absent")
+		if silent != nil {
+			silent.Close()
+		} else {
+			group.Leave("device_absent")
+		}
 		device.Absent(transport, serial)
 	}()
 

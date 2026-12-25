@@ -8,7 +8,11 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+
 	"github.com/DaniilSmirnov/rehub/go/internal/wire"
+	"github.com/DaniilSmirnov/rehub/go/internal/wire/pb"
 	"github.com/DaniilSmirnov/rehub/go/internal/zmq"
 )
 
@@ -31,6 +35,14 @@ type Transport struct {
 	closed   bool
 	activity []func()
 	stop     chan struct{}
+	silent   *Silent
+}
+
+// Silent is the silent device the transport serves, nil for a regular one.
+func (t *Transport) Silent() *Silent {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.silent
 }
 
 // NewTransport routes the frames of in, which closes when conn does.
@@ -87,6 +99,9 @@ func (t *Transport) receive(in <-chan [][]byte) {
 		if command == nil {
 			continue
 		}
+		if !t.admit(command) {
+			continue
+		}
 		if err := t.Router.HandleDecoded(command.Channel, command.Decoded, command.Envelope); err != nil {
 			t.log.Warn("unable to handle command", "err", err)
 		}
@@ -121,9 +136,100 @@ func (t *Transport) Send(channel string, envelope []byte) {
 	if closed {
 		return
 	}
-	if frames := t.wire.Send(channel, envelope); frames != nil {
-		t.conn.Send(frames)
+	frames := t.wire.Send(channel, envelope)
+	if frames == nil {
+		return
 	}
+	if silent := t.Silent(); silent != nil {
+		var decoded pb.Envelope
+		if err := unmarshal.Unmarshal(frames[len(frames)-1], &decoded); err == nil {
+			forward := decoded.GetMessage() == nil || silent.observe(decoded.GetMessage())
+			// The state went out as a snapshot; intros, ready, absent and replies still go
+			if !forward && string(frames[0]) == wire.KindEvent {
+				return
+			}
+			decoded.SilentEvent = silent.context()
+			if out, err := marshal.Marshal(&decoded); err == nil {
+				frames[len(frames)-1] = out
+			}
+		}
+	}
+	t.conn.Send(frames)
+}
+
+var (
+	unmarshal = proto.UnmarshalOptions{AllowPartial: true, DiscardUnknown: true}
+	marshal   = proto.MarshalOptions{AllowPartial: true}
+)
+
+// admit answers silent-device requests and drops commands a silent device's
+// lease does not cover. It tells whether the router should see the command.
+func (t *Transport) admit(command *wire.Command) bool {
+	message := command.Decoded.GetMessage()
+	if message == nil {
+		return t.Silent() == nil
+	}
+	is := func(example proto.Message) bool { return message.MessageIs(example) }
+	silent := t.Silent()
+	if is(&pb.DescribeSilentDevice{}) || (silent != nil && (is(&pb.AcquireSilentDevice{}) || is(&pb.ReleaseSilentDevice{}))) {
+		go t.handleSilent(command)
+		return false
+	}
+	if silent == nil {
+		return true
+	}
+	// Only the processor's own registration and probe skip the lease check
+	if command.Direct && (is(&pb.DeviceRegisteredMessage{}) || is(&pb.ProbeMessage{})) {
+		return true
+	}
+	err := error(SilentError("not_owner"))
+	if !is(&pb.GroupMessage{}) && !is(&pb.UngroupMessage{}) {
+		err = silent.Authorize(command.Decoded.GetSilentCommand())
+	}
+	if err != nil {
+		if command.Channel != "" {
+			t.Send(command.Channel, wire.NewReplier(silent.serial).Fail("not_owner", nil))
+		}
+		return false
+	}
+	return true
+}
+
+func (t *Transport) handleSilent(command *wire.Command) {
+	silent := t.Silent()
+	serial := ""
+	if silent != nil {
+		serial = silent.serial
+	}
+	reply := wire.NewReplier(serial)
+	result, err := func() (any, error) {
+		if silent == nil {
+			return nil, errNotSilent
+		}
+		m, err := anypb.UnmarshalNew(command.Decoded.GetMessage(), unmarshal)
+		if err != nil {
+			return nil, err
+		}
+		switch m := m.(type) {
+		case *pb.DescribeSilentDevice:
+			device, err := silent.Describe(m.GetActor())
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"device": device}, nil
+		case *pb.AcquireSilentDevice:
+			return silent.Acquire(m.GetActor(), m.GetInstanceId())
+		}
+		if err := silent.Authorize(command.Decoded.GetSilentCommand()); err != nil {
+			return nil, err
+		}
+		return nil, silent.Release("ungroup_request")
+	}()
+	if err != nil {
+		t.Send(command.Channel, reply.Fail(err.Error(), nil))
+		return
+	}
+	t.Send(command.Channel, reply.Okay("success", result))
 }
 
 // Close sends what is queued and closes the connection.

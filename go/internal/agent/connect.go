@@ -214,8 +214,14 @@ func (c *Connect) knownKeys() []*adbbridge.PublicKey {
 
 func (c *Connect) start(ctx context.Context, d *Device, channel string, reply *wire.Replier) {
 	c.mu.Lock()
-	started := c.started
+	started, current := c.started, c.url
 	c.mu.Unlock()
+	if started && d.Overrides.Silent {
+		if channel != "" {
+			d.Transport.Send(channel, reply.Okay(current, nil))
+		}
+		return
+	}
 	if started {
 		c.halt(d)
 	}
@@ -304,6 +310,9 @@ func (c *Connect) listen(ctx context.Context, d *Device) (string, error) {
 	d.Log.Info("remote ADB listening", "port", d.Ports[1])
 	if c.URL != "" {
 		return c.URL, nil
+	}
+	if d.Overrides.ConnectURL != "" {
+		return d.Overrides.ConnectURL, nil
 	}
 	if c.URLPattern != "" {
 		return ConnectURL(c.URLPattern, c.PublicIP, d.Ports[1], d.Serial, c.Provider, d.Identity.GetModel(), ""), nil

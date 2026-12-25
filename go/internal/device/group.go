@@ -80,7 +80,12 @@ func NewGroup(serial string, defaultTimeout time.Duration, transport *Transport,
 	})
 	transport.Router.On(&pb.GroupMessage{}, g.handleGroup)
 	transport.Router.On(&pb.UngroupMessage{}, g.handleUngroup)
-	transport.OnActivity(g.Keepalive)
+	if silent := transport.Silent(); silent != nil {
+		// A silent lease counts only authorized commands, in the silent runtime
+		silent.bindGroup(g)
+	} else {
+		transport.OnActivity(g.Keepalive)
+	}
 	return g
 }
 
@@ -280,4 +285,42 @@ func (g *Group) handleUngroup(channel string, message proto.Message, _ []byte) {
 	}
 	g.Leave("ungroup_request")
 	g.transport.Send(channel, reply.Okay("", nil))
+}
+
+// ErrBusy refuses an exclusive join on an owned device.
+var ErrBusy = errors.New("busy")
+
+// JoinExclusive leases a free device to owner for a silent session. The
+// silent runtime keeps the inactivity timer, not the group.
+func (g *Group) JoinExclusive(owner Owner, keys, publicKeys []string, timeout time.Duration) error {
+	g.mu.Lock()
+	if g.owner != nil {
+		g.mu.Unlock()
+		return ErrBusy
+	}
+	g.owner = &owner
+	g.usage = proto.String("debug")
+	listeners := g.onJoin
+	g.mu.Unlock()
+	event := JoinEvent{Owner: owner, Timeout: timeout, Usage: "debug", ADBKeys: keys, ADBPublicKeys: publicKeys}
+	for _, fn := range listeners {
+		fn(event)
+	}
+	return nil
+}
+
+// LeaveExclusive ends a silent session.
+func (g *Group) LeaveExclusive(reason string) {
+	g.mu.Lock()
+	owner := g.owner
+	g.owner, g.usage = nil, nil
+	g.stopTimeoutLocked()
+	listeners := g.onLeave
+	g.mu.Unlock()
+	if owner == nil {
+		return
+	}
+	for _, fn := range listeners {
+		fn(*owner, reason)
+	}
 }
