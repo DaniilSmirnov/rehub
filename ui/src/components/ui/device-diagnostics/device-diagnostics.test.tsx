@@ -87,11 +87,15 @@ describe('device diagnostics panel', () => {
     expect(screen.getByText('WDA signing failed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry connection' })).toBeEnabled()
   })
-  it('disables reconnect for ordinary users', async () => {
+  it('hides the diagnostics button from ordinary users', () => {
     state.isAdmin = false
-    show()
-    expect(await screen.findByRole('button', { name: 'Retry connection' })).toBeDisabled()
-    expect(screen.getByText('Administrator access required')).toBeInTheDocument()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DeviceDiagnosticsButton serial='usb' />
+      </QueryClientProvider>
+    )
+    expect(screen.queryByRole('button', { name: 'Device diagnostics' })).not.toBeInTheDocument()
+    expect(state.get).not.toHaveBeenCalled()
   })
   it('shows why a reconnect is blocked', async () => {
     state.get.mockResolvedValue({
