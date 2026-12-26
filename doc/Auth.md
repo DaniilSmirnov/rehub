@@ -50,7 +50,7 @@ work and are the same as `stf auth --strategy <method>`.
 
 ## OAuth 2.0
 
-`stf auth-oauth2` checks the OAuth 2.0 `state`: the login gets a random state, kept in an httpOnly cookie, and the callback must bring the same one back. Without it, someone could sign your browser in as their own account (login CSRF). Turn it off with `--no-oauth-state` only for a provider that does not return the state. Only addresses the provider marks verified sign in; `--oauth-domain` limits them to one domain.
+`stf auth-oauth2` checks the OAuth 2.0 `state`: the login gets a random state, kept in an httpOnly cookie, and the callback must bring the same one back. Without it, someone could sign your browser in as their own account (login CSRF). Turn it off with `--no-oauth-state` only for a provider that does not return the state. Addresses the provider marks unverified (`email_verified: false`) are refused; `--oauth-domain` limits sign-in to one domain.
 
 ## OpenID Connect
 
