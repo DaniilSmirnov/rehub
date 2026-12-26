@@ -5,6 +5,7 @@ import { useInjection } from 'inversify-react'
 import { Button, Tooltip } from '@vkontakte/vkui'
 import { Icon16WarningTriangle } from '@vkontakte/icons'
 
+import { DeviceAdminLink } from '@/components/ui/device-admin-link'
 import { DeviceDiagnosticsButton } from '@/components/ui/device-diagnostics/device-diagnostics'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
@@ -110,6 +111,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
         </Tooltip>
       </ConditionalRender>
       {(platform === 'Android' || platform === 'iOS') && <DeviceDiagnosticsButton serial={serial} />}
+      <DeviceAdminLink serial={serial} />
     </span>
   )
 })

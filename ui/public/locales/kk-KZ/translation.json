@@ -630,5 +630,6 @@
   "{{hours}}h {{minutes}}m": "{{hours}} сағ {{minutes}} мин",
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} сағ",
-  "hours": "сағат"
+  "hours": "сағат",
+  "Device administration": "Құрылғыны әкімшілендіру"
 }

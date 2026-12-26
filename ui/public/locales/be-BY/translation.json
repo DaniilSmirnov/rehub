@@ -634,5 +634,6 @@
   "{{hours}}h {{minutes}}m": "{{hours}} гадз {{minutes}} хв",
   "{{minutes}}m": "{{minutes}} хв",
   "{{hours}}h": "{{hours}} гадз",
-  "hours": "гадзіны"
+  "hours": "гадзіны",
+  "Device administration": "Адміністраванне прылады"
 }

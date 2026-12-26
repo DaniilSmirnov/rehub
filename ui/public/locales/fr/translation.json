@@ -674,5 +674,6 @@
   "{{hours}}h {{minutes}}m": "{{hours}} h {{minutes}} min",
   "{{minutes}}m": "{{minutes}} min",
   "{{hours}}h": "{{hours}} h",
-  "hours": "heures"
+  "hours": "heures",
+  "Device administration": "Administration de l'appareil"
 }
