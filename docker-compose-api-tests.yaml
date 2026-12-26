@@ -24,6 +24,7 @@ services:
     privileged: true
   devicehub:
     container_name: devicehub
+    image: rehub-api-tests-devicehub
     build: .
     ports:
       - "7100:7100"
@@ -35,7 +36,7 @@ services:
       - STF_ADMIN_NAME=administrator
       - ZMQ_SECRET=${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
     restart: unless-stopped
-    command: stf local --adb-host adb --public-ip 0.0.0.0 --provider-min-port 7400 --provider-max-port 7500
+    command: stf local --adb-host adb --public-ip 0.0.0.0 --provider-min-port 7400 --provider-max-port 7500 --allow-fake-devices
     healthcheck:
         test: [ "CMD", "curl", "-f", "http://devicehub:7100/auth/contact" ]
         interval: 20s
@@ -47,7 +48,7 @@ services:
         adb:
             condition: service_started
   devicehub-generate-fake-device:
-    build: .
+    image: rehub-api-tests-devicehub
     environment:
         - MONGODB_PORT_27017_TCP=mongodb://mongo1:27017
     container_name: devicehub-generate-fake-device
@@ -56,20 +57,42 @@ services:
         devicehub:
             condition: service_healthy
     restart: "no"
-  devicehub-pytest:
-      build: test/api/
-      environment:
-          - PIP_DISABLE_PIP_VERSION_CHECK=1
-      container_name: devicehub-pytest
-      command:
-          - /bin/sh
-          - -c
-          - |
-             . /scripts/token.sh &&
-             pytest --numprocesses 1 --reruns 2 ./ --token=$$STF_TOKEN --base-url=http://devicehub:7100 --log-cli-level=DEBUG -vv
-      volumes:
-          - ./scripts/token.sh:/scripts/token.sh
-      depends_on:
-          devicehub-generate-fake-device:
-              condition: service_completed_successfully
-      restart: "no"
+  # Device units that answer every device command without hardware (stf fake-device).
+  # They share the network of devicehub: the processor of stf local listens on 127.0.0.1
+  devicehub-fake-device:
+    image: rehub-api-tests-devicehub
+    container_name: devicehub-fake-device
+    network_mode: "service:devicehub"
+    environment:
+        - ZMQ_SECRET=${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
+    command: stf fake-device --connect-processor tcp://127.0.0.1:7160 --serial fake-live --provider-control
+    depends_on:
+        devicehub:
+            condition: service_healthy
+    restart: unless-stopped
+  devicehub-fake-silent-device:
+    image: rehub-api-tests-devicehub
+    container_name: devicehub-fake-silent-device
+    network_mode: "service:devicehub"
+    environment:
+        - ZMQ_SECRET=${ZMQ_SECRET:?Set ZMQ_SECRET for the test stack}
+    command: stf fake-device --connect-processor tcp://127.0.0.1:7160 --serial fake-silent --silent --silent-allowed-email administrator@fakedomain.com --connect-port 7398
+    depends_on:
+        devicehub:
+            condition: service_healthy
+    restart: unless-stopped
+  devicehub-api-tests:
+    build: test/api/
+    container_name: devicehub-api-tests
+    environment:
+        - API_BASE_URL=http://devicehub:7100
+        - API_COVERAGE_STRICT=1
+        - CI=1
+    depends_on:
+        devicehub-generate-fake-device:
+            condition: service_completed_successfully
+        devicehub-fake-device:
+            condition: service_started
+        devicehub-fake-silent-device:
+            condition: service_started
+    restart: "no"

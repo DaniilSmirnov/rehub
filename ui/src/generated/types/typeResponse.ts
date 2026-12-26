@@ -7,5 +7,9 @@
  */
 
 export interface TypeResponse {
-  type: string
+  /**
+   * iPhone, iPad or Apple TV; null for other devices and unknown ones
+   * @nullable
+   */
+  deviceType: string | null
 }

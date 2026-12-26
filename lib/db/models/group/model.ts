@@ -448,7 +448,7 @@ export const getOwnerGroups = async(email: string) => {
     if (email === group?.owner?.email) {
         return getGroups()
     }
-    return getGroupsByIndex(email, 'owner')
+    return getGroupsByIndex(email, 'owner.email')
 }
 
 /** @returns {Promise<_mongo.WithId<_mongo.Document> | null>} */

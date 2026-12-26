@@ -262,9 +262,9 @@ function updateUserGroupsQuotas(req: ApiRequest, res: Response) {
                                     user: apiutil.publishUser(stats.newUser)
                                 })
                             }
-                            if (lock.user && (duration === null || duration === lock.user.groups.quotas.allocated.duration) &&
-                                (number === null || number === lock.user.groups.quotas.allocated.number) &&
-                                (repetitions === null || repetitions === lock.user.groups.quotas.repetitions)) {
+                            if (lock.user && (duration === undefined || duration === lock.user.groups.quotas.allocated.duration) &&
+                                (number === undefined || number === lock.user.groups.quotas.allocated.number) &&
+                                (repetitions === undefined || repetitions === lock.user.groups.quotas.repetitions)) {
                                 return apiutil.respond(res, 200, 'Unchanged (user quotas)', {user: {}})
                             }
                             return apiutil.respond(res, 400, 'Bad Request (quotas must be >= actual consumed resources)')
@@ -403,7 +403,7 @@ function deleteUsers(req: ApiRequest, res: Response) {
                 }
                 results = _.without(results, 'forbidden')
                 if (!results.length) {
-                    apiutil.respond(res, 403, `Forbidden (${target})`)
+                    return apiutil.respond(res, 403, `Forbidden (${target})`)
                 }
                 return apiutil.respond(res, 200, `Deleted (${target})`)
             })

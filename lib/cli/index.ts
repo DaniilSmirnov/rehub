@@ -16,6 +16,7 @@ import * as authOpenid from './auth-openid/index.js'
 import * as authSaml2 from './auth-saml2/index.js'
 import * as device from './device/index.js'
 import * as doctor from './doctor/index.js'
+import * as fakeDevice from './fake-device/index.js'
 import * as generateFakeDevice from './generate-fake-device/index.js'
 import * as generateFakeGroup from './generate-fake-group/index.js'
 import * as generateFakeUser from './generate-fake-user/index.js'
@@ -84,6 +85,7 @@ registerCommand(device)
 registerCommand(iosDevice)
 registerCommand(tizenDevice)
 registerCommand(vncDevice)
+registerCommand(fakeDevice)
 registerCommand(doctor)
 registerCommand(generateFakeDevice)
 registerCommand(generateFakeUser)

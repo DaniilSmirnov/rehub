@@ -15,7 +15,10 @@ let upsertQueue: Promise<unknown> | undefined
 const accessTokenExists = createAccessTokenCheck(id => dbapi.loadAccessTokenById(id).then(Boolean))
 
 // Specifications: https://tools.ietf.org/html/rfc6750#section-2.1
-async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeaders; method?: string; options?: {secret: string}; path?: string; operationDoc?: {tags?: string[]}; user?: unknown; internalJwt?: string; ip?: string }) {
+// checkScope: false only checks the credentials. The app-wide auth middleware runs before the
+// operation is known, so it would judge every request as untagged and refuse a devices token
+// on the device endpoints; the per-operation pass checks the scope.
+async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeaders; method?: string; options?: {secret: string}; path?: string; operationDoc?: {tags?: string[]}; user?: unknown; internalJwt?: string; ip?: string }, {checkScope = true}: {checkScope?: boolean} = {}) {
     if (!req.options) {
         throw new Error('Authentication options are missing')
     }
@@ -90,7 +93,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
             path: String(req.path ?? '').replace(/^\/api\/v1/, ''),
             tags: Array.isArray(operationTag) ? operationTag : []
         }
-        if (!isOperationAllowed(scope, operation)) {
+        if (checkScope && !isOperationAllowed(scope, operation)) {
             throw {
                 status: 403,
                 message: `Forbidden: the token scope "${scope}" does not allow this operation`

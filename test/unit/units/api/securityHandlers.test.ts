@@ -115,4 +115,11 @@ describe('accessTokenAuth with token scopes', () => {
         await expect(accessTokenAuth(request('devices', 'GET', '/user/fullAccessTokens', ['user'])))
             .rejects.toMatchObject({status: 403})
     })
+
+    it('leaves the scope to the per-operation pass when asked to', async() => {
+        // The app-wide middleware runs before routing: no operationDoc, so no tags to judge by
+        const req = {...request('devices', 'GET', '/devices', []), operationDoc: undefined}
+        await expect(accessTokenAuth(req)).rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth(req, {checkScope: false})).resolves.toBe(true)
+    })
 })

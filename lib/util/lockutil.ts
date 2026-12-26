@@ -19,10 +19,8 @@ export const unlockUser = (lock: {user?: UserDocument | null}) => {
     if (lock.user) {return AllModel.unlockUser(lock.user.email)}
 }
 
-export const lockGenericDevice = (req: import('../units/api/types.js').ApiRequest, res: Response, lock: {user?: UserDocument; device?: DeviceDocument}, lockDevice: typeof AllModel.lockDeviceByCurrent) => {
-    return lockDevice(req.user.groups.subscribed,
-
-        req.hasOwnProperty('body') ? req.body.serial : req.query.serial)
+export const lockGenericDevice = (req: import('../units/api/types.js').ApiRequest, res: Response, lock: {user?: UserDocument; device?: DeviceDocument}, lockDevice: typeof AllModel.lockDeviceByCurrent, serial: string) => {
+    return lockDevice(req.user.groups.subscribed, serial)
         .then(function(stats) {
             return apiutil.computeStats(res, stats, 'device', lock)
         })
