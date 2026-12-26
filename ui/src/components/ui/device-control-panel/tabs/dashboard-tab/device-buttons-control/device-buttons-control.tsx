@@ -1,4 +1,4 @@
-import { FormItem, FormLayoutGroup, SelectionControl, Switch } from '@vkontakte/vkui'
+import { Switch } from '@vkontakte/vkui'
 import { useTranslation } from 'react-i18next'
 import {
   Icon24Play,
@@ -22,6 +22,12 @@ import {
   Icon28VolumeOutline,
   Icon28SettingsOutline,
   Icon24PictureOutline,
+  Icon20PlaneOutline,
+  Icon16WifiOutline,
+  Icon24BluetoothOutline,
+  Icon24PaletteOutline,
+  Icon20ServicesOutline,
+  Icon20ChevronRight,
 } from '@vkontakte/icons'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
@@ -38,6 +44,7 @@ import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { ButtonControl } from './button-control'
 import { ScreenRecordingControl } from './screen-recording-control'
 import { RadioSwitch } from './radio-switch'
+import { ControlRow, SegmentedButtons } from './control-row'
 
 import styles from './device-buttons-control.module.css'
 
@@ -47,6 +54,7 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
   const deviceControlStore = useInjection(CONTAINER_IDS.deviceControlStore)
   const deviceBySerialStore = useInjection(CONTAINER_IDS.deviceBySerialStore)
   const { data: device } = deviceBySerialStore.deviceQueryResult()
+  const isAndroid = device?.platform === 'Android'
   const airplaneMutation = useMutation({
     mutationFn: async ({ enabled }: { enabled: boolean }) => {
       const tr = await deviceControlStore.setAirplaneMode(enabled)
@@ -78,8 +86,9 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
       className={className}
       title={t('Device Buttons')}
     >
-      <FormLayoutGroup>
-        <FormItem top={t('Special Keys')}>
+      <div className={styles.groups}>
+        <section className={styles.group}>
+          <h3 className={styles.groupTitle}>{t('Special Keys')}</h3>
           <div className={styles.buttonsContainer}>
             <ButtonControl
               appearance='negative'
@@ -107,7 +116,7 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
               tooltipText={t('Camera')}
               onClick={() => deviceControlStore.camera()}
             />
-            {device?.platform === 'Android' && (
+            {isAndroid && (
               <ButtonControl
                 icon={<Icon28TextOutline />}
                 tooltipText={t('Switch Charset')}
@@ -120,148 +129,239 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
               onClick={() => deviceControlStore.search()}
             />
           </div>
-        </FormItem>
-        <FormItem top={t('Volume')}>
-          <div className={styles.buttonsContainer}>
-            <ButtonControl
-              icon={<Icon28MuteOutline />}
-              tooltipText={t('Mute')}
-              onClick={() => deviceControlStore.mute()}
-            />
-            <ButtonControl
-              icon={<Icon28VolumeOutline />}
-              tooltipText={t('Volume Down')}
-              onClick={() => deviceControlStore.volumeDown()}
-            />
-            <ButtonControl
-              icon={<Icon28VolumeAlt />}
-              tooltipText={t('Volume Up')}
-              onClick={() => deviceControlStore.volumeUp()}
-            />
-          </div>
-        </FormItem>
-        {device?.platform === 'Android' && (
-          <>
-            <FormItem top={t('Special actions')}>
-              <div className={styles.buttonsContainer}>
-                <ButtonControl
-                  icon={<Icon24SunOutline color='#fac60a' />}
-                  tooltipText={t('Set Light Theme')}
-                  onClick={() => deviceControlStore.setLightTheme()}
-                />
-                <ButtonControl
-                  icon={<Icon20MoonOutline color='#6bcded' />}
-                  tooltipText={t('Set Dark Theme')}
-                  onClick={() => deviceControlStore.setDarkTheme()}
-                />
-                <ButtonControl tooltipText={`${t('Enable')} DKA`} onClick={() => deviceControlStore.enableDKA()}>
-                  DKA
-                </ButtonControl>
-                <ButtonControl
-                  appearance='negative'
-                  className={styles.lineThrough}
-                  tooltipText={`${t('Disable')} DKA`}
-                  onClick={() => deviceControlStore.disableDKA()}
+        </section>
+
+        <section className={styles.group}>
+          <h3 className={styles.groupTitle}>{t('Media')}</h3>
+          <div className={styles.list}>
+            <ControlRow
+              icon={<Icon28VolumeOutline height={18} width={18} />}
+              label={t('Volume')}
+              tint='var(--ds-color-indigo)'
+            >
+              <SegmentedButtons
+                label={t('Volume')}
+                segments={[
+                  {
+                    key: 'mute',
+                    label: t('Mute'),
+                    content: <Icon28MuteOutline height={18} width={18} />,
+                    onClick: () => deviceControlStore.mute(),
+                  },
+                  {
+                    key: 'down',
+                    label: t('Volume Down'),
+                    content: <Icon28VolumeOutline height={18} width={18} />,
+                    onClick: () => deviceControlStore.volumeDown(),
+                  },
+                  {
+                    key: 'up',
+                    label: t('Volume Up'),
+                    content: <Icon28VolumeAlt height={18} width={18} />,
+                    onClick: () => deviceControlStore.volumeUp(),
+                  },
+                ]}
+              />
+            </ControlRow>
+            {isAndroid && (
+              <>
+                <ControlRow
+                  icon={<Icon24Play height={18} width={18} />}
+                  label={t('Media')}
+                  tint='var(--ds-color-purple)'
                 >
-                  DKA
-                </ButtonControl>
-                <ButtonControl
-                  icon={<Icon24LogoGoogle />}
-                  tooltipText={`${t('Enable')} Google Services`}
-                  onClick={() => deviceControlStore.enableGoogleServices()}
-                />
-                <ButtonControl
-                  appearance='negative'
-                  icon={<Icon24LogoGoogle />}
-                  tooltipText={`${t('Disable')} Google Services`}
-                  onClick={() => deviceControlStore.disableGoogleServices()}
-                />
-                <ButtonControl
-                  icon={<Icon20TextTtOutline />}
-                  tooltipText={t('Change language')}
-                  onClick={() => deviceControlStore.openLanguageChange()}
-                />
-              </div>
-              <div className={styles.buttonsContainer}>
-                <SelectionControl>
+                  <SegmentedButtons
+                    label={t('Media')}
+                    segments={[
+                      {
+                        key: 'rewind',
+                        label: t('Rewind'),
+                        content: <Icon24SkipPrevious height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaRewind(),
+                      },
+                      {
+                        key: 'previous',
+                        label: t('Previous'),
+                        content: <Icon24SkipBack height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaPrevious(),
+                      },
+                      {
+                        key: 'play',
+                        label: t('Play/Pause'),
+                        content: <Icon24Play height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaPlayPause(),
+                      },
+                      {
+                        key: 'stop',
+                        label: t('Stop'),
+                        content: <Icon24Stop height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaStop(),
+                      },
+                      {
+                        key: 'next',
+                        label: t('Next'),
+                        content: <Icon24SkipForward height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaNext(),
+                      },
+                      {
+                        key: 'forward',
+                        label: t('Fast Forward'),
+                        content: <Icon24SkipNext height={18} width={18} />,
+                        onClick: () => deviceControlStore.mediaFastForward(),
+                      },
+                    ]}
+                  />
+                </ControlRow>
+                <ScreenRecordingControl />
+              </>
+            )}
+          </div>
+        </section>
+
+        {isAndroid && (
+          <>
+            <section className={styles.group}>
+              <h3 className={styles.groupTitle}>{t('Connections')}</h3>
+              <div className={styles.list}>
+                <ControlRow
+                  icon={<Icon20PlaneOutline height={18} width={18} />}
+                  label={t('Airplane Mode')}
+                  tint='var(--ds-color-warning)'
+                >
                   <Switch
+                    aria-label={t('Airplane Mode')}
                     checked={device?.airplaneMode}
                     disabled={airplaneMutation.isPending}
                     onChange={(event) => {
                       airplaneMutation.mutate({ enabled: event.target.checked })
                     }}
                   />
-                  <SelectionControl.Label>{t('Airplane Mode')}</SelectionControl.Label>
-                </SelectionControl>
-                <RadioSwitch label={t('WiFi')} radio='wifi' />
-                <RadioSwitch label={t('Bluetooth')} radio='bluetooth' />
-              </div>
-            </FormItem>
-            <FormItem top={t('Screen recording')}>
-              <ScreenRecordingControl />
-            </FormItem>
-            <FormItem top={t('Font size')}>
-              <div className={styles.buttonsContainer}>
-                <ButtonControl
-                  icon={<Icon24TextOutline />}
-                  iconHeight={14}
-                  iconWidth={14}
-                  tooltipText={t('Small')}
-                  onClick={() => deviceControlStore.changeToSmallFont()}
-                />
-                <ButtonControl
-                  icon={<Icon24TextOutline />}
-                  iconHeight={17}
-                  iconWidth={17}
-                  tooltipText={t('Normal')}
-                  onClick={() => deviceControlStore.changeToNormalFont()}
-                />
-                <ButtonControl
-                  icon={<Icon24TextOutline />}
-                  iconHeight={20}
-                  iconWidth={20}
-                  tooltipText={t('Big')}
-                  onClick={() => deviceControlStore.changeToBigFont()}
+                </ControlRow>
+                <RadioSwitch icon={<Icon16WifiOutline height={18} width={18} />} label={t('WiFi')} radio='wifi' />
+                <RadioSwitch
+                  icon={<Icon24BluetoothOutline height={18} width={18} />}
+                  label={t('Bluetooth')}
+                  radio='bluetooth'
                 />
               </div>
-            </FormItem>
-            <FormItem top={t('Media')}>
-              <div className={styles.buttonsContainer}>
-                <ButtonControl
-                  icon={<Icon24SkipPrevious />}
-                  tooltipText={t('Rewind')}
-                  onClick={() => deviceControlStore.mediaRewind()}
-                />
-                <ButtonControl
-                  icon={<Icon24SkipBack />}
-                  tooltipText={t('Previous')}
-                  onClick={() => deviceControlStore.mediaPrevious()}
-                />
-                <ButtonControl
-                  icon={<Icon24Play />}
-                  tooltipText={t('Play/Pause')}
-                  onClick={() => deviceControlStore.mediaPlayPause()}
-                />
-                <ButtonControl
-                  icon={<Icon24Stop />}
-                  tooltipText={t('Stop')}
-                  onClick={() => deviceControlStore.mediaStop()}
-                />
-                <ButtonControl
-                  icon={<Icon24SkipForward />}
-                  tooltipText={t('Next')}
-                  onClick={() => deviceControlStore.mediaNext()}
-                />
-                <ButtonControl
-                  icon={<Icon24SkipNext />}
-                  tooltipText={t('Fast Forward')}
-                  onClick={() => deviceControlStore.mediaFastForward()}
-                />
+            </section>
+
+            <section className={styles.group}>
+              <h3 className={styles.groupTitle}>{t('System')}</h3>
+              <div className={styles.list}>
+                <ControlRow
+                  icon={<Icon24PaletteOutline height={18} width={18} />}
+                  label={t('Theme')}
+                  tint='var(--ds-color-info)'
+                >
+                  <SegmentedButtons
+                    label={t('Theme')}
+                    segments={[
+                      {
+                        key: 'light',
+                        label: t('Set Light Theme'),
+                        content: <Icon24SunOutline height={18} width={18} />,
+                        onClick: () => deviceControlStore.setLightTheme(),
+                      },
+                      {
+                        key: 'dark',
+                        label: t('Set Dark Theme'),
+                        content: <Icon20MoonOutline height={18} width={18} />,
+                        onClick: () => deviceControlStore.setDarkTheme(),
+                      },
+                    ]}
+                  />
+                </ControlRow>
+                <ControlRow
+                  icon={<Icon24TextOutline height={18} width={18} />}
+                  label={t('Font size')}
+                  tint='var(--ds-color-accent)'
+                >
+                  <SegmentedButtons
+                    label={t('Font size')}
+                    segments={[
+                      {
+                        key: 'small',
+                        label: t('Small'),
+                        content: <Icon24TextOutline height={13} width={13} />,
+                        onClick: () => deviceControlStore.changeToSmallFont(),
+                      },
+                      {
+                        key: 'normal',
+                        label: t('Normal'),
+                        content: <Icon24TextOutline height={16} width={16} />,
+                        onClick: () => deviceControlStore.changeToNormalFont(),
+                      },
+                      {
+                        key: 'big',
+                        label: t('Big'),
+                        content: <Icon24TextOutline height={20} width={20} />,
+                        onClick: () => deviceControlStore.changeToBigFont(),
+                      },
+                    ]}
+                  />
+                </ControlRow>
+                <ControlRow
+                  icon={<Icon20ServicesOutline height={18} width={18} />}
+                  label='DKA'
+                  tint='var(--ds-color-positive)'
+                >
+                  <SegmentedButtons
+                    label='DKA'
+                    segments={[
+                      {
+                        key: 'on',
+                        label: `${t('Enable')} DKA`,
+                        content: t('Enable'),
+                        onClick: () => deviceControlStore.enableDKA(),
+                      },
+                      {
+                        key: 'off',
+                        label: `${t('Disable')} DKA`,
+                        content: t('Disable'),
+                        appearance: 'negative',
+                        onClick: () => deviceControlStore.disableDKA(),
+                      },
+                    ]}
+                  />
+                </ControlRow>
+                <ControlRow
+                  icon={<Icon24LogoGoogle height={18} width={18} />}
+                  label='Google Services'
+                  tint='var(--ds-color-accent)'
+                >
+                  <SegmentedButtons
+                    label='Google Services'
+                    segments={[
+                      {
+                        key: 'on',
+                        label: `${t('Enable')} Google Services`,
+                        content: t('Enable'),
+                        onClick: () => deviceControlStore.enableGoogleServices(),
+                      },
+                      {
+                        key: 'off',
+                        label: `${t('Disable')} Google Services`,
+                        content: t('Disable'),
+                        appearance: 'negative',
+                        onClick: () => deviceControlStore.disableGoogleServices(),
+                      },
+                    ]}
+                  />
+                </ControlRow>
+                <ControlRow
+                  icon={<Icon20TextTtOutline height={18} width={18} />}
+                  label={t('Change language')}
+                  tint='var(--ds-color-purple)'
+                  onClick={() => deviceControlStore.openLanguageChange()}
+                >
+                  <Icon20ChevronRight className={styles.chevron} />
+                </ControlRow>
               </div>
-            </FormItem>
+            </section>
           </>
         )}
-      </FormLayoutGroup>
+      </div>
     </ContentCard>
   )
 })
