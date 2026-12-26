@@ -1,6 +1,7 @@
 import express from 'express'
 import bodyParser from 'body-parser'
 import basicAuth from 'basic-auth'
+import crypto from 'node:crypto'
 import logger from '../../util/logger.js'
 import * as requtil from '../../util/requtil.js'
 import * as jwtutil from '../../util/jwtutil.js'
@@ -32,8 +33,15 @@ export function mockStrategy(options: MockAuthOptions): AuthStrategy {
         if (!user || !user.name || !user.pass) {
             return unauthorized(res)
         }
-        if (user.name === options.mock?.basicAuth?.username &&
-            user.pass === options.mock?.basicAuth?.password) {
+        // Compare in constant time, so the answer time does not give the password away
+        const same = (given: string, expected?: string) => {
+            const a = crypto.createHash('sha256').update(given).digest()
+            const b = crypto.createHash('sha256').update(expected ?? '').digest()
+            return crypto.timingSafeEqual(a, b) && expected !== undefined
+        }
+        const nameOk = same(user.name, options.mock?.basicAuth?.username)
+        const passOk = same(user.pass, options.mock?.basicAuth?.password)
+        if (nameOk && passOk) {
             return next()
         }
         else {

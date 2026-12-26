@@ -123,3 +123,33 @@ describe('accessTokenAuth with token scopes', () => {
         await expect(accessTokenAuth(req, {checkScope: false})).resolves.toBe(true)
     })
 })
+
+// The internal header takes the same user tokens; it used to skip the scope check
+describe('accessTokenAuth with a scoped token in the internal header', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({id: 'tok'}))
+    })
+
+    const internal = (scope: string) =>
+        `Internal ${jwtutil.encode({payload: {email: 'admin@example.com', jti: 'tok', scope}, secret})}`
+
+    it('keeps a read token to GET requests', async() => {
+        vi.mocked(dbapi.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: 'admin@example.com', privilege: 'user'}))
+        await expect(accessTokenAuth({
+            headers: {internal: internal('read')}, options: {secret}, method: 'POST', path: '/api/v1/user/accessTokens',
+            operationDoc: {tags: ['user']}
+        })).rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth({
+            headers: {internal: internal('read')}, options: {secret}, method: 'GET', path: '/api/v1/user/fullAccessTokens',
+            operationDoc: {tags: ['user']}
+        })).rejects.toMatchObject({status: 403})
+    })
+
+    it('does not let a devices token act as an admin', async() => {
+        vi.mocked(dbapi.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: 'admin@example.com', privilege: 'admin'}))
+        const req: any = {headers: {internal: internal('devices')}, options: {secret}, method: 'POST', path: '/s/upload/image'}
+        await expect(accessTokenAuth(req)).resolves.toBe(true)
+        expect(req.user.privilege).toBe('user')
+    })
+})

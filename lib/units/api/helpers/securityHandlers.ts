@@ -7,7 +7,7 @@ import { createAccessTokenCheck } from '../../../util/access-token-check.js'
 import * as apiutil from '../../../util/apiutil.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import logger from '../../../util/logger.js'
-import {isOperationAllowed, scopeOf, userForScope} from '../../../util/token-scope.js'
+import {isOperationAllowed, scopeOf, userForScope, type TokenScope} from '../../../util/token-scope.js'
 
 const log = logger.createLogger('api:helpers:securityHandlers')
 let upsertQueue: Promise<unknown> | undefined
@@ -30,6 +30,19 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
     const forbidden = {
         status: 403,
         message: 'Forbidden: privileged operation (admin)'
+    }
+    const assertScope = (scope: TokenScope) => {
+        const operation = {
+            method: req.method ?? 'GET',
+            path: String(req.path ?? '').replace(/^\/api\/v1(?=\/|$)/i, ''),
+            tags: Array.isArray(operationTag) ? operationTag : []
+        }
+        if (checkScope && !isOperationAllowed(scope, operation)) {
+            throw {
+                status: 403,
+                message: `Forbidden: the token scope "${scope}" does not allow this operation`
+            }
+        }
     }
 
     if (typeof req.headers?.authorization === 'string') {
@@ -88,17 +101,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
         }
 
         const scope = scopeOf(data)
-        const operation = {
-            method: req.method ?? 'GET',
-            path: String(req.path ?? '').replace(/^\/api\/v1/, ''),
-            tags: Array.isArray(operationTag) ? operationTag : []
-        }
-        if (checkScope && !isOperationAllowed(scope, operation)) {
-            throw {
-                status: 403,
-                message: `Forbidden: the token scope "${scope}" does not allow this operation`
-            }
-        }
+        assertScope(scope)
 
         await upsertQueue
         const email = data.email
@@ -166,21 +169,13 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
         if (data.jti && !await accessTokenExists(data.jti)) {
             throw {status: 401, message: 'Revoked token'}
         }
+        // The internal header carries the same user tokens as Authorization, so the
+        // token scope holds here too: a read token must not gain full rights this way
+        const scope = scopeOf(data)
+        assertScope(scope)
+        let user
         try {
-            const user = await dbapi.loadUser(data.email)
-            if (user) {
-                if (isNotAllowed(user)) {
-                    throw forbidden
-                }
-                req.user = user
-                return true
-            }
-            else {
-                throw {
-                    status: 401,
-                    message: 'User is not exist'
-                }
-            }
+            user = await dbapi.loadUser(data.email)
         }
         catch (err: unknown) {
             log.error('Could not load user: %s', formatCaughtError(err))
@@ -189,6 +184,17 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
                 message: 'Could not load user'
             }
         }
+        if (!user) {
+            throw {
+                status: 401,
+                message: 'User is not exist'
+            }
+        }
+        if (isNotAllowed(user)) {
+            throw forbidden
+        }
+        req.user = userForScope(user, scope)
+        return true
     }
 
     else {
