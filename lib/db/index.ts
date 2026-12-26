@@ -1,12 +1,9 @@
 import mongo from 'mongodb'
 import logger from '../util/logger.js'
 import srv from '../util/srv.js'
-import type { AppTransport } from '../wire/app-transport.js'
-import type { TransactionManager } from '../wire/transmanager.js'
 import type { Collections } from './documents.js'
-import GroupChangeHandler from './handlers/group/index.js'
-import UserChangeHandler from './handlers/user/index.js'
 import _setup from './setup.js'
+import { bindClient, currentSession } from './transaction.js'
 
 const log = logger.createLogger('db')
 
@@ -19,81 +16,91 @@ const options = {
     adbPortsRange: process.env.adbPortsRange || '29000-29999',
 }
 
-const handlers: {
-    init: (
-        transport: AppTransport,
-        txmanager?: TransactionManager
-    ) => Promise<void> | void;
-    isPrepared: boolean;
-}[] = [GroupChangeHandler, UserChangeHandler]
+// Where each collection method takes its options, so the session of a running transaction can be
+// added (see transaction.ts). Methods not listed (watch, indexes, ...) never join a transaction.
+const optionsIndex: Record<string, number> = {
+    find: 1, findOne: 1, aggregate: 1, countDocuments: 1, distinct: 2,
+    insertOne: 1, insertMany: 1, bulkWrite: 1,
+    updateOne: 2, updateMany: 2, replaceOne: 2,
+    deleteOne: 1, deleteMany: 1,
+    findOneAndUpdate: 2, findOneAndReplace: 2, findOneAndDelete: 1,
+}
+
+const withTransactionSession = <T extends object>(collection: T): T => new Proxy(collection, {
+    get(target, prop) {
+        const value: unknown = Reflect.get(target, prop, target)
+        if (typeof value !== 'function') {
+            return value
+        }
+        const index = typeof prop === 'string' ? optionsIndex[prop] : undefined
+        if (index === undefined) {
+            return value.bind(target)
+        }
+        return (...args: unknown[]) => {
+            const session = currentSession()
+            if (session) {
+                for (let i = 0; i < index; i++) {
+                    args[i] ??= prop === 'aggregate' ? [] : {}
+                }
+                args[index] = {...args[index] as object, session}
+            }
+            return Reflect.apply(value, target, args)
+        }
+    }
+})
 
 export default class DbClient {
     static connection: mongo.Db
-
-    static async connect(): Promise<mongo.Db>;
-    static async connect(opts: {
-        transport?: AppTransport;
-        txmanager?: TransactionManager;
-        groupsScheduler?: boolean;
-    }): Promise<mongo.Db>;
+    // One wrapped collection per connection and name (tests swap the connection)
+    private static collections = new WeakMap<mongo.Db, Map<string, unknown>>()
+    private static connecting?: Promise<mongo.Db>
 
     /**
-     * Create a connection and initialize the change handlers for entities.
-     * Called once.
+     * Connects once; later calls return the same connection.
      *
-     * The change handlers publish broadcast-to-app events
-     * (GroupChange UserChange) over the app-side ROUTER/DEALER transport, and the group
-     * handler runs device transactions (Ungroup) via the TransactionManager. A
-     * unit that owns those handlers passes its `transport` (and `txmanager`);
-     * units that only read the DB call `connect()` with no transport, leaving the
-     * handlers as no-ops.
+     * Change broadcasts and device Ungroup requests are not sent from here any more: writes
+     * queue them in the outbox in the same transaction (db/outbox.ts), and the api unit relays
+     * them (startOutboxRelay). Group schedules live in the groupTasks collection.
      *
      * Note: No longer needed to get collection.
      * Use `DbClient.collection('name')`
      * Or  `DbClient.groups`
      */
-    static async connect(
-        opts: {
-            transport?: AppTransport;
-            txmanager?: TransactionManager;
-            groupsScheduler?: boolean;
-        } = {}
-    ): Promise<mongo.Db> {
-        // Init entities change handlers
-        if (opts.transport) {
-            for (const changeHandler of handlers) {
-                if (!changeHandler.isPrepared) {
-                    await changeHandler.init(
-                        opts.transport,
-                        opts.txmanager
-                    )
-                }
-            }
-        }
-
-        if (opts.groupsScheduler) {
-            await GroupChangeHandler.initScheduler()
-        }
-
+    static async connect(): Promise<mongo.Db> {
         if (DbClient.connection) {
             return DbClient.connection
         }
+        DbClient.connecting ??= (async() => {
+            const records = await srv.resolve(options.url)
+            if (!records.shift()) {
+                throw new Error('No hosts left to try')
+            }
 
-        const records = await srv.resolve(options.url) // why?
-        if (!records.shift()) {
-            throw new Error('No hosts left to try')
-        }
-
-        // what?
-        const client = new mongo.MongoClient(options.url, {
-            monitorCommands: false,
+            const client = new mongo.MongoClient(options.url, {
+                monitorCommands: false,
+            })
+            const conn = await client.connect()
+            return (DbClient.connection = conn.db(options.db))
+        })().finally(() => {
+            DbClient.connecting = undefined
         })
-        const conn = await client.connect()
-
-        return (DbClient.connection = conn.db(options.db))
+        return DbClient.connecting
     }
 
-    static collection = <K extends keyof Collections>(name: K) => DbClient.connection.collection<Collections[K]>(name)
+    static collection = <K extends keyof Collections>(name: K): mongo.Collection<Collections[K]> => {
+        const connection = DbClient.connection
+        let byName = DbClient.collections.get(connection)
+        if (!byName) {
+            byName = new Map()
+            DbClient.collections.set(connection, byName)
+        }
+        let collection = byName.get(name) as mongo.Collection<Collections[K]> | undefined
+        if (!collection) {
+            collection = withTransactionSession(connection.collection<Collections[K]>(name))
+            byName.set(name, collection)
+        }
+        return collection
+    }
 
     static get groups() {
         return DbClient.collection('groups')
@@ -128,3 +135,6 @@ export default class DbClient {
     static setup = () => DbClient.connect().then((conn) => _setup(conn))
     static getRange = () => '20000-29999'
 }
+
+// A Db keeps its client, though the driver's types do not say so
+bindClient(async() => (await DbClient.connect() as mongo.Db & {client: mongo.MongoClient}).client)

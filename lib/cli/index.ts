@@ -21,7 +21,6 @@ import * as generateFakeDevice from './generate-fake-device/index.js'
 import * as generateFakeGroup from './generate-fake-group/index.js'
 import * as generateFakeUser from './generate-fake-user/index.js'
 import * as generateServiceUser from './generate-service-user/index.js'
-import * as groupsEngine from './groups-engine/index.js'
 import * as iosDevice from './ios-device/index.js'
 import * as iosProvider from './ios-provider/index.js'
 import * as local from './local/index.js'
@@ -80,7 +79,6 @@ registerCommand(authMock)
 registerCommand(authOauth2)
 registerCommand(authOpenid)
 registerCommand(authSaml2)
-registerCommand(groupsEngine)
 registerCommand(device)
 registerCommand(iosDevice)
 registerCommand(tizenDevice)

@@ -25,7 +25,6 @@ Commands:
   auth-oauth2           Start an OAuth 2.0 auth unit.
   auth-openid           Start an OpenID auth unit.
   auth-saml2            Start a SAML 2.0 auth unit.
-  groups-engine         Start the groups engine unit.
   ios-device            Start an ios device provider.
   doctor                Diagnose potential issues with your installation.
   local [serial..]      Start a complete local development environment.
@@ -57,7 +56,6 @@ Options:
 * [auth-oauth2](#auth-oauth2)
 * [auth-openid](#auth-openid)
 * [auth-saml2](#auth-saml2)
-* [groups-engine](#groups-engine)
 * [ios-device](#ios-device)
 * [doctor](#doctor)
 * [local](#local)
@@ -344,35 +342,6 @@ option to uppercase, replacing dashes with underscores and prefixing it with
 `STF_AUTH_SAML2_` (e.g. `STF_AUTH_SAML2_SECRET`). Legacy environment variables
 like SAML_ID_PROVIDER_ISSUER are still accepted, too, but consider them
 deprecated.
-
-```
-
-### groups-engine
-
-```sh
-$ stf groups-engine --help
-```
-
-Help output:
-
-```
-stf groups-engine
-
-Options:
-  -h, --help                Show help.                                 [boolean]
-  --connect-push, -c        App-side ZeroMQ PULL endpoint to connect to.
-                                                              [array] [required]
-  --connect-sub, -u         App-side ZeroMQ PUB endpoint to connect to.
-                                                              [array] [required]
-  --connect-push-dev, --pd  Device-side ZeroMQ PULL endpoint to connect to.
-                                                              [array] [required]
-  --connect-sub-dev, --sd   Device-side ZeroMQ PUB endpoint to connect to.
-                                                              [array] [required]
-  -V, --version             Show version number                        [boolean]
-
-Each option can be be overwritten with an environment variable by converting the
-option to uppercase, replacing dashes with underscores and prefixing it with
-`STF_GROUPS_ENGINE_` .)
 
 ```
 

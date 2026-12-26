@@ -35,7 +35,7 @@ side by side and switch one provider at a time:
   dash); VNC devices come through the provider API, as with `stf provider --enable-api`.
 
 Units that are not device agents stay in Node: app, api, auth-*, websocket, processor, proxy,
-groups-engine, storage-*, migrate. Tizen devices stay in Node.
+storage-*, migrate. Tizen devices stay in Node.
 
 ## Layout
 

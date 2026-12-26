@@ -38,7 +38,7 @@ flowchart LR
     ingress --> gw[rehub-gateway<br/>nginx :8080]
     subgraph ns[namespace rehub]
         gw --> app[rehub-app] & auth[rehub-auth] & api[rehub-api] & ws[rehub-websocket] & st[rehub-storage-*]
-        api & ws & ge[rehub-groups-engine] --> proxy[rehub-proxy :7110]
+        api & ws --> proxy[rehub-proxy :7110]
         processor[rehub-processor :7160] --> proxy
         mongo[(rehub-mongo-0)]
         subgraph node[Node with USB devices, host network]
@@ -55,7 +55,7 @@ flowchart LR
 | `config.env` | Settings, turned into the ConfigMap `rehub-config` |
 | `mongo.yaml` | MongoDB 7 as a one-member replica set: StatefulSet `rehub-mongo` with a 10 Gi volume |
 | `bus.yaml` | `rehub-proxy` (7110) and `rehub-processor` (7160) |
-| `units.yaml` | `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-websocket`, `rehub-groups-engine`. The app's init containers set up the replica set and run `stf migrate` |
+| `units.yaml` | `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-websocket`. The app's init containers set up the replica set and run `stf migrate` |
 | `storage.yaml` | `rehub-storage-temp` with a 20 Gi volume, `rehub-storage-plugin-apk`, `rehub-storage-plugin-image` |
 | `gateway.yaml`, `nginx.conf` | `rehub-gateway`: nginx that routes everything, like nginx in Compose |
 | `provider.yaml` | StatefulSet `rehub-provider`: one pod per node with devices, each with an ADB server and a provider |
@@ -165,7 +165,6 @@ rehub-api-...                    1/1   Running
 rehub-app-...                    1/1   Running
 rehub-auth-...                   1/1   Running
 rehub-gateway-...                1/1   Running
-rehub-groups-engine-...          1/1   Running
 rehub-mongo-0                    1/1   Running
 rehub-processor-...              1/1   Running
 rehub-provider-0                 2/2   Running
@@ -412,7 +411,7 @@ initialises the bundled MongoDB only.
    ```
 
 The new `rehub-app` pod runs `stf migrate` in its init container before it starts, so the
-database is updated first. `rehub-proxy`, `rehub-processor`, `rehub-groups-engine` and
+database is updated first. `rehub-proxy`, `rehub-processor` and
 `rehub-storage-temp` are replaced with `Recreate`: a short pause in device control during the
 update is expected. Update providers outside the cluster to the same version.
 
@@ -429,10 +428,11 @@ of your storage work too. Moving from Compose: take the backup with the
 
 ## Scaling
 
-- Can have more replicas: `rehub-app`, `rehub-auth`, `rehub-storage-plugin-apk`,
-  `rehub-storage-plugin-image`.
+- Can have more replicas: `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-storage-plugin-apk`,
+  `rehub-storage-plugin-image`. The api replicas share the group schedule and relay change events
+  one at a time (leases in MongoDB), so each booking transition happens once.
 - Keep one: `rehub-proxy`, `rehub-processor` (providers connect to one processor address),
-  `rehub-groups-engine`, `rehub-storage-temp` (files on a ReadWriteOnce volume), `rehub-mongo`,
+  `rehub-storage-temp` (files on a ReadWriteOnce volume), `rehub-mongo`,
   `rehub-websocket`.
 - More devices: more nodes with the label and a higher `replicas` of `rehub-provider`.
 

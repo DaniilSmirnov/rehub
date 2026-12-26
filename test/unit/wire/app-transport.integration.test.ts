@@ -76,7 +76,7 @@ describe('AppTransport <-> proxy ROUTER', () => {
             transport.once('broadcast', (body: Buffer) => resolve(body))
         })
 
-        // A broadcast source (processor/groups-engine) publishes a B to the
+        // A broadcast source (processor, the api outbox relay) publishes a B to the
         // proxy; the proxy fans it out to every registered receiver.
         const env = Buffer.from(wireutil.pack(DeviceHeartbeatMessage, {serial: 'serial-1'}))
         for (const {target, frames} of routing.route([

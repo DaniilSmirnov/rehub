@@ -131,7 +131,6 @@ git checkout v1.6.0   # или оставайтесь на develop ради св
 | `devicehub-app`, `-auth`, `-api`, `-websocket` | Веб-юниты |
 | `devicehub-storage-temp`, `-storage-plugin-apk`, `-storage-plugin-image` | Загрузки |
 | `devicehub-proxy`, `devicehub-processor` | Шина |
-| `devicehub-api-groups-engine` | Бронирования и группы |
 | `devicehub-provider`, `adbd` | Устройства этого хоста |
 
 Юниты стартуют по очереди: MongoDB, затем replica set, затем миграция, затем всё остальное.
@@ -455,11 +454,12 @@ docker exec -i devicehub-mongo mongorestore --archive --gzip --drop < rehub-2026
 Один хост без изменений тянет несколько десятков устройств. Если какой-то юнит упирается в
 ресурсы:
 
-- Можно запускать в нескольких копиях: `devicehub-processor`, `devicehub-storage-plugin-apk`,
-  `devicehub-storage-plugin-image`. У каждого сервиса задан фиксированный `container_name`, а с ним
+- Можно запускать в нескольких копиях: `devicehub-api`, `devicehub-processor`, `devicehub-storage-plugin-apk`,
+  `devicehub-storage-plugin-image`. Копии api делят расписание групп и по очереди рассылают события
+  изменений (аренды в MongoDB), так что каждый переход брони случается один раз. У каждого сервиса задан фиксированный `container_name`, а с ним
   Compose не разрешает `--scale`: сначала уберите его в override, затем
   `docker compose ... up -d --scale devicehub-processor=3`.
-- Держите в одной копии: `devicehub-api-groups-engine`, `devicehub-proxy`, `devicehub-mongo`,
+- Держите в одной копии: `devicehub-proxy`, `devicehub-mongo`,
   `devicehub-storage-temp`, `nginx`.
 - Провайдеры на одном хосте не масштабируются: каждый публикует один и тот же диапазон портов.
   Добавляйте устройства на новых [хостах-провайдерах](#устройства-на-других-хостах).

@@ -111,7 +111,7 @@ export const createUser = async(email: string, name: string, ip: string | undefi
     }
     const stats = await db.users.insertOne(userObj)
     if (stats.insertedId) {
-        UserChangeHandler.sendUserChange({...userObj, _id: stats.insertedId}, false, [], 'created', ['settings'])
+        await UserChangeHandler.sendUserChange({...userObj, _id: stats.insertedId}, false, [], 'created', ['settings'])
 
         await GroupModel.addGroupUser(rootGroup?.id, email)
         const newUser = await loadUser(email)
@@ -408,7 +408,7 @@ export const resetUserSettings = function(email: string) {
 
 export const deleteUser = async function(email: string) {
     const deletedUser = await db.users.findOneAndDelete({email: email})
-    UserChangeHandler.sendUserChange(deletedUser, false, [], 'deleted', ['settings'])
+    await UserChangeHandler.sendUserChange(deletedUser, false, [], 'deleted', ['settings'])
     return {deletedCount: deletedUser !== null ? 1 : 0}
 }
 

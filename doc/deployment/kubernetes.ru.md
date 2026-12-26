@@ -38,7 +38,7 @@ flowchart LR
     ingress --> gw[rehub-gateway<br/>nginx :8080]
     subgraph ns[namespace rehub]
         gw --> app[rehub-app] & auth[rehub-auth] & api[rehub-api] & ws[rehub-websocket] & st[rehub-storage-*]
-        api & ws & ge[rehub-groups-engine] --> proxy[rehub-proxy :7110]
+        api & ws --> proxy[rehub-proxy :7110]
         processor[rehub-processor :7160] --> proxy
         mongo[(rehub-mongo-0)]
         subgraph node[Узел с USB-устройствами, сеть узла]
@@ -55,7 +55,7 @@ flowchart LR
 | `config.env` | Настройки, из них собирается ConfigMap `rehub-config` |
 | `mongo.yaml` | MongoDB 7 как replica set из одного участника: StatefulSet `rehub-mongo` с томом на 10 Gi |
 | `bus.yaml` | `rehub-proxy` (7110) и `rehub-processor` (7160) |
-| `units.yaml` | `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-websocket`, `rehub-groups-engine`. Init-контейнеры app настраивают replica set и запускают `stf migrate` |
+| `units.yaml` | `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-websocket`. Init-контейнеры app настраивают replica set и запускают `stf migrate` |
 | `storage.yaml` | `rehub-storage-temp` с томом на 20 Gi, `rehub-storage-plugin-apk`, `rehub-storage-plugin-image` |
 | `gateway.yaml`, `nginx.conf` | `rehub-gateway`: nginx, который раздаёт все запросы, как nginx в Compose |
 | `provider.yaml` | StatefulSet `rehub-provider`: по поду на узел с устройствами, в каждом ADB-сервер и провайдер |
@@ -166,7 +166,6 @@ rehub-api-...                    1/1   Running
 rehub-app-...                    1/1   Running
 rehub-auth-...                   1/1   Running
 rehub-gateway-...                1/1   Running
-rehub-groups-engine-...          1/1   Running
 rehub-mongo-0                    1/1   Running
 rehub-processor-...              1/1   Running
 rehub-provider-0                 2/2   Running
@@ -416,7 +415,7 @@ StatefulSet и Service) и укажите её URI в `MONGODB_PORT_27017_TCP`, 
    ```
 
 Новый под `rehub-app` до старта запускает `stf migrate` в init-контейнере, так что база
-обновляется первой. `rehub-proxy`, `rehub-processor`, `rehub-groups-engine` и
+обновляется первой. `rehub-proxy`, `rehub-processor` и
 `rehub-storage-temp` заменяются со стратегией `Recreate`: короткая пауза в управлении устройствами
 во время обновления ожидаема. Провайдеры вне кластера обновите до той же версии.
 
@@ -433,10 +432,11 @@ kubectl -n rehub exec -i rehub-mongo-0 -- mongorestore --archive --gzip --drop <
 
 ## Масштабирование
 
-- Можно несколько реплик: `rehub-app`, `rehub-auth`, `rehub-storage-plugin-apk`,
-  `rehub-storage-plugin-image`.
+- Можно несколько реплик: `rehub-app`, `rehub-auth`, `rehub-api`, `rehub-storage-plugin-apk`,
+  `rehub-storage-plugin-image`. Реплики api делят расписание групп и по очереди рассылают события
+  изменений (аренды в MongoDB), так что каждый переход брони случается один раз.
 - Держите по одной: `rehub-proxy`, `rehub-processor` (провайдеры подключаются к одному адресу
-  processor), `rehub-groups-engine`, `rehub-storage-temp` (файлы на томе ReadWriteOnce),
+  processor), `rehub-storage-temp` (файлы на томе ReadWriteOnce),
   `rehub-mongo`, `rehub-websocket`.
 - Больше устройств: больше узлов с меткой и больше `replicas` у `rehub-provider`.
 

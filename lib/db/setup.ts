@@ -16,9 +16,7 @@ export default async function setupDb(conn: Db): Promise<Db> {
         const index: Record<string, 1> = {[options.primaryKey]: 1}
 
         try {
-            await conn.createCollection(table, {
-                changeStreamPreAndPostImages: {enabled: true},
-            })
+            await conn.createCollection(table)
 
             log.info('Table "%s" created', table)
         }
@@ -82,6 +80,14 @@ export default async function setupDb(conn: Db): Promise<Db> {
             {users: 1},
             {groups: 1},
         ],
+        outbox: [
+            {kind: 1, _id: 1},
+            {kind: 1, nextAttemptAt: 1},
+        ],
+        groupTasks: [
+            {dueAt: 1, leaseUntil: 1},
+            {groupId: 1},
+        ],
     }
 
     // Create all tables in parallel
@@ -90,6 +96,29 @@ export default async function setupDb(conn: Db): Promise<Db> {
             createTable(table, options)
         )
     )
+
+    // Nothing watches change streams any more (groups-engine is gone): stop storing a pre- and
+    // post-image of every document write, which older versions turned on for every table
+    await Promise.all(Object.keys(tables).map(table =>
+        conn.command({collMod: table, changeStreamPreAndPostImages: {enabled: false}}).catch((err: unknown) =>
+            log.warn('Unable to turn off change stream images of "%s": %s', table, err instanceof Error ? err.message : err))
+    ))
+
+    // Collections of the transactional model, keyed by _id: the outbox (db/outbox.ts), the
+    // group schedule (db/group-tasks.ts) and leadership leases (db/lease.ts). Created up front:
+    // a transaction may not create a collection on every server version
+    await Promise.all(['outbox', 'groupTasks', 'leases'].map(table =>
+        conn.createCollection(table).then(
+            () => log.info('Table "%s" created', table),
+            (err: unknown) => {
+                if (!(err instanceof MongoServerError && err.message.includes('already exists'))) {
+                    throw err
+                }
+            }
+        )
+    ))
+    // An entry nobody relays (no api running) is stale after an hour: drop it
+    await conn.collection('outbox').createIndex({createdAt: 1}, {expireAfterSeconds: 3600})
 
     await Promise.all(Object.entries(secondaryIndexes).flatMap(([table, indexes]) =>
         indexes.map(index => conn.collection(table).createIndex(index))

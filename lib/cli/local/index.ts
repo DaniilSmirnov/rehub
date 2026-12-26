@@ -380,10 +380,6 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
                 util.format('http://localhost:%d', argv.port),
                 '--allow-fake-devices', argv.allowFakeDevices
             ],
-            [ // groups engine: single DEALER -> proxy
-                'groups-engine',
-                '--connect-proxy', argv.bindProxyRouter
-            ],
             [ // websocket: single DEALER -> proxy (broadcast receiver)
                 'websocket',
                 '--port', argv.websocketPort,
