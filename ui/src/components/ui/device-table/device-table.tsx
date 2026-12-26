@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import { Placeholder, Skeleton } from '@vkontakte/vkui'
+import { Button, Placeholder, Skeleton } from '@vkontakte/vkui'
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
-import { Icon56ErrorTriangleOutline, Icon56InboxOutline } from '@vkontakte/icons'
+import { Icon56ErrorTriangleOutline, Icon56InboxOutline, Icon56SearchOutline } from '@vkontakte/icons'
 import cn from 'classnames'
 import { useInjection } from 'inversify-react'
 import {
@@ -18,6 +18,7 @@ import { TableWithStickyHeader } from '@/components/lib/table-with-sticky-header
 import { sectionClassName } from '@/components/lib/glass-surface'
 
 import { resolveTableFilterValue } from '@/lib/utils/resolve-table-filter-value.util'
+import { matchesDeviceQuickFilter } from '@/lib/utils/matches-device-quick-filter.util'
 import { deviceTableState } from '@/store/device-table-state'
 import { useDebounce } from '@/lib/hooks/use-debounce.hook'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
@@ -39,8 +40,13 @@ export const DeviceTable = observer(() => {
   const { devicesQueryResult } = useInjection(CONTAINER_IDS.deviceListStore)
 
   const displayData = useMemo<DeviceTableRow[]>(
-    () => (devicesQueryResult.isLoading ? Array(10).fill({}) : (devicesQueryResult.data ?? [])),
-    [devicesQueryResult.isLoading, devicesQueryResult.data]
+    () =>
+      devicesQueryResult.isLoading
+        ? Array(10).fill({})
+        : (devicesQueryResult.data ?? []).filter((device) =>
+            matchesDeviceQuickFilter(device, deviceTableState.quickFilter)
+          ),
+    [devicesQueryResult.isLoading, devicesQueryResult.data, deviceTableState.quickFilter]
   )
   const tableColumns = useMemo(
     () =>
@@ -156,9 +162,30 @@ export const DeviceTable = observer(() => {
         </TableWithStickyHeader>
       </ConditionalRender>
       <ConditionalRender
-        conditions={[devicesQueryResult.isSuccess && rows.length === 0 && !devicesQueryResult.isLoading]}
+        conditions={[
+          devicesQueryResult.isSuccess && rows.length === 0 && !devicesQueryResult.isLoading,
+          !deviceTableState.hasFilters,
+        ]}
       >
         <Placeholder icon={<Icon56InboxOutline />}>{t('No devices connected')}</Placeholder>
+      </ConditionalRender>
+      {/* Filters hid every device: say so and offer the way back, instead of "no devices connected" */}
+      <ConditionalRender
+        conditions={[
+          devicesQueryResult.isSuccess && rows.length === 0 && !devicesQueryResult.isLoading,
+          deviceTableState.hasFilters,
+        ]}
+      >
+        <Placeholder
+          icon={<Icon56SearchOutline />}
+          action={
+            <Button mode='secondary' size='m' onClick={() => deviceTableState.resetFilters()}>
+              {t('Reset')}
+            </Button>
+          }
+        >
+          {t('No devices found')}
+        </Placeholder>
       </ConditionalRender>
       <ConditionalRender conditions={[devicesQueryResult.isError]}>
         <Placeholder icon={<Icon56ErrorTriangleOutline />}>{t('Something went wrong')}</Placeholder>

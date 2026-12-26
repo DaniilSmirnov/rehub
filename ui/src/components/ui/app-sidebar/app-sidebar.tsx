@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { observer } from 'mobx-react-lite'
+import { useInjection } from 'inversify-react'
 import cn from 'classnames'
 import { Link, NavLink } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +24,7 @@ import { useGetAuthDocs } from '@/lib/hooks/use-get-auth-docs.hook'
 import { useGetAuthContact } from '@/lib/hooks/use-get-auth-contact.hook'
 import { useGetAdditionalUrl } from '@/lib/hooks/use-get-additional-url.hook'
 import { authStore } from '@/store/auth-store'
+import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { getAuthRoute, getDevicesRoute, getMainRoute, getSettingsRoute } from '@/constants/route-paths'
 
@@ -57,13 +60,15 @@ const NavItem = ({ to, label, icon }: NavItemProps) => (
  * The app's navigation: a floating Liquid Glass sidebar on a wide screen, an icon rail on a medium one
  * and a tab bar at the bottom of a phone screen. It keeps the id the e2e tests look for.
  */
-export const AppSidebar = () => {
+export const AppSidebar = observer(() => {
   const { t } = useTranslation()
   const { data: authUrl } = useGetAuthUrl()
   const { data: authDocs } = useGetAuthDocs()
   const { data: additionalUrl } = useGetAdditionalUrl()
   const { data: authContact } = useGetAuthContact()
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false)
+  const { profileQueryResult } = useInjection(CONTAINER_IDS.currentUserProfileStore)
+  const user = profileQueryResult.data
 
   const onLogout = () => {
     if (authUrl?.includes('openid')) {
@@ -99,6 +104,18 @@ export const AppSidebar = () => {
         />
       </nav>
       <div className={styles.secondary}>
+        {/* Who is signed in: it decides which devices are "mine" and what the settings show */}
+        <ConditionalRender conditions={[!!user?.name]}>
+          <div className={styles.user} title={user?.email}>
+            <span aria-hidden='true' className={styles.avatar}>
+              {user?.name?.charAt(0).toUpperCase()}
+            </span>
+            <span className={styles.userText}>
+              <span className={styles.userName}>{user?.name}</span>
+              <span className={styles.userEmail}>{user?.email}</span>
+            </span>
+          </div>
+        </ConditionalRender>
         <Button
           align='left'
           aria-label={t('reHub Support')}
@@ -154,4 +171,4 @@ export const AppSidebar = () => {
       />
     </aside>
   )
-}
+})

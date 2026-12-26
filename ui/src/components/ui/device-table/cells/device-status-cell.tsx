@@ -8,6 +8,7 @@ import { Icon16WarningTriangle } from '@vkontakte/icons'
 import { DeviceAdminLink } from '@/components/ui/device-admin-link'
 import { DeviceDiagnosticsButton } from '@/components/ui/device-diagnostics/device-diagnostics'
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { StatusLabel } from '@/components/lib/status-label'
 
 import { DeviceState } from '@/types/enums/device-state.enum'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
@@ -38,35 +39,25 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
     <span className={styles.statusCell}>
       <ConditionalRender conditions={[deviceState === DeviceState.AVAILABLE]}>
         <Link to={getControlRoute(serial)}>
-          <Button mode='outline' title={deviceState}>
+          <Button mode='primary' title={deviceState}>
             {t('Use')}
           </Button>
         </Link>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.ABSENT]}>
-        <Button appearance='negative' mode='outline' title={deviceState} disabled>
-          {t('Disconnected')}
-        </Button>
+        <StatusLabel tone='negative'>{t('Disconnected')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.OFFLINE]}>
-        <Button appearance='negative' mode='outline' title={deviceState} disabled>
-          {t('Offline')}
-        </Button>
+        <StatusLabel tone='negative'>{t('Offline')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.UNAUTHORIZED]}>
-        <Button appearance='negative' mode='outline' title={deviceState} disabled>
-          {t('Unauthorized')}
-        </Button>
+        <StatusLabel tone='negative'>{t('Unauthorized')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.PREPARING]}>
-        <Button appearance='neutral' mode='outline' title={deviceState} disabled>
-          {t('Preparing')}
-        </Button>
+        <StatusLabel tone='neutral'>{t('Preparing')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.BUSY]}>
-        <Button appearance='neutral' mode='outline' title={deviceState} disabled>
-          {t('Busy')}
-        </Button>
+        <StatusLabel tone='neutral'>{t('Busy')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.AUTOMATED]}>
         <Link to={getWatchRoute(serial)}>
@@ -92,14 +83,10 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
         </Button>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.PRESENT]}>
-        <Button appearance='neutral' mode='outline' title={deviceState}>
-          {t('Connected')}
-        </Button>
+        <StatusLabel tone='positive'>{t('Connected')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.UNHEALTHY]}>
-        <Button appearance='negative' mode='outline' title={deviceState} disabled>
-          {t('Unhealthy')}
-        </Button>
+        <StatusLabel tone='negative'>{t('Unhealthy')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[!!quarantineReason]}>
         <Tooltip appearance='accent' description={`${t('Not picked for autotests (quarantine)')}: ${quarantineReason}`}>

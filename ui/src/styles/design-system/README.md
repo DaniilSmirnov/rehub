@@ -7,22 +7,22 @@ This folder holds the whole system; components only consume it.
 
 ## Two layers
 
-| Layer | What is in it | Material |
-| --- | --- | --- |
-| Navigation | The sidebar (a tab bar on a phone), toolbars, menus, popovers, modals | Liquid Glass, floating above the content |
-| Content | Tables, device cards, settings groups, forms, statistics | Solid grouped sections on the grouped background |
+| Layer      | What is in it                                                         | Material                                         |
+| ---------- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Navigation | The sidebar (a tab bar on a phone), toolbars, menus, popovers, modals | Liquid Glass, floating above the content         |
+| Content    | Tables, device cards, settings groups, forms, statistics              | Solid grouped sections on the grouped background |
 
 Glass never goes on content, glass never sits on glass, and it is used sparingly.
 
 ## Files
 
-| File | What it holds |
-| --- | --- |
-| `tokens.css` | Every value: type, radii, spacing, motion, system colours, labels, fills, grouped backgrounds, glass. Light and dark |
-| `vkui-theme.css` | VKUI's public tokens mapped onto ours, so every VKUI component follows the system |
-| `backdrop.css` | The grouped app background with a faint ambient tint |
-| `content.css` | The content layer: `dsSection`, `dsSectionInteractive`, `dsLargeTitle`, `dsSectionHeader` |
-| `glass.css` | Liquid Glass: `dsGlass`, `dsGlassClear`, `dsGlassPill`, `dsGlassSelection`, `dsScrollEdge`, with fallbacks |
+| File             | What it holds                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `tokens.css`     | Every value: type, radii, spacing, motion, system colours, labels, fills, grouped backgrounds, glass. Light and dark |
+| `vkui-theme.css` | VKUI's public tokens mapped onto ours, so every VKUI component follows the system                                    |
+| `backdrop.css`   | The grouped app background with a faint ambient tint                                                                 |
+| `content.css`    | The content layer: `dsSection`, `dsSectionInteractive`, `dsLargeTitle`, `dsSectionHeader`                            |
+| `glass.css`      | Liquid Glass: `dsGlass`, `dsGlassClear`, `dsGlassPill`, `dsGlassSelection`, `dsScrollEdge`, with fallbacks           |
 
 `index.css` imports them in order and is imported from `src/styles/index.css`.
 

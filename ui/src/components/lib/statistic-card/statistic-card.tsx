@@ -35,6 +35,9 @@ type StatisticCardProps = {
   color?: string
   appearance?: 'accent' | 'neutral' | 'accent-green' | 'accent-red' | 'custom'
   className?: string
+  /** Makes the tile a toggle, as a quick filter */
+  onClick?: () => void
+  selected?: boolean
 }
 
 /** A tile with a number: a tinted icon, a caption and the value in large type */
@@ -45,11 +48,22 @@ export const StatisticCard = ({
   color,
   appearance = 'custom',
   icon = StatisticCardIcon.DEVICES_OUTLINE,
+  onClick,
+  selected = false,
 }: StatisticCardProps) => {
   const tint = appearance === 'custom' ? color || APPEARANCE_COLOR_MAP.accent : APPEARANCE_COLOR_MAP[appearance]
 
+  const Tag = onClick ? 'button' : 'div'
+
   return (
-    <div className={cn(className, styles.statisticCard, sectionClassName())}>
+    <Tag
+      aria-pressed={onClick ? selected : undefined}
+      type={onClick ? 'button' : undefined}
+      className={cn(className, styles.statisticCard, sectionClassName({ interactive: !!onClick }), {
+        [styles.selected]: selected,
+      })}
+      onClick={onClick}
+    >
       <span className={styles.icon} style={{ color: tint }}>
         {STATISTIC_ICON_MAP[icon]}
       </span>
@@ -67,6 +81,6 @@ export const StatisticCard = ({
           <Skeleton height={28} width={40} />
         </ConditionalRender>
       </span>
-    </div>
+    </Tag>
   )
 }

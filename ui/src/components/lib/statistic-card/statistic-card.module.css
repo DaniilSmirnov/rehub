@@ -8,7 +8,23 @@
   margin: 10px 0;
   padding: var(--ds-space-m) var(--ds-space-l) var(--ds-space-m) var(--ds-space-m);
 
+  font: inherit;
   color: var(--vkui--color_text_primary);
+  text-align: left;
+
+  border: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--ds-color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* The quick filter in force */
+.statisticCard.selected {
+  /* An outline, so hover's shadow on interactive sections does not hide it */
+  outline: 2px solid var(--ds-color-accent);
+  outline-offset: -2px;
 }
 
 /* The icon sits in a drop of glass tinted with the tile's colour */

@@ -631,5 +631,7 @@
   "Table": "テーブル",
   "Cards": "カード",
   "View": "表示",
-  "Device administration": "デバイスの管理"
+  "Device administration": "デバイスの管理",
+  "My devices": "自分のデバイス",
+  "Quick filters": "クイックフィルター"
 }
