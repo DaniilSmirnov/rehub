@@ -82,4 +82,18 @@ describe('ClientDispatcher', () => {
         expect(message).toEqual({serial: 's1', nested: {value: 1}})
     })
 
+    // One copy per broadcast, not one per connection
+    it('hands every connection the same frozen copy', () => {
+        const hub = new ClientDispatcher()
+        const seen: unknown[] = []
+        for (let i = 0; i < 3; i++) {hub.add(String(i), {Battery: (_ch, m) => seen.push(m)})}
+        const message = {serial: 's1', nested: {value: 1}, raw: new Uint8Array([1, 2])}
+        hub.dispatch('Battery', '', message)
+        expect(new Set(seen).size).toBe(1)
+        expect(seen[0]).not.toBe(message)
+        expect(Object.isFrozen(seen[0])).toBe(true)
+        expect(Object.isFrozen((seen[0] as typeof message).nested)).toBe(true)
+        expect(Object.isFrozen(message)).toBe(false)
+    })
+
 })
