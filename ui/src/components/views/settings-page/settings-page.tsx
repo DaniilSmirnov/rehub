@@ -13,6 +13,7 @@ import { DevicesTab } from '@/components/ui/settings-tabs/devices-tab'
 import { ShellTab } from '@/components/ui/settings-tabs/shell-tab'
 import { UsersTab } from '@/components/ui/settings-tabs/users-tab'
 import { ActivityTab } from '@/components/ui/settings-tabs/activity-tab'
+import { StatisticsTab } from '@/components/ui/settings-tabs/statistics-tab'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
@@ -24,6 +25,7 @@ import {
   getSettingsRoute,
   getSettingsShellRoute,
   getSettingsUsersRoute,
+  getSettingsStatisticsRoute,
   getSettingsActivityRoute,
 } from '@/constants/route-paths'
 
@@ -83,6 +85,13 @@ export const SettingsPage = observer(() => {
         ariaControls: 'tab-content-shell',
         disabled: !isAdmin,
         content: <ShellTab />,
+      },
+      {
+        id: getSettingsStatisticsRoute(),
+        title: t('Statistics'),
+        ariaControls: 'tab-content-statistics',
+        disabled: !isAdmin,
+        content: <StatisticsTab />,
       },
       {
         id: getSettingsActivityRoute(),

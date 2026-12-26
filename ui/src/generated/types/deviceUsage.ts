@@ -10,9 +10,13 @@ export interface DeviceUsage {
   busyMs: number
   /** Unix time in milliseconds */
   lastUsedAt?: number
+  manufacturer?: string
   marketName?: string
   model?: string
+  platform?: string
   present?: boolean
+  /** Name of the provider the device is connected to */
+  provider?: string
   serial: string
   sessions: number
   /** Number of different users */

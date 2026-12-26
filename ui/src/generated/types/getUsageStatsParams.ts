@@ -15,4 +15,8 @@ export type GetUsageStatsParams = {
    * End of the period (ISO 8601)
    */
   to?: string
+  /**
+   * Minutes east of UTC that days and hours are counted in, e.g. 180 for UTC+3. Defaults to 0.
+   */
+  tzOffset?: number
 }
