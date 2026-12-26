@@ -66,11 +66,12 @@ export const ListItem = observer(
       <div className={styles.listItem}>
         <Cell
           activated={isOpen}
-          after={after}
+          after={after && <div className={styles.after}>{after}</div>}
           before={onIsSelectedChange && <Checkbox checked={isSelected} onChange={onIsSelectedChange} />}
           extraSubtitle={extraSubtitle}
-          indicator={indicator}
+          indicator={indicator && <div className={styles.indicator}>{indicator}</div>}
           mode='removable'
+          removePlaceholder={t('Remove')}
           subtitle={subtitle}
           hasActive
           hasHover
@@ -78,12 +79,14 @@ export const ListItem = observer(
           onClick={isOpenable ? () => setIsOpen((prev) => !prev) : undefined}
           onRemove={onRemoveClick}
         >
-          <ConditionalRender conditions={[!href]}>{title}</ConditionalRender>
-          <ConditionalRender conditions={[!!href]}>
-            <Button appearance='accent-invariable' href={href} mode='link' size='s'>
-              {title}
-            </Button>
-          </ConditionalRender>
+          <span className={styles.title}>
+            <ConditionalRender conditions={[!href]}>{title}</ConditionalRender>
+            <ConditionalRender conditions={[!!href]}>
+              <Button appearance='accent-invariable' href={href} mode='link' size='s'>
+                {title}
+              </Button>
+            </ConditionalRender>
+          </span>
         </Cell>
         <ConditionalRender conditions={[isOpen]}>{children}</ConditionalRender>
         <WarningModal

@@ -1,7 +1,8 @@
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import cn from 'classnames'
 import { useTranslation } from 'react-i18next'
-import { Group, PanelHeader, Tabs, TabsItem } from '@vkontakte/vkui'
+import { Group, HorizontalScroll, PanelHeader, Tabs, TabsItem } from '@vkontakte/vkui'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
@@ -33,6 +34,26 @@ export const TabsPanel = <T extends boolean = false>({
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const tabsRef = useRef<HTMLDivElement>(null)
+
+  // On a narrow screen the tab a page opened on can be out of view, also once admin tabs appear: show it
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const tab = tabsRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      let scroller = tab?.parentElement
+
+      while (scroller && getComputedStyle(scroller).overflowX !== 'auto') scroller = scroller.parentElement
+
+      if (!tab || !scroller) return
+
+      const tabRect = tab.getBoundingClientRect()
+      const scrollerRect = scroller.getBoundingClientRect()
+
+      if (tabRect.right > scrollerRect.right) scroller.scrollLeft += tabRect.right - scrollerRect.right
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [content.filter((tab) => !tab.disabled).length])
 
   const onTabClick = (tabId: string) => {
     if (routeSync) {
@@ -48,23 +69,25 @@ export const TabsPanel = <T extends boolean = false>({
   return (
     <>
       <PanelHeader className={cn(styles.tabsPanel, className)} transparent={mode === 'plain'}>
-        <Tabs>
-          {content.map((tab) => (
-            <ConditionalRender key={tab.id} conditions={[!tab.disabled]}>
-              <TabsItem
-                key={tab.id}
-                aria-controls={tab.ariaControls}
-                before={tab.before}
-                disabled={tab.disabled}
-                id={tab.id}
-                selected={isSelected(tab.id)}
-                status={tab.status}
-                onClick={() => onTabClick(tab.id)}
-              >
-                {t(tab.title)}
-              </TabsItem>
-            </ConditionalRender>
-          ))}
+        <Tabs getRootRef={tabsRef} layoutFillMode='shrinked' withScrollToSelectedTab>
+          <HorizontalScroll arrowSize='m'>
+            {content.map((tab) => (
+              <ConditionalRender key={tab.id} conditions={[!tab.disabled]}>
+                <TabsItem
+                  key={tab.id}
+                  aria-controls={tab.ariaControls}
+                  before={tab.before}
+                  disabled={tab.disabled}
+                  id={tab.id}
+                  selected={isSelected(tab.id)}
+                  status={tab.status}
+                  onClick={() => onTabClick(tab.id)}
+                >
+                  {t(tab.title)}
+                </TabsItem>
+              </ConditionalRender>
+            ))}
+          </HorizontalScroll>
         </Tabs>
       </PanelHeader>
       {content.map((tab) => (

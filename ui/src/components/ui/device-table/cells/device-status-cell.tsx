@@ -13,6 +13,8 @@ import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { getControlRoute, getWatchRoute } from '@/constants/route-paths'
 
+import styles from '../device-table.module.css'
+
 import type { ListDevice } from '@/types/list-device.type'
 
 type DeviceStatusCellProps = {
@@ -32,7 +34,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
   }
 
   return (
-    <>
+    <span className={styles.statusCell}>
       <ConditionalRender conditions={[deviceState === DeviceState.AVAILABLE]}>
         <Link to={getControlRoute(serial)}>
           <Button mode='outline' title={deviceState}>
@@ -103,11 +105,11 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
           <Icon16WarningTriangle
             aria-label={t('Not picked for autotests (quarantine)')}
             color='var(--vkui--color_icon_negative)'
-            style={{ display: 'inline-block', marginLeft: 6, verticalAlign: 'middle' }}
+            style={{ display: 'inline-block', verticalAlign: 'middle' }}
           />
         </Tooltip>
       </ConditionalRender>
       {(platform === 'Android' || platform === 'iOS') && <DeviceDiagnosticsButton serial={serial} />}
-    </>
+    </span>
   )
 })

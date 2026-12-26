@@ -54,24 +54,30 @@ export const Header = () => {
         </Link>
         <ConditionalRender conditions={[!!additionalUrl?.length]}>
           <Link className={styles.navLink} to={additionalUrl || ''}>
-            <Button before={<Icon56WebDeviceOutline height={28} width={28} />} mode='tertiary' size='l'>
-              {t('Browsers')}
+            <Button
+              aria-label={t('Browsers')}
+              before={<Icon56WebDeviceOutline height={28} width={28} />}
+              mode='tertiary'
+              size='l'
+            >
+              <span className={styles.navLabel}>{t('Browsers')}</span>
             </Button>
           </Link>
         </ConditionalRender>
         <Link className={styles.navLink} to={getDevicesRoute()}>
-          <Button before={<Icon28DevicesOutline />} mode='tertiary' size='l'>
-            {t('Devices')}
+          <Button aria-label={t('Devices')} before={<Icon28DevicesOutline />} mode='tertiary' size='l'>
+            <span className={styles.navLabel}>{t('Devices')}</span>
           </Button>
         </Link>
         <Link className={styles.navLink} to={getSettingsRoute()}>
-          <Button before={<Icon28SettingsOutline />} mode='tertiary' size='l'>
-            {t('Settings')}
+          <Button aria-label={t('Settings')} before={<Icon28SettingsOutline />} mode='tertiary' size='l'>
+            <span className={styles.navLabel}>{t('Settings')}</span>
           </Button>
         </Link>
       </div>
       <div className={styles.rightSide}>
         <Button
+          aria-label={t('reHub Support')}
           before={<Icon16MailOutline />}
           Component='a'
           disabled={!authContact}
@@ -80,9 +86,10 @@ export const Header = () => {
           size='m'
           target='_blank'
         >
-          {t('reHub Support')}
+          <span className={styles.actionLabel}>{t('reHub Support')}</span>
         </Button>
         <Button
+          aria-label={t('Help')}
           before={<Icon16HelpOutline />}
           Component='a'
           disabled={!authDocs}
@@ -91,10 +98,16 @@ export const Header = () => {
           size='m'
           target='_blank'
         >
-          {t('Help')}
+          <span className={styles.actionLabel}>{t('Help')}</span>
         </Button>
-        <Button before={<Icon16DoorEnterArrowRightOutline />} mode='tertiary' size='m' onClick={onLogout}>
-          {t('Logout')}
+        <Button
+          aria-label={t('Logout')}
+          before={<Icon16DoorEnterArrowRightOutline />}
+          mode='tertiary'
+          size='m'
+          onClick={onLogout}
+        >
+          <span className={styles.actionLabel}>{t('Logout')}</span>
         </Button>
       </div>
       <WarningModal

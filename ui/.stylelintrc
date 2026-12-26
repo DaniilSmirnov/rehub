@@ -17,7 +17,8 @@
       "files": [
         "src/components/lib/tabs-panel/tabs-panel.module.css",
         "src/components/views/control-page/control-page.module.css",
-        "src/components/lib/marked-slider-range/marked-slider-range.module.css"
+        "src/components/lib/marked-slider-range/marked-slider-range.module.css",
+        "src/components/lib/list-item/list-item.module.css"
       ],
       "rules": {
         "selector-class-pattern": null
