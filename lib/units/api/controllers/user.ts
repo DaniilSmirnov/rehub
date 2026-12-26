@@ -94,11 +94,12 @@ function getUserDeviceBySerial(req: ApiRequest, res: Response) {
 }
 
 function addUserDevice(req: ApiRequest, res: Response) {
-    let serial = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.serial : req.params.serial
-    let timeout = Object.prototype.hasOwnProperty.call(req, 'body') ? req.body.timeout ||
-        null : req.query.timeout || null
+    // The body parser leaves an empty body on every request: POST /user/devices names the device
+    // in the body, POST /user/devices/{serial} and POST /users/{email}/devices/{serial} in the path
+    const serial: string = req.body?.serial ?? req.params.serial
+    const timeout = req.body?.timeout ?? req.query.timeout ?? null
     const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
-    return lockutil.lockGenericDevice(req, res, lock, dbapi.lockDeviceByCurrent)
+    return lockutil.lockGenericDevice(req, res, lock, dbapi.lockDeviceByCurrent, serial)
         .then(async function(lockingSuccessed) {
             if (lockingSuccessed) {
                 const device = lock.device
@@ -487,7 +488,7 @@ function createAccessToken(req: ApiRequest, res: Response) {
     })
         .then(function() {
             req.options.transport.sendBroadcast(wireutil.pack(UpdateAccessTokenMessage, {}))
-            apiutil.respond(res, 201, 'Created (access token)', {token: publishToken(req, token)})
+            apiutil.respond(res, 201, 'Created (access token)', {token: publishToken(req, {...token, title})})
         })
         .catch(function(err) {
             apiutil.internalError(res, 'Failed to create access token "%s": ', title, err.stack)

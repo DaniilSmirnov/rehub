@@ -413,19 +413,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GroupResponse'
-        "409":
-          description: Conflicts information
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConflictsResponse'
         default:
           description: |
             Unexpected Error:
               * 400: Bad Request => group is not transient
               * 401: Unauthorized => bad credentials
-              * 403: Forbidden => quota is reached
+              * 403: Forbidden => quota is reached or the device(s) are booked in the period of the group
               * 404: Not Found => unknown group or devices
+              * 409: Conflict => not enough free devices (amount, the autotests API)
               * 500: Internal Server Error
               * 503: Service Unavailable => server too busy or a lock on a resource is pending
           content:
@@ -550,18 +545,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GroupResponse'
-        "409":
-          description: Conflicts information
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConflictsResponse'
         default:
           description: |
             Unexpected Error:
               * 400: Bad Request => group is not transient
               * 401: Unauthorized => bad credentials
-              * 403: Forbidden => quota is reached
+              * 403: Forbidden => quota is reached or the device(s) are booked in the period of the group
               * 404: Not Found => unknown group or device
               * 500: Internal Server Error
               * 503: Service Unavailable => server too busy or a lock on a resource is pending
@@ -1768,8 +1757,8 @@ paths:
             enum: [full, devices, read]
             default: full
       responses:
-        "200":
-          description: Access token information
+        "201":
+          description: Access token created
           content:
             application/json:
               schema:
@@ -3819,21 +3808,9 @@ paths:
       description: Write action with device and user to stats table
       operationId: writeStats
       requestBody:
+        description: The device and what happened to it
         content:
-          multipart/form-data:
-            schema:
-              required:
-                - action
-                - serial
-              type: object
-              properties:
-                serial:
-                  type: string
-                  description: "serial of device, which used in action"
-                action:
-                  type: string
-                  description: action which happened
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               required:
                 - action
@@ -3853,7 +3830,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GroupListResponse'
+                $ref: '#/components/schemas/DefaultResponse'
         default:
           description: |
             Unexpected Error:
@@ -5499,11 +5476,13 @@ components:
           type: string
     TypeResponse:
       required:
-      - type
+      - deviceType
       type: object
       properties:
-        type:
+        deviceType:
           type: string
+          nullable: true
+          description: iPhone, iPad or Apple TV; null for other devices and unknown ones
     DeviceResponse:
       required:
       - description

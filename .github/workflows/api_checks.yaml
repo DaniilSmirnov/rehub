@@ -1,0 +1,51 @@
+name: Checks for /test/api
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/api_checks.yaml'
+      - 'test/api/**'
+      - 'lib/units/api/swagger/**'
+
+jobs:
+  typecheck-and-lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: test/api/package-lock.json
+
+      # The suites call the API only: no browsers
+      - name: Install dependencies
+        run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+      - name: Generated client is up to date with the OpenAPI spec
+        run: |
+          npm run generate
+          git diff --exit-code -- generated || {
+            echo "::error::test/api/generated is stale: run 'npm run generate' in test/api and commit it"
+            exit 1
+          }
+
+      - name: Typecheck
+        run: npm run typecheck
+        if: always()
+
+      - name: Lint
+        run: npm run lint
+        if: always()

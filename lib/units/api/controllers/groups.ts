@@ -511,7 +511,12 @@ function addGroupUsers(req: ApiRequest, res: Response) {
     const id = req.params.id
     const emails = apiutil.getBodyParameter(req.body, 'emails')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'user' : 'users'
-    function addGroupUser(email: string) {
+    async function addGroupUser(email: string) {
+        // Locking an unknown user would retry for seconds and fail: report it instead
+        if (!await UserModel.loadUser(email)) {
+            log.error('User with email ' + email + " doesn't exist")
+            return 'User with email ' + email + " doesn't exist"
+        }
         const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
         return AllModel.lockUser(email)
             .then(function(stats) {
@@ -520,15 +525,6 @@ function addGroupUsers(req: ApiRequest, res: Response) {
                 }
                 lock.user = stats.changes[0].new_val
                 return GroupModel.addGroupUser(id, email)
-            })
-            .catch((e) => {
-                if (e instanceof TypeError) {
-                    log.error('User with email ' + email + " doesn't exist")
-                    return 'User with email ' + email + " doesn't exist"
-                }
-                else {
-                    throw Error
-                }
             })
             .finally(function() {
                 lockutil.unlockUser(lock)

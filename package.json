@@ -26,7 +26,7 @@
     "test:unit": "vitest run --config ./vitest.config.ts",
     "test:unit:watch": "vitest --config ./vitest.config.ts",
     "typecheck": "tsc -p tsconfig.typecheck.json",
-    "build:swagger:tests": "cd ./test/api && poetry run just regen-schema",
+    "build:swagger:tests": "cd ./test/api && npm run generate",
     "build:swagger:ui": "cd ./ui && npm run generate-api",
     "build:swagger:routes": "tsx scripts/gen-routes.ts",
     "build:swagger": "npm run build:swagger:routes && npm run build:swagger:ui",

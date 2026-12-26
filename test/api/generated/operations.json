@@ -1,0 +1,1941 @@
+[
+  {
+    "operationId": "getDeviceDiagnostics",
+    "method": "GET",
+    "path": "/devices/{serial}/diagnostics",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "retryDeviceConnection",
+    "method": "POST",
+    "path": "/devices/{serial}/reconnect",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getSilentDevice",
+    "method": "GET",
+    "path": "/silent-devices/{provider}/{serial}",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "provider": "api-tests-provider",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroups",
+    "method": "GET",
+    "path": "/groups",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createGroup",
+    "method": "POST",
+    "path": "/groups",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "201",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "deleteGroups",
+    "method": "DELETE",
+    "path": "/groups",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroup",
+    "method": "GET",
+    "path": "/groups/{id}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "updateGroup",
+    "method": "PUT",
+    "path": "/groups/{id}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "409",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "deleteGroup",
+    "method": "DELETE",
+    "path": "/groups/{id}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroupDevices",
+    "method": "GET",
+    "path": "/groups/{id}/devices",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addGroupDevices",
+    "method": "PUT",
+    "path": "/groups/{id}/devices",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupDevices",
+    "method": "DELETE",
+    "path": "/groups/{id}/devices",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroupDevice",
+    "method": "GET",
+    "path": "/groups/{id}/devices/{serial}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addGroupDevice",
+    "method": "PUT",
+    "path": "/groups/{id}/devices/{serial}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupDevice",
+    "method": "DELETE",
+    "path": "/groups/{id}/devices/{serial}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroupUsers",
+    "method": "GET",
+    "path": "/groups/{id}/users",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addGroupUsers",
+    "method": "PUT",
+    "path": "/groups/{id}/users",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupUsers",
+    "method": "DELETE",
+    "path": "/groups/{id}/users",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroupUser",
+    "method": "GET",
+    "path": "/groups/{id}/users/{email}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addGroupUser",
+    "method": "PUT",
+    "path": "/groups/{id}/users/{email}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupUser",
+    "method": "DELETE",
+    "path": "/groups/{id}/users/{email}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addGroupModerator",
+    "method": "PUT",
+    "path": "/groups/{id}/moderators/{email}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupModerator",
+    "method": "DELETE",
+    "path": "/groups/{id}/moderators/{email}",
+    "tags": [
+      "groups"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getGroupsTeams",
+    "method": "GET",
+    "path": "/groups/{id}/teams",
+    "tags": [
+      "teams"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUsers",
+    "method": "GET",
+    "path": "/users",
+    "tags": [
+      "users"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteUsers",
+    "method": "DELETE",
+    "path": "/users",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUsersAlertMessage",
+    "method": "GET",
+    "path": "/users/alertMessage",
+    "tags": [
+      "users"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "updateUsersAlertMessage",
+    "method": "PUT",
+    "path": "/users/alertMessage",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "updateDefaultUserGroupsQuotas",
+    "method": "PUT",
+    "path": "/users/groupsQuotas",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "grantAdmin",
+    "method": "POST",
+    "path": "/users/grantAdmin/{email}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "revokeAdmin",
+    "method": "DELETE",
+    "path": "/users/revokeAdmin/{email}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserByEmail",
+    "method": "GET",
+    "path": "/users/{email}",
+    "tags": [
+      "users"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createUser",
+    "method": "POST",
+    "path": "/users/{email}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "201",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {
+        "name": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "deleteUser",
+    "method": "DELETE",
+    "path": "/users/{email}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createServiceUser",
+    "method": "POST",
+    "path": "/users/service/{email}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "201",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {
+        "name": "api-tests",
+        "secret": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "updateUserGroupsQuotas",
+    "method": "PUT",
+    "path": "/users/{email}/groupsQuotas",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserDevicesV2",
+    "method": "GET",
+    "path": "/users/{email}/devices",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserDevice",
+    "method": "GET",
+    "path": "/users/{email}/devices/{serial}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addUserDeviceV3",
+    "method": "POST",
+    "path": "/users/{email}/devices/{serial}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "serial": "api-tests-serial"
+      },
+      "query": {
+        "timeout": 120
+      }
+    }
+  },
+  {
+    "operationId": "deleteUserDevice",
+    "method": "DELETE",
+    "path": "/users/{email}/devices/{serial}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "remoteConnectUserDevice",
+    "method": "POST",
+    "path": "/users/{email}/devices/{serial}/remoteConnect",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "remoteDisconnectUserDevice",
+    "method": "DELETE",
+    "path": "/users/{email}/devices/{serial}/remoteConnect",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserAccessTokensV2",
+    "method": "GET",
+    "path": "/users/{email}/accessTokens",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createUserAccessToken",
+    "method": "POST",
+    "path": "/users/{email}/accessTokens",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "201",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {
+        "title": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "deleteUserAccessTokens",
+    "method": "DELETE",
+    "path": "/users/{email}/accessTokens",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserAccessToken",
+    "method": "GET",
+    "path": "/users/{email}/accessTokens/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteUserAccessToken",
+    "method": "DELETE",
+    "path": "/users/{email}/accessTokens/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email",
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUser",
+    "method": "GET",
+    "path": "/user",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserDevices",
+    "method": "GET",
+    "path": "/user/devices",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addUserDevice",
+    "method": "POST",
+    "path": "/user/devices",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {
+        "serial": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "getUserDeviceBySerial",
+    "method": "GET",
+    "path": "/user/devices/{serial}",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addUserDeviceV2",
+    "method": "POST",
+    "path": "/user/devices/{serial}",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteUserDeviceBySerial",
+    "method": "DELETE",
+    "path": "/user/devices/{serial}",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "remoteConnectUserDeviceBySerial",
+    "method": "POST",
+    "path": "/user/devices/{serial}/remoteConnect",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "remoteDisconnectUserDeviceBySerial",
+    "method": "DELETE",
+    "path": "/user/devices/{serial}/remoteConnect",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getAccessTokens",
+    "method": "GET",
+    "path": "/user/fullAccessTokens",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserAccessTokens",
+    "method": "GET",
+    "path": "/user/accessTokens",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createAccessToken",
+    "method": "POST",
+    "path": "/user/accessTokens",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "201",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {
+        "title": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "deleteAccessTokens",
+    "method": "DELETE",
+    "path": "/user/accessTokens",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getAccessTokenByTitle",
+    "method": "POST",
+    "path": "/user/accessTokens/byTitle",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {
+        "title": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "getAccessToken",
+    "method": "GET",
+    "path": "/user/accessTokens/{id}",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteAccessToken",
+    "method": "DELETE",
+    "path": "/user/accessTokens/{id}",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addAdbPublicKey",
+    "method": "POST",
+    "path": "/user/adbPublicKeys",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeAdbPublicKey",
+    "method": "DELETE",
+    "path": "/user/adbPublicKeys",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getUserTeams",
+    "method": "GET",
+    "path": "/user/{email}/teams",
+    "tags": [
+      "teams"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDevices",
+    "method": "GET",
+    "path": "/devices",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteDevices",
+    "method": "DELETE",
+    "path": "/devices",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getAdbRange",
+    "method": "GET",
+    "path": "/devices/adbRange",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceBySerial",
+    "method": "GET",
+    "path": "/devices/{serial}",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "putDeviceBySerial",
+    "method": "PUT",
+    "path": "/devices/{serial}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "deleteDevice",
+    "method": "DELETE",
+    "path": "/devices/{serial}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "updateStorageInfo",
+    "method": "PUT",
+    "path": "/devices/{serial}/updateStorageInfo",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceSize",
+    "method": "GET",
+    "path": "/devices/{serial}/size",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "useDeviceByUser",
+    "method": "POST",
+    "path": "/devices/{serial}/use",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {},
+      "body": {
+        "email": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "addOriginGroupDevices",
+    "method": "PUT",
+    "path": "/devices/groups/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeOriginGroupDevices",
+    "method": "DELETE",
+    "path": "/devices/groups/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "renewAdbPort",
+    "method": "PUT",
+    "path": "/devices/{serial}/adbPort",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "quarantineDevice",
+    "method": "PUT",
+    "path": "/devices/{serial}/quarantine",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "releaseDeviceQuarantine",
+    "method": "DELETE",
+    "path": "/devices/{serial}/quarantine",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "startScreenRecording",
+    "method": "POST",
+    "path": "/devices/{serial}/recording",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "stopScreenRecording",
+    "method": "DELETE",
+    "path": "/devices/{serial}/recording",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceWatchToken",
+    "method": "GET",
+    "path": "/devices/{serial}/watch",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceOwner",
+    "method": "GET",
+    "path": "/devices/{serial}/owner",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceGroups",
+    "method": "GET",
+    "path": "/devices/{serial}/groups",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceType",
+    "method": "GET",
+    "path": "/devices/{serial}/type",
+    "tags": [
+      "user"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getDeviceBookings",
+    "method": "GET",
+    "path": "/devices/{serial}/bookings",
+    "tags": [
+      "devices"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addOriginGroupDevice",
+    "method": "PUT",
+    "path": "/devices/{serial}/groups/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial",
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeOriginGroupDevice",
+    "method": "DELETE",
+    "path": "/devices/{serial}/groups/{id}",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial",
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "generateFakeDevice",
+    "method": "GET",
+    "path": "/devices/fake",
+    "tags": [
+      "devices",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "captureDevices",
+    "method": "GET",
+    "path": "/autotests",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {
+        "timeout": 60,
+        "amount": 1,
+        "run": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "freeDevices",
+    "method": "DELETE",
+    "path": "/autotests",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {
+        "group": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "getAutotestQueue",
+    "method": "GET",
+    "path": "/autotests/queue",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "addDevices",
+    "method": "GET",
+    "path": "/autotests/{id}/addDevices/",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {
+        "amount": 1
+      }
+    }
+  },
+  {
+    "operationId": "installOnDevice",
+    "method": "POST",
+    "path": "/autotests/install/{serial}",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "serial": "api-tests-serial"
+      },
+      "query": {},
+      "body": {
+        "url": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "useAndConnectDevice",
+    "method": "POST",
+    "path": "/autotests/useDevice",
+    "tags": [
+      "autotests"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {
+        "serial": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "getMetrics",
+    "method": "GET",
+    "path": "/metrics",
+    "tags": [
+      "admin",
+      "metrics"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "writeStats",
+    "method": "POST",
+    "path": "/stats",
+    "tags": [
+      "stats"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {
+        "action": "api-tests",
+        "serial": "api-tests"
+      }
+    }
+  },
+  {
+    "operationId": "getUsageStats",
+    "method": "GET",
+    "path": "/stats/usage",
+    "tags": [
+      "stats",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getAuditLog",
+    "method": "GET",
+    "path": "/audit",
+    "tags": [
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "getTeams",
+    "method": "GET",
+    "path": "/teams",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {}
+    }
+  },
+  {
+    "operationId": "createTeam",
+    "method": "POST",
+    "path": "/team",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {},
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "getTeamById",
+    "method": "GET",
+    "path": "/team/{id}",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "updateTeam",
+    "method": "POST",
+    "path": "/team/{id}",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "removeFromTeam",
+    "method": "DELETE",
+    "path": "/team/{id}",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {},
+      "body": {}
+    }
+  },
+  {
+    "operationId": "removeUserFromTeam",
+    "method": "DELETE",
+    "path": "/team/{id}/user/{email}",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "email": "api-tests-email"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "removeGroupFromTeam",
+    "method": "DELETE",
+    "path": "/team/{id}/group/{group}",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id",
+        "group": "api-tests-group"
+      },
+      "query": {}
+    }
+  },
+  {
+    "operationId": "deleteTeam",
+    "method": "DELETE",
+    "path": "/team/{id}/delete",
+    "tags": [
+      "teams",
+      "admin"
+    ],
+    "responses": [
+      "200",
+      "default"
+    ],
+    "sample": {
+      "path": {
+        "id": "api-tests-id"
+      },
+      "query": {}
+    }
+  }
+]

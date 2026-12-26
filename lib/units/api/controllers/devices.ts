@@ -265,8 +265,9 @@ function getDeviceBySerial(req: ApiRequest, res: Response) {
 function getDeviceSize(req: ApiRequest, res: Response) {
     const serial = req.params.serial
     return dbapi.getDeviceDisplaySize(serial)
-        .then(response => {
-            return res.status(200).json(response.display)
+        .then(display => {
+            // An unknown device, or one that never reported a display, has no size
+            return res.status(200).json(display ?? {height: 0, width: 0, scale: 0})
         })
         .catch(function(err) {
             log.info('Failed to get device size: %s', caughtErrorStack(err))
@@ -333,8 +334,9 @@ function getDeviceWatchToken(req: ApiRequest, res: Response) {
 function getDeviceType(req: ApiRequest, res: Response) {
     const serial = req.params.serial
     return dbapi.getDeviceType(serial)
-        .then(response => {
-            return res.status(200).json(response)
+        .then(deviceType => {
+            // Only iOS devices report a type (iPhone, iPad, Apple TV)
+            return res.status(200).json({deviceType: deviceType ?? null})
         })
         .catch(function(err) {
             log.info('Failed to get device type: %s', caughtErrorStack(err))

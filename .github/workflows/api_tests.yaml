@@ -35,9 +35,9 @@ jobs:
       - name: Run API tests
         run: |
           docker compose -f docker-compose-api-tests.yaml up \
-            --exit-code-from devicehub-pytest \
+            --exit-code-from devicehub-api-tests \
             --abort-on-container-exit \
-            devicehub-pytest
+            devicehub-api-tests
 
       - name: Show logs for devicehub
         if: always()
@@ -48,6 +48,11 @@ jobs:
         if: always()
         continue-on-error: true
         run: docker inspect --format "{{json .State.Health }}" devicehub | jq
+
+      - name: Show logs for the fake devices
+        if: always()
+        continue-on-error: true
+        run: docker compose -f docker-compose-api-tests.yaml logs devicehub-fake-device devicehub-fake-silent-device
 
       - name: Show logs for devicehub-generate-fake-device
         if: always()
