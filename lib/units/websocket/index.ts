@@ -1,5 +1,4 @@
 import {errorDetails} from '../../util/validation.js'
-import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import {clientPayloads} from './support/client-payloads.js'
 import {errorMessage, isRecord} from '../../util/validation.js'
 import {broadcastContext} from './support/broadcast-context.js'
@@ -69,6 +68,7 @@ import generateToken from '../api/helpers/generateToken.js'
 import auth from './middleware/auth.js'
 import cookieSession from './middleware/cookieSession.js'
 import ip from './middleware/remoteIp.js'
+import proxyaddr from 'proxy-addr'
 import { ClientDispatcher } from './support/clientDispatcher.js'
 import { registerDeviceCommands,type DeviceCommands } from './support/device-command-handlers.js'
 import { DeviceOwnership } from './support/deviceOwnership.js'
@@ -182,8 +182,10 @@ export default (async (options: Options) => {
         name: options.ssid,
         keys: [options.secret]
     }))
+    // X-Forwarded-For counts only when it comes from a proxy on this host or the private
+    // network (nginx, poorxy): a client could otherwise write any address into the audit log
     io.use(ip({
-        trust: () => true
+        trust: proxyaddr.compile(['loopback', 'linklocal', 'uniquelocal'])
     }))
     io.use(auth({secret: options.secret}))
     registerSilentNamespace(io, transport, txmanager, silentEvents, options)
@@ -203,7 +205,8 @@ export default (async (options: Options) => {
             for (const device of devices) {visibleDevices.add(device.serial)}
         })
 
-        user.ip = typeof socket.handshake.query.uip === 'string' ? socket.handshake.query.uip : req.ip
+        // Not from the query string (?uip=), which the client chooses
+        user.ip = req.ip
         socket.emit('socket.ip', user.ip)
 
         // Seed ownership from DB so that touch/commands work immediately after
@@ -809,25 +812,6 @@ export default (async (options: Options) => {
                     })
                 }
             }, req.internalJwt)
-
-            // Legacy operations that are not part of the shared device controls.
-            socket.on('storage.upload', async (serial, rc, data) => {
-                if (!ownership.isOwned(serial)) {
-                    return
-                }
-                try {
-                    await fetch(`${options.storageUrl}api/v1/resources?channel=${rc}`, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({url: data.url})
-                    })
-                }
-                catch (err: unknown) {
-                    log.error('Storage upload had an error: %s', err instanceof Error ? caughtErrorStack(err) : String(err))
-                    socket.emit('tx.cancel', rc, {success: false, data: 'fail_upload'})
-                }
-            })
-
 
             socket.on('policy.accept', () => {
                 UserModel.acceptPolicy(user.email)

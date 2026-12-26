@@ -109,6 +109,12 @@ export default async function (options: TempOptions) {
         log.info('Cleaning up inactive resource %s', id)
     })
 
+    // For the device units, which have no database: answers 204 while the token is valid,
+    // and the auth middleware above answers 401 once it is revoked or expired
+    route.get('/s/token', (_req, res) => {
+        res.sendStatus(204)
+    })
+
     route.post('/s/download/:plugin', async (req, res) => {
         try {
             requtil.validateBody(req.body, {url: [requtil.notEmpty]})
@@ -119,9 +125,11 @@ export default async function (options: TempOptions) {
                 allowPrivate: options.allowPrivateDownloads
             })
 
+            // The name comes from the URL, so the copy has a /s/blob/<id>/<name> address
+            const name = path.basename(new URL(String(req.body.url)).pathname) || 'download'
             const storedFile = {
-                id: storage.store(file),
-                name: file.name
+                id: storage.store({...file, name}),
+                name
             }
 
             const plugin = req.params.plugin

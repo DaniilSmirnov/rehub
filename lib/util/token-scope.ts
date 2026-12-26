@@ -35,7 +35,7 @@ const DEVICE_TAGS = new Set(['devices', 'autotests'])
 const USER_DEVICE_PATHS = /^\/(user\/?$|user\/devices(\/|$)|devices\/[^/]+\/(size|owner|type)$)/
 // The storage units: a device reads the app to install and uploads screenshots and files
 // with the token of the user who controls it
-const STORAGE_PATHS = /^\/s\/(upload|download|blob|apk|image)\//
+const STORAGE_PATHS = /^\/s\/((upload|download|blob|apk|image)\/|token$)/
 
 export const isOperationAllowed = (scope: TokenScope, operation: ScopedOperation): boolean => {
     if (scope === 'full') {
