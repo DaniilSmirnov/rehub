@@ -671,5 +671,8 @@
   "Device administration": "设备管理",
   "My devices": "我的设备",
   "Quick filters": "快速筛选",
-  "Connections": "连接"
+  "Connections": "连接",
+  "Dark theme": "深色主题",
+  "Do not keep activities": "不保留活动",
+  "Shell hint": "↑ ↓ 历史 · Ctrl+C 停止 · Ctrl+L 清屏。当前目录在命令之间保留。"
 }

@@ -647,5 +647,8 @@
   "Device administration": "기기 관리",
   "My devices": "내 기기",
   "Quick filters": "빠른 필터",
-  "Connections": "연결"
+  "Connections": "연결",
+  "Dark theme": "다크 테마",
+  "Do not keep activities": "활동 보관하지 않음",
+  "Shell hint": "↑ ↓ 기록 · Ctrl+C 중지 · Ctrl+L 지우기. 현재 폴더는 명령 사이에 유지됩니다."
 }

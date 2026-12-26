@@ -641,5 +641,8 @@
   "Device administration": "Адміністраванне прылады",
   "My devices": "Мае прылады",
   "Quick filters": "Хуткія фільтры",
-  "Connections": "Падключэнні"
+  "Connections": "Падключэнні",
+  "Dark theme": "Цёмная тэма",
+  "Do not keep activities": "Не захоўваць дзеянні",
+  "Shell hint": "↑ ↓ гісторыя · Ctrl+C спыніць · Ctrl+L ачысціць. Бягучая папка захоўваецца паміж камандамі."
 }

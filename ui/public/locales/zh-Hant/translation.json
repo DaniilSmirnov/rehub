@@ -616,5 +616,8 @@
   "Device administration": "裝置管理",
   "My devices": "我的裝置",
   "Quick filters": "快速篩選",
-  "Connections": "連線"
+  "Connections": "連線",
+  "Dark theme": "深色主題",
+  "Do not keep activities": "不保留活動",
+  "Shell hint": "↑ ↓ 歷史 · Ctrl+C 停止 · Ctrl+L 清除。目前資料夾會在指令之間保留。"
 }

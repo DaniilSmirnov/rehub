@@ -637,5 +637,8 @@
   "Device administration": "Құрылғыны әкімшілендіру",
   "My devices": "Менің құрылғыларым",
   "Quick filters": "Жылдам сүзгілер",
-  "Connections": "Қосылымдар"
+  "Connections": "Қосылымдар",
+  "Dark theme": "Қараңғы тақырып",
+  "Do not keep activities": "Әрекеттерді сақтамау",
+  "Shell hint": "↑ ↓ тарих · Ctrl+C тоқтату · Ctrl+L тазалау. Ағымдағы қалта командалар арасында сақталады."
 }

@@ -8,7 +8,6 @@ import {
   Icon24SkipNext,
   Icon28VolumeAlt,
   Icon24LogoGoogle,
-  Icon24SunOutline,
   Icon24SkipForward,
   Icon20MoonOutline,
   Icon24TextOutline,
@@ -25,7 +24,6 @@ import {
   Icon20PlaneOutline,
   Icon16WifiOutline,
   Icon24BluetoothOutline,
-  Icon24PaletteOutline,
   Icon20ServicesOutline,
   Icon20ChevronRight,
 } from '@vkontakte/icons'
@@ -45,6 +43,7 @@ import { ButtonControl } from './button-control'
 import { ScreenRecordingControl } from './screen-recording-control'
 import { RadioSwitch } from './radio-switch'
 import { ControlRow, SegmentedButtons } from './control-row'
+import { SettingSwitch } from './setting-switch'
 
 import styles from './device-buttons-control.module.css'
 
@@ -249,29 +248,12 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
             <section className={styles.group}>
               <h3 className={styles.groupTitle}>{t('System')}</h3>
               <div className={styles.list}>
-                <ControlRow
-                  icon={<Icon24PaletteOutline height={18} width={18} />}
-                  label={t('Theme')}
-                  tint='var(--ds-color-info)'
-                >
-                  <SegmentedButtons
-                    label={t('Theme')}
-                    segments={[
-                      {
-                        key: 'light',
-                        label: t('Set Light Theme'),
-                        content: <Icon24SunOutline height={18} width={18} />,
-                        onClick: () => deviceControlStore.setLightTheme(),
-                      },
-                      {
-                        key: 'dark',
-                        label: t('Set Dark Theme'),
-                        content: <Icon20MoonOutline height={18} width={18} />,
-                        onClick: () => deviceControlStore.setDarkTheme(),
-                      },
-                    ]}
-                  />
-                </ControlRow>
+                <SettingSwitch
+                  icon={<Icon20MoonOutline height={18} width={18} />}
+                  label={t('Dark theme')}
+                  setting='darkTheme'
+                  tint='var(--ds-color-indigo)'
+                />
                 <ControlRow
                   icon={<Icon24TextOutline height={18} width={18} />}
                   label={t('Font size')}
@@ -301,54 +283,18 @@ export const DeviceButtonsControl = observer(({ className }: { className?: strin
                     ]}
                   />
                 </ControlRow>
-                <ControlRow
+                <SettingSwitch
                   icon={<Icon20ServicesOutline height={18} width={18} />}
-                  label='DKA'
+                  label={`${t('Do not keep activities')} (DKA)`}
+                  setting='dka'
                   tint='var(--ds-color-positive)'
-                >
-                  <SegmentedButtons
-                    label='DKA'
-                    segments={[
-                      {
-                        key: 'on',
-                        label: `${t('Enable')} DKA`,
-                        content: t('Enable'),
-                        onClick: () => deviceControlStore.enableDKA(),
-                      },
-                      {
-                        key: 'off',
-                        label: `${t('Disable')} DKA`,
-                        content: t('Disable'),
-                        appearance: 'negative',
-                        onClick: () => deviceControlStore.disableDKA(),
-                      },
-                    ]}
-                  />
-                </ControlRow>
-                <ControlRow
+                />
+                <SettingSwitch
                   icon={<Icon24LogoGoogle height={18} width={18} />}
-                  label='Google Services'
+                  label='Google Play services'
+                  setting='googleServices'
                   tint='var(--ds-color-accent)'
-                >
-                  <SegmentedButtons
-                    label='Google Services'
-                    segments={[
-                      {
-                        key: 'on',
-                        label: `${t('Enable')} Google Services`,
-                        content: t('Enable'),
-                        onClick: () => deviceControlStore.enableGoogleServices(),
-                      },
-                      {
-                        key: 'off',
-                        label: `${t('Disable')} Google Services`,
-                        content: t('Disable'),
-                        appearance: 'negative',
-                        onClick: () => deviceControlStore.disableGoogleServices(),
-                      },
-                    ]}
-                  />
-                </ControlRow>
+                />
                 <ControlRow
                   icon={<Icon20TextTtOutline height={18} width={18} />}
                   label={t('Change language')}

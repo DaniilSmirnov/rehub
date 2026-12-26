@@ -679,5 +679,8 @@
   "Device administration": "Administração do dispositivo",
   "My devices": "Meus dispositivos",
   "Quick filters": "Filtros rápidos",
-  "Connections": "Conexões"
+  "Connections": "Conexões",
+  "Dark theme": "Tema escuro",
+  "Do not keep activities": "Não manter atividades",
+  "Shell hint": "↑ ↓ histórico · Ctrl+C parar · Ctrl+L limpar. A pasta atual é mantida entre os comandos."
 }
