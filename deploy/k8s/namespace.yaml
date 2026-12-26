@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rehub
+  labels:
+    # The provider pod needs a privileged ADB container, the node's network and its USB bus
+    pod-security.kubernetes.io/enforce: privileged

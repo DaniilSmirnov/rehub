@@ -1,0 +1,33 @@
+# Example Ingress for the gateway, for ingress-nginx with cert-manager. Not applied by
+# kustomization.yaml: copy it, set the host, the class and the TLS secret, then
+#   kubectl apply -n rehub -f ingress.yaml
+# Any Ingress controller works if it passes WebSockets and large uploads through.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rehub
+  annotations:
+    # Uploads of big APKs
+    nginx.ingress.kubernetes.io/proxy-body-size: "2048m"
+    # Screens and the websocket stay open for the whole session
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # With cert-manager; or create the TLS secret yourself
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - rehub.example.com
+      secretName: rehub-tls
+  rules:
+    - host: rehub.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rehub-gateway
+                port:
+                  number: 80

@@ -1,6 +1,6 @@
 # rehub in one container, for a small installation: every server unit runs in one `rehub`
 # container (stf local), next to MongoDB and an ADB server for the USB devices of this host.
-# See doc/deployment/ALL_IN_ONE.md. For HTTPS, several hosts or more devices, use
+# See doc/deployment/docker.md#all-in-one-installation. For HTTPS, several hosts or more devices, use
 # docker-compose-prod.yaml instead.
 networks:
     rehub:
