@@ -3888,6 +3888,13 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: tzOffset
+          in: query
+          description: "Minutes east of UTC that days and hours are counted in, e.g. 180 for UTC+3. Defaults to 0."
+          schema:
+            type: integer
+            minimum: -840
+            maximum: 840
       responses:
         "200":
           description: Usage report
@@ -4408,6 +4415,13 @@ components:
           type: string
         marketName:
           type: string
+        manufacturer:
+          type: string
+        platform:
+          type: string
+        provider:
+          type: string
+          description: Name of the provider the device is connected to
         present:
           type: boolean
         sessions:
@@ -4440,6 +4454,53 @@ components:
         devices:
           type: integer
           description: Number of different devices
+    UsageSummary:
+      required: [sessions, busyMs, devices, activeDevices, activeUsers, utilization]
+      type: object
+      properties:
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        devices:
+          type: integer
+          description: Devices in the report, used or not
+        activeDevices:
+          type: integer
+        activeUsers:
+          type: integer
+        utilization:
+          type: number
+          description: Busy time of all devices divided by the period times the number of devices, from 0 to 1
+    DayUsage:
+      required: [start, sessions, busyMs, activeDevices]
+      type: object
+      properties:
+        start:
+          type: integer
+          description: Start of the day in the requested time zone, Unix time in milliseconds
+        sessions:
+          type: integer
+          description: Sessions that started on that day
+        busyMs:
+          type: integer
+        activeDevices:
+          type: integer
+    ModelUsage:
+      required: [model, devices, sessions, busyMs, utilization]
+      type: object
+      properties:
+        model:
+          type: string
+          description: Market name, or model when the market name is unknown
+        devices:
+          type: integer
+        sessions:
+          type: integer
+        busyMs:
+          type: integer
+        utilization:
+          type: number
     UsageStatsResponse:
       required:
         - success
@@ -4447,6 +4508,10 @@ components:
         - to
         - devices
         - users
+        - summary
+        - daily
+        - hourly
+        - models
       type: object
       properties:
         success:
@@ -4465,6 +4530,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UserUsage'
+        summary:
+          $ref: '#/components/schemas/UsageSummary'
+        daily:
+          type: array
+          description: Day by day; empty for a period longer than 400 days
+          items:
+            $ref: '#/components/schemas/DayUsage'
+        hourly:
+          type: array
+          description: Busy time in milliseconds by weekday (0 is Monday) and hour of the day
+          items:
+            type: array
+            items:
+              type: integer
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelUsage'
     SilentDevice:
       allOf:
         - $ref: '#/components/schemas/Device'
