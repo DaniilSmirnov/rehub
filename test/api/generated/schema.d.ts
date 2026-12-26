@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Provider diagnostics and recovery history of a device (administrators only) */
         get: operations["getDeviceDiagnostics"];
         put?: never;
         post?: never;
@@ -29,6 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Asks the provider to reconnect a device (administrators only) */
         post: operations["retryDeviceConnection"];
         delete?: never;
         options?: never;
