@@ -1,0 +1,23 @@
+/*
+ * The page backdrop. Glass shows what is behind it, so the page gets soft colour fields to refract.
+ * It is fixed to the viewport: scrolling moves the glass over it, never the colour itself.
+ */
+
+html {
+  background-color: var(--ds-backdrop-base);
+}
+
+body::before {
+  pointer-events: none;
+  content: '';
+
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+
+  background:
+    radial-gradient(60vmax 45vmax at 8% 4%, var(--ds-backdrop-blob-blue), transparent 70%),
+    radial-gradient(50vmax 40vmax at 96% 8%, var(--ds-backdrop-blob-orange), transparent 70%),
+    radial-gradient(55vmax 45vmax at 78% 98%, var(--ds-backdrop-blob-violet), transparent 70%),
+    radial-gradient(45vmax 35vmax at 12% 92%, var(--ds-backdrop-blob-teal), transparent 70%), var(--ds-backdrop-base);
+}

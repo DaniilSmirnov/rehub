@@ -12,4 +12,6 @@
   width: max-content;
   max-width: calc(100vw - 16px);
   padding: 5px;
+
+  border-radius: var(--ds-radius-m);
 }

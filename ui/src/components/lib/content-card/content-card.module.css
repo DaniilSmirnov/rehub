@@ -1,5 +1,6 @@
 .contentCard {
   overflow: hidden;
+  border-radius: var(--ds-radius-m);
 }
 
 .cardContainer {

@@ -1,36 +1,49 @@
+/* A floating sheet of glass: it stays clear of the page edges so the content scrolls under it */
 .header {
   position: fixed;
   z-index: var(--header-z-index);
-  top: 0;
-  left: 0;
+  top: var(--ds-header-gap);
+  right: var(--ds-header-gap);
+  left: var(--ds-header-gap);
 
   display: flex;
   justify-content: space-between;
 
-  width: 100%;
   height: var(--vkui_internal--panel_header_height);
-
-  background: var(--vkui--color_background_content);
-  border-bottom: 1px solid var(--vkui--color_image_border_alpha);
 }
 
 .leftSide {
   display: flex;
   align-items: center;
   height: 100%;
-  padding-left: 28px;
+  padding-left: 20px;
 }
 
 .logoLink {
-  margin-right: 25px;
+  margin-right: 20px;
 }
 
 .logo {
   margin-right: 10px;
 }
 
+.navLink {
+  border-radius: var(--ds-radius-pill);
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+
+  > * {
+    border-radius: inherit;
+  }
+}
+
 .navLink + .navLink {
-  margin-left: 2px;
+  margin-left: 4px;
+}
+
+/* The page a person is on: a drop of tinted glass under its link */
+.navLinkActive {
+  background: var(--ds-color-accent-tint);
+  box-shadow: inset 0 0 0 1px var(--ds-color-accent-tint);
 }
 
 .rightSide {
@@ -39,7 +52,7 @@
   align-items: center;
 
   height: 100%;
-  padding-right: 28px;
+  padding-right: 14px;
 }
 
 /* Narrow screens: the actions keep only their icons, then the navigation does too */

@@ -1,5 +1,8 @@
 {
-  "extends": ["stylelint-config-standard", "stylelint-config-clean-order"],
+  "extends": [
+    "stylelint-config-standard",
+    "stylelint-config-clean-order"
+  ],
   "rules": {
     "custom-property-empty-line-before": null,
     "selector-class-pattern": "^[a-z][a-zA-Z0-9]+$",
@@ -8,7 +11,9 @@
     "selector-pseudo-class-no-unknown": [
       true,
       {
-        "ignorePseudoClasses": ["global"]
+        "ignorePseudoClasses": [
+          "global"
+        ]
       }
     ]
   },
@@ -19,6 +24,14 @@
         "src/components/views/control-page/control-page.module.css",
         "src/components/lib/marked-slider-range/marked-slider-range.module.css",
         "src/components/lib/list-item/list-item.module.css"
+      ],
+      "rules": {
+        "selector-class-pattern": null
+      }
+    },
+    {
+      "files": [
+        "src/styles/design-system/*.css"
       ],
       "rules": {
         "selector-class-pattern": null

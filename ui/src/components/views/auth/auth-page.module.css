@@ -7,14 +7,16 @@
   height: 100%;
   padding: 15px;
 
-  background: var(--vkui--color_background_content);
+  background: transparent;
 }
 
 .form {
   min-width: 250px;
   max-width: 450px;
-  height: 100%;
-  margin: 0 auto;
+  margin: var(--ds-space-xl) auto;
+  padding: var(--ds-space-s) var(--ds-space-s) var(--ds-space-l);
+
+  border-radius: var(--ds-radius-xl);
 }
 
 .logo {

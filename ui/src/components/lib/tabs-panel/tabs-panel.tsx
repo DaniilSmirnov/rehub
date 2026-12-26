@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Group, HorizontalScroll, PanelHeader, Tabs, TabsItem } from '@vkontakte/vkui'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { isSamePath } from '@/lib/utils/is-same-path.util'
 
@@ -17,6 +18,8 @@ type CommonTabsPanelProps<T> = {
   className?: string
   routeSync?: T
   mode?: 'plain' | 'card'
+  /** Puts the tabs and their content on one sheet of glass: for a top-level panel, not one nested in glass */
+  glass?: boolean
 }
 
 type TabsPanelProps<T> = T extends false
@@ -30,6 +33,7 @@ export const TabsPanel = <T extends boolean = false>({
   className,
   routeSync,
   mode = 'card',
+  glass = false,
 }: TabsPanelProps<T>) => {
   const { t } = useTranslation()
   const { pathname } = useLocation()
@@ -67,8 +71,8 @@ export const TabsPanel = <T extends boolean = false>({
   const isSelected = (tabId: string) => (routeSync ? isSamePath(tabId, pathname) : tabId === selectedTabId)
 
   return (
-    <>
-      <PanelHeader className={cn(styles.tabsPanel, className)} transparent={mode === 'plain'}>
+    <div className={cn({ [styles.glassPanel]: glass }, glass && glassClassName())}>
+      <PanelHeader className={cn(styles.tabsPanel, className)} transparent={glass || mode === 'plain'}>
         <Tabs getRootRef={tabsRef} layoutFillMode='shrinked' withScrollToSelectedTab>
           <HorizontalScroll arrowSize='m'>
             {content.map((tab) => (
@@ -96,7 +100,7 @@ export const TabsPanel = <T extends boolean = false>({
             aria-controls={tab.ariaControls}
             aria-labelledby={tab.id}
             id={tab.ariaControls}
-            mode={mode}
+            mode={glass ? 'plain' : mode}
             role='tabpanel'
             separator='hide'
           >
@@ -104,6 +108,6 @@ export const TabsPanel = <T extends boolean = false>({
           </Group>
         </ConditionalRender>
       ))}
-    </>
+    </div>
   )
 }

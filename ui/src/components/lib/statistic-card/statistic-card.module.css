@@ -2,8 +2,15 @@
   flex: 1;
 
   min-width: 165px;
-  height: 50px;
+  height: 56px;
   margin: 10px 0;
+  padding-inline: var(--ds-space-m);
 
-  background: var(--vkui--color_background_content);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ContentBadge sets its own small radius: the glass radius has to win */
+.statisticCard:global(.dsGlass) {
+  border-radius: var(--ds-radius-l);
 }

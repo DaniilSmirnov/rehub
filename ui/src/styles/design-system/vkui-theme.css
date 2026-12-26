@@ -1,0 +1,74 @@
+/*
+ * VKUI on the liquid glass material: VKUI's public tokens are mapped onto the design system tokens,
+ * so every VKUI component follows the material without a style of its own.
+ * Only tokens are set here. A component that needs glass gets one of the classes from glass.css.
+ */
+
+:root,
+.vkui--vkCom--light,
+.vkui--vkCom--dark {
+  /* Shape */
+  --vkui--size_border_radius--regular: var(--ds-radius-s);
+  --vkui--size_border_radius_paper--regular: var(--ds-radius-l);
+  --vkui--size_border_radius_promo--regular: var(--ds-radius-xl);
+
+  /* The page has no fill of its own: the backdrop shows through */
+  --vkui--color_background: transparent;
+
+  /* Surfaces */
+  --vkui--color_background_content: var(--ds-glass-tint);
+  --vkui--color_background_content--hover: var(--ds-glass-tint-hover);
+  --vkui--color_background_content--active: var(--ds-glass-tint-pressed);
+  --vkui--color_background_secondary: var(--ds-glass-tint-subtle);
+  --vkui--color_background_secondary--hover: var(--ds-surface-inset-hover);
+  --vkui--color_background_secondary--active: var(--ds-surface-inset-hover);
+  --vkui--color_background_tertiary: var(--ds-surface-inset);
+  --vkui--color_background_modal: var(--ds-glass-tint-strong);
+  --vkui--color_segmented_control: var(--ds-glass-tint-strong);
+
+  /* Fields sit inset in the glass */
+  --vkui--color_field_background: var(--ds-surface-inset);
+  --vkui--color_field_background--hover: var(--ds-surface-inset-hover);
+  --vkui--color_field_background--active: var(--ds-surface-inset-hover);
+  --vkui--color_search_field_background: var(--ds-surface-inset);
+  --vkui--color_search_field_background--hover: var(--ds-surface-inset-hover);
+  --vkui--color_search_field_background--active: var(--ds-surface-inset-hover);
+  --vkui--color_field_border_alpha: var(--ds-separator);
+
+  /* Separators */
+  --vkui--color_separator_primary: var(--ds-separator);
+  --vkui--color_separator_primary_alpha: var(--ds-separator);
+  --vkui--color_separator_secondary: var(--ds-separator);
+  --vkui--color_image_border_alpha: var(--ds-glass-hairline);
+
+  /* Accent */
+  --vkui--color_background_accent: var(--ds-color-accent);
+  --vkui--color_background_accent--hover: var(--ds-color-accent-hover);
+  --vkui--color_background_accent--active: var(--ds-color-accent-hover);
+  --vkui--color_background_accent_themed: var(--ds-color-accent);
+  --vkui--color_background_accent_themed--hover: var(--ds-color-accent-hover);
+  --vkui--color_background_accent_themed--active: var(--ds-color-accent-hover);
+  --vkui--color_background_accent_themed_alpha: var(--ds-color-accent-tint);
+  --vkui--color_background_accent_tint: var(--ds-color-accent-tint);
+  --vkui--color_background_info_tint: var(--ds-color-accent-tint);
+  --vkui--color_text_accent: var(--ds-color-accent);
+  --vkui--color_text_accent_themed: var(--ds-color-accent);
+  --vkui--color_text_link: var(--ds-color-accent);
+  --vkui--color_icon_accent: var(--ds-color-accent);
+  --vkui--color_icon_accent_themed: var(--ds-color-accent);
+  --vkui--color_stroke_accent: var(--ds-color-accent);
+  --vkui--color_stroke_accent_themed: var(--ds-color-accent);
+
+  /* Status */
+  --vkui--color_background_positive: var(--ds-color-positive);
+  --vkui--color_background_negative: var(--ds-color-negative);
+  --vkui--color_text_positive: var(--ds-color-positive);
+  --vkui--color_text_negative: var(--ds-color-negative);
+  --vkui--color_icon_positive: var(--ds-color-positive);
+  --vkui--color_icon_negative: var(--ds-color-negative);
+}
+
+/* White text on the accent in both themes: VKUI's dark theme puts dark text on it */
+.vkui--vkCom--dark {
+  --vkui--color_text_contrast_themed: #fff;
+}

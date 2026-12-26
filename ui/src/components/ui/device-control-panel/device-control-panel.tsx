@@ -78,7 +78,7 @@ export const DeviceControlPanel = () => {
   return (
     <View activePanel='control'>
       <Panel className={styles.deviceControlPanel} id='control'>
-        <TabsPanel content={tabsContent} routeSync />
+        <TabsPanel content={tabsContent} glass routeSync />
       </Panel>
     </View>
   )

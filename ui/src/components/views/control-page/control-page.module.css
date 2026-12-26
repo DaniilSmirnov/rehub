@@ -3,8 +3,25 @@
   display: flex;
   height: 100%;
 
+  /* The resize handle: a small pill between the two panes instead of a full-height line */
   :global(.gutter) {
-    background: var(--vkui--color_separator_primary);
+    position: relative;
+    background: transparent;
+
+    &::after {
+      content: '';
+
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      translate: -50% -50%;
+
+      width: 4px;
+      height: 44px;
+
+      background: var(--vkui--color_icon_tertiary);
+      border-radius: var(--ds-radius-pill);
+    }
   }
 
   :global(.gutter-horizontal) {
@@ -24,7 +41,7 @@
 
     > :first-child {
       flex: none;
-      height: calc(100dvh - var(--vkui_internal--panel_header_height));
+      height: calc(100dvh - var(--ds-header-offset));
     }
 
     :global(.gutter) {

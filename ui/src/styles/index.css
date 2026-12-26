@@ -1,13 +1,14 @@
 @import './reset.css';
 @import './variables/global.css';
+@import './design-system/index.css';
 
 .pageWrapper {
   height: 100%;
-  padding-top: var(--vkui_internal--panel_header_height);
+  padding-top: var(--ds-header-offset);
 }
 
 .marqueeOffset {
-  padding-top: calc(var(--vkui_internal--panel_header_height) + var(--marquee-height));
+  padding-top: calc(var(--ds-header-offset) + var(--ds-marquee-offset));
 }
 
 .pageWrapper.headless {
