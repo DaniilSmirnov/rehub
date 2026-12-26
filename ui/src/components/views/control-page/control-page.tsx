@@ -27,7 +27,7 @@ export const ControlPage = observer(() => {
         className={styles.split}
         direction='horizontal'
         gutterSize={4}
-        minSize={[200, 0]}
+        minSize={[260, 0]}
         sizes={[30, 70]}
         snapOffset={10}
       >

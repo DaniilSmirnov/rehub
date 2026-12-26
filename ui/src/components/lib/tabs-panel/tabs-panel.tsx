@@ -117,7 +117,7 @@ export const TabsPanel = <T extends boolean = false>({
 
   return (
     <>
-      <PanelHeader className={cn(styles.tabsPanel, className)} transparent>
+      <PanelHeader className={cn(styles.tabsPanel, className)} delimiter='none' transparent>
         <Tabs getRootRef={tabsRef} layoutFillMode='shrinked' withScrollToSelectedTab>
           <HorizontalScroll arrowSize='m'>
             {content.map((tab) => (

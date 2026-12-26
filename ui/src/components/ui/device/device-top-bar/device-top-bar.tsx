@@ -16,6 +16,7 @@ import {
 import { WarningModal } from '@/components/ui/modals'
 import { DeviceAdminLink } from '@/components/ui/device-admin-link'
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 import { DeviceAudioControl } from '@/components/ui/device-audio-control/device-audio-control'
 import { ScreenQualitySelector } from '@/components/ui/screen-quality-selector'
 
@@ -79,7 +80,7 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         <Flex align='center' className={styles.deviceName} id='deviceName' noWrap>
           <Icon28DevicesOutline className={styles.icon} height={25} width={25} />
           <span className={styles.titleText}>
-            <EllipsisText className={styles.title}>{deviceTitle}</EllipsisText>
+            <span className={styles.title}>{deviceTitle}</span>
             <EllipsisText className={styles.subtitle}>{deviceSubtitle}</EllipsisText>
           </span>
         </Flex>
@@ -100,10 +101,15 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
           }
           onClick={onReturnToTab || (() => setIsConfirmationOpen(true))}
         >
-          {onReturnToTab ? t('Return to tab') : t('Stop Using')}
+          <span className={styles.endLabel}>{onReturnToTab ? t('Return to tab') : t('Stop Using')}</span>
         </Button>
       </div>
-      <ButtonGroup align='center' className={styles.tools} gap='none' mode='horizontal'>
+      <ButtonGroup
+        align='center'
+        className={cn(styles.tools, glassClassName({ pill: true }))}
+        gap='none'
+        mode='horizontal'
+      >
         {!onReturnToTab && (
           <Button
             appearance='neutral'

@@ -1,23 +1,26 @@
 .deviceHeader {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: var(--ds-space-2xs);
+  gap: var(--ds-space-s);
 
-  padding: var(--ds-space-xs) var(--ds-space-xs) 0;
+  padding: var(--ds-space-s) var(--ds-space-s) 0;
 
   background-color: transparent;
 }
 
 .titleRow {
   display: flex;
-  gap: var(--ds-space-s);
+  flex-wrap: wrap;
+  gap: var(--ds-space-xs) var(--ds-space-s);
   align-items: center;
   justify-content: space-between;
 }
 
 .deviceName {
   overflow: hidden;
+  flex: 1 1 180px;
   min-width: 0;
   margin-left: var(--ds-space-2xs);
 
@@ -35,8 +38,15 @@
 }
 
 .title {
+  /* Long market names get two lines rather than an ellipsis after a few letters */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
   font: var(--ds-font-headline);
   color: var(--ds-label);
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
@@ -48,14 +58,27 @@
   flex-shrink: 0;
 }
 
-/* The screen tools, a quiet row under the title */
+/* When the button does not fit beside the name it moves under it; only a very narrow stage drops its label */
+@container (max-width: 220px) {
+  .endLabel {
+    display: none;
+  }
+}
+
+/* The screen tools: a glass capsule over the stage, centred above the screen */
 .tools {
   flex-wrap: wrap;
+  align-self: center;
+  justify-content: center;
+
+  max-width: 100%;
+  padding: 2px var(--ds-space-xs);
 }
 
 .topButton {
   width: 40px;
   height: 40px;
+  border-radius: var(--ds-radius-pill);
 }
 
 .landscape {

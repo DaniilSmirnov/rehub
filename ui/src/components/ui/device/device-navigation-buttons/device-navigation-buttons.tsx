@@ -1,3 +1,4 @@
+import cn from 'classnames'
 import { Flex } from '@vkontakte/vkui'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
@@ -5,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon24SquareOutline, Icon28ArrowUturnLeftOutline, Icon28HomeOutline, Icon28Menu } from '@vkontakte/icons'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
@@ -21,7 +23,11 @@ export const DeviceNavigationButtons = observer(() => {
   const { data: device } = deviceBySerialStore.deviceQueryResult()
 
   return (
-    <Flex align='center' className={styles.deviceNavigationButtons} justify='space-around'>
+    <Flex
+      align='center'
+      className={cn(styles.deviceNavigationButtons, glassClassName({ pill: true }))}
+      justify='space-around'
+    >
       <ConditionalRender conditions={[device?.manufacturer === 'Apple']}>
         <NavigationButton
           beforeIcon={<Icon24SquareOutline />}
