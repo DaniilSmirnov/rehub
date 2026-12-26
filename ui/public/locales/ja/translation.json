@@ -637,5 +637,6 @@
   "Connections": "接続",
   "Dark theme": "ダークテーマ",
   "Do not keep activities": "アクティビティを保持しない",
-  "Shell hint": "↑ ↓ 履歴 · Ctrl+C 停止 · Ctrl+L クリア。作業フォルダーはコマンド間で保持されます。"
+  "Shell hint": "↑ ↓ 履歴 · Ctrl+C 停止 · Ctrl+L クリア。作業フォルダーはコマンド間で保持されます。",
+  "Per page": "表示件数"
 }

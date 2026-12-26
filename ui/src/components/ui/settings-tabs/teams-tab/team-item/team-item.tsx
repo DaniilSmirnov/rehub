@@ -51,7 +51,7 @@ export const TeamItem = observer(({ team }: TeamItemProps) => {
       isNeedConfirmRemove={teamSettingsService.needConfirm}
       isSelected={teamSettingsService.isItemSelected(team.id)}
       modalDescription={t('Really delete this team')}
-      subtitle={`${t('Groups')}: ${team.groups?.length || 0} - ${t('Users')}: ${team.users?.length || 0}`}
+      subtitle={`${t('Groups')}: ${team.groups?.length || 0} · ${t('Users')}: ${team.users?.length || 0}`}
       title={<TeamName name={team.name} teamId={team.id} />}
       onIsSelectedChange={(event) => teamSettingsService.setSelectedItem(team, event.target.checked)}
       onRemove={() => {

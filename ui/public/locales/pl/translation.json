@@ -588,5 +588,6 @@
   "Connections": "Połączenia",
   "Dark theme": "Ciemny motyw",
   "Do not keep activities": "Nie zachowuj aktywności",
-  "Shell hint": "↑ ↓ historia · Ctrl+C zatrzymaj · Ctrl+L wyczyść. Bieżący folder jest zachowywany między poleceniami."
+  "Shell hint": "↑ ↓ historia · Ctrl+C zatrzymaj · Ctrl+L wyczyść. Bieżący folder jest zachowywany między poleceniami.",
+  "Per page": "Na stronie"
 }

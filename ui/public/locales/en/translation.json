@@ -631,5 +631,6 @@
   "Connections": "Connections",
   "Dark theme": "Dark theme",
   "Do not keep activities": "Don't keep activities",
-  "Shell hint": "↑ ↓ history · Ctrl+C stop · Ctrl+L clear. cd is kept between commands."
+  "Shell hint": "↑ ↓ history · Ctrl+C stop · Ctrl+L clear. cd is kept between commands.",
+  "Per page": "Per page"
 }

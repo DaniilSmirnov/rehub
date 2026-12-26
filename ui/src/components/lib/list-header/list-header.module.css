@@ -7,38 +7,82 @@
   }
 }
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-xs) var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 var(--ds-space-xs) var(--ds-space-xs);
+}
+
 .search {
-  min-width: 100px;
-  max-width: 325px;
+  flex: 1 1 260px;
+  min-width: 160px;
+  max-width: 420px;
+  padding: 0;
+}
+
+.actions {
+  flex-wrap: wrap;
+}
+
+/* Select all on the left, the counts on the right, on a hairline over the list */
+.selectionBar {
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
+
+  margin: 0 var(--ds-space-xs) var(--ds-space-2xs);
+  padding: var(--ds-space-2xs) 0;
+
+  border-bottom: 1px solid var(--ds-separator);
 }
 
 .selectAllCheckbox {
-  margin-left: var(--vkui--size_base_padding_horizontal--regular);
+  font: var(--ds-font-footnote);
 }
 
-.afterPagination {
-  margin-right: var(--vkui--size_base_padding_horizontal--regular);
+.counts {
+  display: inline-flex;
+  gap: var(--ds-space-s);
+  align-items: center;
 }
 
 .titledValue {
-  margin: 5px;
+  margin: 0;
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
 }
 
-.pagination {
-  margin: 20px 0;
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: center;
+
+  margin-top: var(--ds-space-s);
+  padding: var(--ds-space-xs) var(--ds-space-xs) 0;
+
+  border-top: 1px solid var(--ds-separator);
 }
 
-.toolbar {
-  gap: 8px;
+.pageSize {
+  display: inline-flex;
+  gap: var(--ds-space-2xs);
+  align-items: center;
+
+  margin-left: auto;
+
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
 }
 
 @media (width <= 900px) {
   .search {
-    flex: 1 1 100%;
     max-width: none;
-  }
-
-  .actions {
-    flex-wrap: wrap;
   }
 }

@@ -7,9 +7,11 @@ const decodeSegment = (segment: string): string => {
 }
 
 // Segments are decoded separately, so an encoded slash never acts as a separator
-const pathSegments = (path: string): string[] => path.split('/').map(decodeSegment)
+// A trailing slash names the same route, as react-router matches it: `/settings/` is `/settings`
+const pathSegments = (path: string): string[] =>
+  (path.length > 1 ? path.replace(/\/+$/, '') : path).split('/').map(decodeSegment)
 
-/** Compares route paths regardless of how their segments are percent-encoded, e.g. `a:b` and `a%3Ab` */
+/** Compares route paths regardless of how their segments are percent-encoded, e.g. `a:b` and `a%3Ab`, and of a trailing slash */
 export const isSamePath = (a: string, b: string): boolean => {
   if (a === b) return true
 

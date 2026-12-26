@@ -682,5 +682,6 @@
   "Connections": "Conexões",
   "Dark theme": "Tema escuro",
   "Do not keep activities": "Não manter atividades",
-  "Shell hint": "↑ ↓ histórico · Ctrl+C parar · Ctrl+L limpar. A pasta atual é mantida entre os comandos."
+  "Shell hint": "↑ ↓ histórico · Ctrl+C parar · Ctrl+L limpar. A pasta atual é mantida entre os comandos.",
+  "Per page": "Por página"
 }

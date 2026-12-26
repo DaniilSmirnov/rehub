@@ -684,5 +684,6 @@
   "Connections": "Connexions",
   "Dark theme": "Thème sombre",
   "Do not keep activities": "Ne pas conserver les activités",
-  "Shell hint": "↑ ↓ historique · Ctrl+C arrêter · Ctrl+L effacer. Le dossier courant est conservé entre les commandes."
+  "Shell hint": "↑ ↓ historique · Ctrl+C arrêter · Ctrl+L effacer. Le dossier courant est conservé entre les commandes.",
+  "Per page": "Par page"
 }

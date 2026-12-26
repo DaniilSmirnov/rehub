@@ -629,5 +629,6 @@
   "Connections": "Conexiones",
   "Dark theme": "Tema oscuro",
   "Do not keep activities": "No mantener actividades",
-  "Shell hint": "↑ ↓ historial · Ctrl+C detener · Ctrl+L limpiar. La carpeta actual se conserva entre comandos."
+  "Shell hint": "↑ ↓ historial · Ctrl+C detener · Ctrl+L limpiar. La carpeta actual se conserva entre comandos.",
+  "Per page": "Por página"
 }

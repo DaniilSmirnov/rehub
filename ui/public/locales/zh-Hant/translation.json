@@ -619,5 +619,6 @@
   "Connections": "連線",
   "Dark theme": "深色主題",
   "Do not keep activities": "不保留活動",
-  "Shell hint": "↑ ↓ 歷史 · Ctrl+C 停止 · Ctrl+L 清除。目前資料夾會在指令之間保留。"
+  "Shell hint": "↑ ↓ 歷史 · Ctrl+C 停止 · Ctrl+L 清除。目前資料夾會在指令之間保留。",
+  "Per page": "每頁"
 }
