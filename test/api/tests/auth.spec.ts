@@ -134,7 +134,9 @@ test('service users need no secret in the request', async({admin, users, clientF
 
 test('a wrong secret is refused', async({admin, users}) => {
     const user = users.random()
-    expectRejected(await admin.POST('/users/service/{email}', {
+    const result = await admin.POST('/users/service/{email}', {
         params: {path: {email: user.email}, query: {name: user.name, secret: 'not the server secret'}},
-    }), 400, 'Bad Request (secret does not match the server secret)')
+    })
+    expectRejected(result, 400)
+    expect((result.error as {description?: string}).description).toBe('Bad Request (secret does not match the server secret)')
 })
