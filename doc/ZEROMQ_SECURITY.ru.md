@@ -13,12 +13,8 @@ Compose запускайте с `--env-file scripts/variables.env`: production �
 `tcp://localhost:7160`. Для других хостов используйте VPN/SSH-туннель либо
 явное изменение публикации портов с сетевым ограничением доступа.
 
-Для Kubernetes создайте Secret `devicehub-zmq` с ключом `ZMQ_SECRET` в том же
-namespace, где находятся deployments. Пример с файлом, содержащим только этот ключ:
-
-```sh
-kubectl create secret generic devicehub-zmq --from-env-file=/secure/path/zmq.env
-```
+Для Kubernetes секрет лежит в Secret `rehub-secrets` (ключи `STF_SECRET` и `ZMQ_SECRET`) в
+namespace `rehub`; как его создать, описано в [kubernetes.ru.md](deployment/kubernetes.ru.md#3-секреты).
 
 Для API/Android E2E/VNC E2E Compose задайте `ZMQ_SECRET` в окружении; CI генерирует случайное значение
 на каждый запуск. `stf local` использует loopback по умолчанию и не требует секрета,

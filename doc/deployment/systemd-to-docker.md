@@ -9,7 +9,8 @@ If you're currently using systemd deployment, here's how the services map:
 | stf-auth@.service        | devicehub-auth           | Automatic service discovery              |
 | stf-api@.service         | devicehub-api            | ZeroMQ endpoints use service names       |
 | stf-provider@.service    | devicehub-provider       | Simplified ADB connectivity              |
-| stf-triproxy-*.service   | devicehub-triproxy-*     | Automatic port management                |
+| stf-triproxy-app.service | devicehub-proxy          | The app-side bus, `stf proxy` on 7110    |
+| stf-triproxy-dev.service | devicehub-processor      | The device-side bus is now the processor's ROUTER on 7160 |
 
 
 # Migration Steps:

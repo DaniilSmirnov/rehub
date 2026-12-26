@@ -1,0 +1,277 @@
+# The web units behind the gateway. The app runs the database setup and `stf migrate`
+# as init containers, so every rollout of a new image migrates the database first.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-app
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-app
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-app
+    spec:
+      containers:
+      - name: app
+        image: rehub
+        args:
+        - stf
+        - app
+        - --port
+        - '3000'
+        - --auth-url
+        - $(REHUB_PUBLIC_URL)/$(REHUB_AUTH_PATH)
+        - --websocket-url
+        - $(REHUB_PUBLIC_URL)/
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+      initContainers:
+      - name: mongo-replica-set
+        image: mongo:7.0
+        command:
+        - bash
+        - -c
+        - |
+          until mongosh --host rehub-mongo-0.rehub-mongo --quiet --eval "db.adminCommand('ping')" >/dev/null 2>&1; do
+            echo "waiting for MongoDB"; sleep 2
+          done
+          mongosh --host rehub-mongo-0.rehub-mongo --quiet --eval "
+            try { rs.status() } catch (e) {
+              rs.initiate({_id: 'rehub-rs', members: [{_id: 0, host: 'rehub-mongo-0.rehub-mongo:27017'}]})
+            }
+            while (!db.hello().isWritablePrimary) { sleep(1000) }
+            print('replica set ready')"
+      - name: migrate
+        image: rehub
+        args:
+        - stf
+        - migrate
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-auth
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-auth
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-auth
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-auth
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-auth
+    spec:
+      containers:
+      - name: auth
+        image: rehub
+        args:
+        - stf
+        - auth-mock
+        - --port
+        - '3000'
+        - --app-url
+        - $(REHUB_PUBLIC_URL)
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-api
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-api
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-api
+    spec:
+      containers:
+      - name: api
+        image: rehub
+        args:
+        - stf
+        - api
+        - --port
+        - '3000'
+        - --connect-proxy
+        - tcp://rehub-proxy:7110
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-websocket
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-websocket
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-websocket
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-websocket
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-websocket
+    spec:
+      containers:
+      - name: websocket
+        image: rehub
+        args:
+        - stf
+        - websocket
+        - --port
+        - '3000'
+        - --storage-url
+        - http://rehub-storage-temp:3000/
+        - --connect-proxy
+        - tcp://rehub-proxy:7110
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-groups-engine
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-groups-engine
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-groups-engine
+    spec:
+      containers:
+      - name: groups-engine
+        image: rehub
+        args:
+        - stf
+        - groups-engine
+        - --connect-proxy
+        - tcp://rehub-proxy:7110
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi

@@ -17,9 +17,21 @@ You can watch a presentation about the original project at the Heisenbug 2024 co
 <img src="https://raw.githubusercontent.com/VKCOM/devicehub/refs/heads/master/doc/showcase.png" alt="VK Devicehub">
 
 ## How to run
-Run `docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up` and a local production-like installation of DeviceHub will be launched on your computer. The nginx proxy listens on ports 80 and 443, so the UI is available at `https://localhost` (the certificate is self-signed). See [docker-compose-prod.yaml](./docker-compose-prod.yaml) for more information.
-On macOS add the override file: `docker compose -f docker-compose-prod.yaml -f docker-compose-macos.yaml --env-file scripts/variables.env up`. Docker Desktop cannot pass USB devices into containers, so the provider uses the adb server on the host: start it with `adb start-server`.
-Note: some features require direct access to the provider instance from the browser, so if you are running the provider on a different machine - make sure you pass accessible url to the --public-ip or configure location properly
+
+The quickest way to try rehub, on a Linux host with the devices plugged in by USB:
+
+```bash
+git clone https://github.com/DaniilSmirnov/rehub.git && cd rehub
+sed -i "s/^STF_SECRET=.*/STF_SECRET=$(openssl rand -hex 32)/" scripts/variables.env
+docker compose -f docker-compose-allinone.yaml --env-file scripts/variables.env up -d
+```
+
+Then open `http://localhost:7100` and sign in with any name and e-mail.
+
+For HTTPS, real logins, devices on several hosts or Kubernetes, start from
+[doc/deployment/DEPLOYMENT.md](doc/deployment/DEPLOYMENT.md): it helps you choose, and links to the step-by-step
+guides for [Docker Compose](doc/deployment/docker.md) and [Kubernetes](doc/deployment/kubernetes.md)
+(in Russian: [DEPLOYMENT.ru.md](doc/deployment/DEPLOYMENT.ru.md)).
 
 If you also want to add an iOS device see [this document](doc/ios-docs/ios-device.md)
 

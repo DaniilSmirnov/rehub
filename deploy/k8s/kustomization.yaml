@@ -1,0 +1,34 @@
+# rehub on Kubernetes: kubectl apply -k deploy/k8s
+# Guide: doc/deployment/kubernetes.md (Russian: kubernetes.ru.md)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: rehub
+
+resources:
+  - namespace.yaml
+  - mongo.yaml
+  - bus.yaml
+  - units.yaml
+  - storage.yaml
+  - gateway.yaml
+  - provider.yaml
+
+# Edit config.env, then apply again. The Secret rehub-secrets is created by hand (see the guide).
+configMapGenerator:
+  - name: rehub-config
+    envs:
+      - config.env
+  - name: rehub-gateway
+    files:
+      - nginx.conf
+
+images:
+  - name: rehub
+    newName: ghcr.io/daniilsmirnov/rehub
+    newTag: develop
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: rehub
+    includeTemplates: true

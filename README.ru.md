@@ -18,11 +18,21 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 
 ## Как запустить?
 
-1) Установите Docker
-2) Запустите `docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up` и будет поднята локальная инсталляция. Nginx слушает порты 80 и 443, поэтому интерфейс доступен по адресу `https://localhost` (сертификат самоподписанный). См [docker-compose-prod.yaml](./docker-compose-prod.yaml).
+Самый быстрый способ попробовать rehub на Linux-хосте с подключёнными по USB устройствами:
 
-Осталось только добавить в ферму девайсы
-Для этого нужно запустить провайдер и иметь работающее adb соединение с устройством.
+```bash
+git clone https://github.com/DaniilSmirnov/rehub.git && cd rehub
+sed -i "s/^STF_SECRET=.*/STF_SECRET=$(openssl rand -hex 32)/" scripts/variables.env
+docker compose -f docker-compose-allinone.yaml --env-file scripts/variables.env up -d
+```
+
+Затем откройте `http://localhost:7100` и войдите с любым именем и e-mail.
+
+Для HTTPS, настоящих логинов, устройств на нескольких хостах или Kubernetes начните с
+[doc/deployment/DEPLOYMENT.ru.md](doc/deployment/DEPLOYMENT.ru.md): она поможет выбрать способ, и в ней есть ссылки на
+пошаговые инструкции для [Docker Compose](doc/deployment/docker.ru.md) и [Kubernetes](doc/deployment/kubernetes.ru.md).
+
+Для разработки можно запустить провайдер прямо на своей машине рядом с полной установкой в Docker. Для этого нужно работающее adb-соединение с устройством.
 Самый простой способ это:
 1) Добавьте эту строчку: `127.0.0.1 devicehub-mongo` в ваш файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` если вы на Windows)
 2) Убедиться что установлен питон и в нём установлен setuptools (нужен для одной из наших npm зависимостей)

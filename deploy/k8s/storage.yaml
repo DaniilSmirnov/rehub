@@ -1,0 +1,181 @@
+# Uploaded APKs and images. storage-temp keeps files on its volume, so it runs as one replica.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rehub-storage
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-storage-temp
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-storage-temp
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-storage-temp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-storage-temp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-storage-temp
+    spec:
+      containers:
+      - name: storage-temp
+        image: rehub
+        args:
+        - stf
+        - storage-temp
+        - --port
+        - '3000'
+        - --save-dir
+        - /data
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: rehub-storage
+      securityContext:
+        fsGroup: 999
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-storage-plugin-apk
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-storage-plugin-apk
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-storage-plugin-apk
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-storage-plugin-apk
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-storage-plugin-apk
+    spec:
+      containers:
+      - name: storage-plugin-apk
+        image: rehub
+        args:
+        - stf
+        - storage-plugin-apk
+        - --port
+        - '3000'
+        - --storage-url
+        - http://rehub-storage-temp:3000/
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-storage-plugin-image
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-storage-plugin-image
+  ports:
+  - name: http
+    port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-storage-plugin-image
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-storage-plugin-image
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-storage-plugin-image
+    spec:
+      containers:
+      - name: storage-plugin-image
+        image: rehub
+        args:
+        - stf
+        - storage-plugin-image
+        - --port
+        - '3000'
+        - --storage-url
+        - http://rehub-storage-temp:3000/
+        - --secret
+        - $(STF_SECRET)
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 3000
+        readinessProbe:
+          tcpSocket:
+            port: 3000
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
