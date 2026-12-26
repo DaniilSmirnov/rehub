@@ -1,0 +1,39 @@
+.switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+}
+
+.segment {
+  cursor: pointer;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 44px;
+  height: 36px;
+
+  color: var(--ds-label-secondary);
+
+  background: none;
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-out),
+    color var(--ds-duration-fast) var(--ds-ease-out);
+
+  &:hover {
+    color: var(--ds-label);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ds-color-accent);
+    outline-offset: -2px;
+  }
+
+  &[aria-checked='true'] {
+    color: var(--ds-color-accent);
+  }
+}

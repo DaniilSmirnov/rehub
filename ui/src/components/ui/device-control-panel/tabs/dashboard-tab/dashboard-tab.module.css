@@ -4,75 +4,55 @@
 }
 
 .dashboardTab {
-  overflow: hidden;
   display: grid;
-  grid-template:
-    'deviceButtons deviceBooking'
-    'deviceButtons remoteDebug'
-    'deviceButtons linkOpener'
-    'appUpload shell'
-    'appUpload shell'
-    'clipboard shell' / minmax(400px, 1fr) 1fr;
+  grid-template-columns: minmax(400px, 1fr) 1fr;
   gap: 10px;
-
-  @container (max-width: 620px) {
-    grid-template:
-      'deviceButtons'
-      'shell'
-      'linkOpener'
-      'clipboard'
-      'deviceBooking'
-      'appUpload'
-      'remoteDebug' / minmax(400px, auto);
-  }
-}
-
-.silent {
-  grid-template:
-    'deviceButtons remoteDebug' min-content
-    'deviceButtons linkOpener' min-content
-    'deviceButtons shell' 1fr
-    'appUpload shell'
-    'clipboard shell' / minmax(400px, 1fr) 1fr;
   align-items: start;
 
+  /* One column, the most used controls first */
   @container (max-width: 620px) {
-    grid-template:
-      'deviceButtons'
-      'shell'
-      'linkOpener'
-      'clipboard'
-      'appUpload'
-      'remoteDebug' / minmax(400px, auto);
+    display: flex;
+    flex-direction: column;
   }
 }
 
-.deviceButtons {
-  grid-area: deviceButtons;
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  @container (max-width: 620px) {
+    display: contents;
+  }
 }
 
-.appUpload {
-  grid-area: appUpload;
-  align-self: start;
-}
+@container (max-width: 620px) {
+  .deviceButtons {
+    order: 1;
+  }
 
-.linkOpener {
-  grid-area: linkOpener;
-}
+  .shell {
+    order: 2;
+  }
 
-.shell {
-  grid-area: shell;
-  align-self: start;
-}
+  .linkOpener {
+    order: 3;
+  }
 
-.clipboard {
-  grid-area: clipboard;
-}
+  .clipboard {
+    order: 4;
+  }
 
-.deviceBooking {
-  grid-area: deviceBooking;
-}
+  .deviceBooking {
+    order: 5;
+  }
 
-.remoteDebug {
-  grid-area: remoteDebug;
+  .appUpload {
+    order: 6;
+  }
+
+  .remoteDebug {
+    order: 7;
+  }
 }

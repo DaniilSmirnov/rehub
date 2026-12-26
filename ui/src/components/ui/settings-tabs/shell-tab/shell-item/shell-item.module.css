@@ -1,3 +1,23 @@
+.shellItem {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The output of one device, in the terminal's colours and face */
 .shellResult {
-  height: 100%;
+  overflow: auto;
+
+  max-height: 240px;
+  margin: 0 var(--ds-space-s) var(--ds-space-s) calc(var(--ds-space-s) + 44px);
+  padding: var(--ds-space-xs) var(--ds-space-s);
+
+  font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #e5e5ea;
+  word-break: break-word;
+  white-space: pre-wrap;
+
+  background: #1c1c1e;
+  border-radius: var(--ds-radius-s);
 }

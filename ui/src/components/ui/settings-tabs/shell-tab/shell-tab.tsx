@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
-import { Flex, IconButton, Input, Placeholder, Search, Spacing } from '@vkontakte/vkui'
+import { IconButton, Placeholder, Search } from '@vkontakte/vkui'
 import { Icon20ChevronRightOutline, Icon20DeleteOutline, Icon20Play, Icon28InboxOutline } from '@vkontakte/icons'
 
 import { LocalizedPagination } from '@/components/lib/localized-pagination'
@@ -42,34 +42,51 @@ export const ShellTab = observer(() => {
       title={t('Shell')}
       onAfterButtonClick={() => shellSettingsService.clear()}
     >
-      <div className={styles.commandInput}>
-        <Input
+      {/* The command first: it is what the tab is for; it runs on every device listed below */}
+      <label className={styles.commandBar}>
+        <span aria-hidden='true' className={styles.prompt}>
+          $
+        </span>
+        <input
+          aria-label={t('Type a command')}
+          autoCapitalize='off'
+          autoComplete='off'
+          className={styles.commandInput}
           placeholder={t('Type a command')}
+          spellCheck={false}
           value={shellSettingsService.command}
-          after={
-            <IconButton
-              disabled={!shellSettingsService.command}
-              label='run shell command'
-              onClick={() => shellSettingsService.runShellCommand()}
-            >
-              <Icon20Play />
-            </IconButton>
-          }
           onChange={(event) => shellSettingsService.setCommand(event.target.value)}
           onKeyDown={onPressEnter}
         />
+        <IconButton
+          disabled={!shellSettingsService.command}
+          label='run shell command'
+          onClick={() => shellSettingsService.runShellCommand()}
+        >
+          <Icon20Play />
+        </IconButton>
+      </label>
+      <div className={styles.toolbar}>
+        <Search
+          className={styles.search}
+          clearLabel={t('Clear')}
+          placeholder={t('Search')}
+          value={shellSettingsService.globalFilter}
+          onChange={(event) => shellSettingsService.setGlobalFilter(event.target.value)}
+        />
+        <TitledValue
+          className={styles.titledValue}
+          isValueLoading={isDevicesLoading}
+          title={t('Displayed')}
+          value={shellSettingsService.paginatedItems.length}
+        />
       </div>
-      <Spacing size='xl' />
-      <Search
-        className={styles.search}
-        clearLabel={t('Clear')}
-        placeholder={t('Search')}
-        value={shellSettingsService.globalFilter}
-        onChange={(event) => shellSettingsService.setGlobalFilter(event.target.value)}
-      />
-      <Flex align='center' justify='space-between'>
-        <Spacing />
-        <Flex align='center' className={styles.pagination}>
+      <ShellList />
+      <ConditionalRender conditions={[shellSettingsService.isPaginatedItemsEmpty]}>
+        <Placeholder icon={<Icon28InboxOutline />}>{t('Empty')}</Placeholder>
+      </ConditionalRender>
+      <div className={styles.footer}>
+        <ConditionalRender conditions={[shellSettingsService.totalPages > 1]}>
           <LocalizedPagination
             boundaryCount={1}
             currentPage={shellSettingsService.currentPage}
@@ -78,6 +95,9 @@ export const ShellTab = observer(() => {
             totalPages={shellSettingsService.totalPages}
             onChange={(page) => shellSettingsService.setCurrentPage(page)}
           />
+        </ConditionalRender>
+        <label className={styles.pageSize}>
+          <span>{t('Per page')}</span>
           <BaseSelect
             options={PAGE_SIZE_OPTIONS}
             selectType='plain'
@@ -85,18 +105,8 @@ export const ShellTab = observer(() => {
             value={shellSettingsService.pageSize}
             onChange={(value) => shellSettingsService.setPageSize(Number(value))}
           />
-        </Flex>
-        <TitledValue
-          className={styles.titledValue}
-          isValueLoading={isDevicesLoading}
-          title={t('Displayed')}
-          value={shellSettingsService.paginatedItems.length}
-        />
-      </Flex>
-      <ShellList />
-      <ConditionalRender conditions={[shellSettingsService.isPaginatedItemsEmpty]}>
-        <Placeholder icon={<Icon28InboxOutline />}>{t('Empty')}</Placeholder>
-      </ConditionalRender>
+        </label>
+      </div>
     </ContentCard>
   )
 })

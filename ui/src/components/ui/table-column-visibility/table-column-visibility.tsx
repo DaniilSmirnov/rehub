@@ -6,6 +6,7 @@ import { Button, Checkbox, Flex, FormItem, FormLayoutGroup } from '@vkontakte/vk
 import { COLUMN_VISIBILITY_DEFAULT } from '@/components/ui/device-table/constants'
 import { DEVICE_COLUMNS } from '@/components/ui/device-table/columns'
 import { PopoverContainer } from '@/components/lib/popover-container'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { deviceTableState } from '@/store/device-table-state'
 
@@ -79,7 +80,7 @@ export const TableColumnVisibility = observer(() => {
         </>
       )}
     >
-      <Button before={<Icon24Filter />} mode='tertiary' size='m'>
+      <Button before={<Icon24Filter />} className={glassClassName({ pill: true })} mode='tertiary' size='l'>
         {t('Customize')}
       </Button>
     </PopoverContainer>

@@ -1,15 +1,90 @@
+/* A command line in the terminal's face, in a filled capsule like the other fields */
+.commandBar {
+  cursor: text;
+
+  display: flex;
+  gap: var(--ds-space-xs);
+  align-items: center;
+
+  margin: 0 var(--ds-space-xs) var(--ds-space-s);
+  padding: 2px 4px 2px var(--ds-space-s);
+
+  font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 13px;
+
+  background: var(--ds-fill-tertiary);
+  border-radius: var(--ds-radius-control);
+
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--ds-color-accent);
+  }
+}
+
+.prompt {
+  font-weight: 600;
+  color: var(--ds-color-positive);
+}
+
 .commandInput {
-  padding: 0 10px;
+  flex: 1;
+
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+
+  font: inherit;
+  color: var(--ds-label);
+
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
+
+  margin: 0 var(--ds-space-xs) var(--ds-space-2xs);
+  padding-bottom: var(--ds-space-2xs);
+
+  border-bottom: 1px solid var(--ds-separator);
 }
 
 .search {
-  max-width: 350px;
-}
-
-.pagination {
-  margin: 20px 0;
+  flex: 1 1 260px;
+  max-width: 420px;
+  padding: 0;
 }
 
 .titledValue {
-  margin-right: var(--vkui--size_base_padding_horizontal--regular);
+  margin: 0;
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: center;
+
+  margin-top: var(--ds-space-s);
+  padding: var(--ds-space-xs) var(--ds-space-xs) 0;
+
+  border-top: 1px solid var(--ds-separator);
+}
+
+.pageSize {
+  display: inline-flex;
+  gap: var(--ds-space-2xs);
+  align-items: center;
+
+  margin-left: auto;
+
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
 }

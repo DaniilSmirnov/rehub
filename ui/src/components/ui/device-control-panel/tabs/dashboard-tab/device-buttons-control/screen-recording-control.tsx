@@ -8,6 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import { ButtonControl } from './button-control'
+import { ControlRow } from './control-row'
 
 import styles from './device-buttons-control.module.css'
 
@@ -57,7 +58,11 @@ export const ScreenRecordingControl = () => {
 
   return (
     <>
-      <div className={styles.buttonsContainer}>
+      <ControlRow
+        icon={<Icon24VideoOutline height={18} width={18} />}
+        label={recording ? <span className={styles.recordingHint}>{t('Recording')}</span> : t('Screen recording')}
+        tint='var(--ds-color-negative)'
+      >
         {recording ? (
           <ButtonControl
             appearance='negative'
@@ -72,13 +77,12 @@ export const ScreenRecordingControl = () => {
             onClick={() => !start.isPending && start.mutate()}
           />
         )}
-        {recording && <Caption className={styles.recordingHint}>{t('Recording')}</Caption>}
-      </div>
+      </ControlRow>
       {error && failureText(error) !== ALREADY_RUNNING && (
         <Caption className={styles.recordingError}>{failureText(error)}</Caption>
       )}
       {files.map((file) => (
-        <div key={file.href} className={styles.buttonsContainer}>
+        <div key={file.href} className={styles.recordingFile}>
           <Link download={file.name} href={file.href} target='_blank'>
             {file.name}
           </Link>

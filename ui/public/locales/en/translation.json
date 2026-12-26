@@ -622,5 +622,15 @@
   "{{minutes}}m": "{{minutes}}m",
   "{{hours}}h": "{{hours}}h",
   "hours": "hours",
-  "Device administration": "Device administration"
+  "Table": "Table",
+  "Cards": "Cards",
+  "View": "View",
+  "Device administration": "Device administration",
+  "My devices": "My devices",
+  "Quick filters": "Quick filters",
+  "Connections": "Connections",
+  "Dark theme": "Dark theme",
+  "Do not keep activities": "Don't keep activities",
+  "Shell hint": "↑ ↓ history · Ctrl+C stop · Ctrl+L clear. cd is kept between commands.",
+  "Per page": "Per page"
 }

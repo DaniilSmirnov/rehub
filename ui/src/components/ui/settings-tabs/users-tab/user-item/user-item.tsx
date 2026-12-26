@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
-import { Button, ButtonGroup } from '@vkontakte/vkui'
+import { Button } from '@vkontakte/vkui'
 import { Icon24CancelCircleOutline, Icon24CrownOutline } from '@vkontakte/icons'
 
 import { ListItem } from '@/components/lib/list-item'
@@ -91,33 +91,33 @@ export const UserItem = observer(({ user, removeFilters }: UserItemProps) => {
   )
   const [tabId, setTabId] = useState(tabsContent[0].id)
 
-  const listItemIndicator = (
-    <ButtonGroup gap='s'>
+  // One action, the one that applies: an admin can be demoted, anyone else promoted
+  const listItemIndicator =
+    user.privilege === 'admin' ? (
       <Button
-        before={<Icon24CrownOutline height={20} width={20} />}
-        disabled={user.privilege === 'admin'}
-        mode='tertiary'
-        size='s'
-        onClick={() => setIsGrantConfirmationOpen(true)}
-      >
-        {t('Grant admin')}
-      </Button>
-      <Button
+        appearance='neutral'
         before={<Icon24CancelCircleOutline height={20} width={20} />}
-        disabled={user.privilege !== 'admin'}
         mode='tertiary'
         size='s'
         onClick={() => setIsRevokeConfirmationOpen(true)}
       >
         {t('Revoke admin')}
       </Button>
-    </ButtonGroup>
-  )
+    ) : (
+      <Button
+        before={<Icon24CrownOutline height={20} width={20} />}
+        mode='tertiary'
+        size='s'
+        onClick={() => setIsGrantConfirmationOpen(true)}
+      >
+        {t('Grant admin')}
+      </Button>
+    )
 
   return (
     <>
       <ListItem
-        extraSubtitle={`${t('Email')}: ${user.email} - ${t('Privilege')}: ${user.privilege}`}
+        extraSubtitle={`${t('Email')}: ${user.email} · ${t('Privilege')}: ${user.privilege}`}
         href={`mailto:${user.email}`}
         indicator={listItemIndicator}
         isNeedConfirmRemove={userSettingsService.needConfirm}

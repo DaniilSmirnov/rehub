@@ -1,28 +1,27 @@
+/* The sign-in sheet floats in the middle of the grouped background, as a single section */
 .authPage {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  display: grid;
+  place-items: center;
 
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
-  padding: 15px;
-
-  background: var(--vkui--color_background_content);
+  min-height: 100dvh;
+  padding: var(--ds-space-l) var(--ds-space-m);
 }
 
 .form {
-  min-width: 250px;
-  max-width: 450px;
-  height: 100%;
-  margin: 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  padding: var(--ds-space-l) var(--ds-space-s);
+  border-radius: var(--ds-radius-sheet);
 }
 
 .logo {
   display: block;
-  margin: 40px auto;
+  margin: var(--ds-space-m) auto var(--ds-space-l);
 }
 
 .contactButton {
   display: block;
-  margin: 10px auto;
+  margin: var(--ds-space-xs) auto 0;
 }

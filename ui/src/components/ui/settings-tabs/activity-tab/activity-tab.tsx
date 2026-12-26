@@ -99,9 +99,9 @@ const AuditCard = () => {
             <tbody>
               {data?.entries.map((entry) => (
                 <tr key={entry.id} className={cn({ [styles.failed]: entry.success === false })}>
-                  <td className={styles.nowrap}>{formatTime(entry.timestamp)}</td>
+                  <td className={cn(styles.nowrap, styles.time)}>{formatTime(entry.timestamp)}</td>
                   <td>{entry.actor?.email ?? '—'}</td>
-                  <td>{entry.action}</td>
+                  <td className={styles.action}>{entry.action}</td>
                   <td>{entry.deviceSerial ?? entry.target ?? ''}</td>
                   <td className={styles.details}>{formatDetails(entry)}</td>
                 </tr>
