@@ -1,0 +1,136 @@
+/*
+ * Liquid glass material, as global utility classes: VKUI components take a className, not a CSS module.
+ * The React wrapper is components/lib/glass-surface, which composes these same classes.
+ *
+ *   dsGlass             the regular material: panels, cards, the header
+ *   dsGlassStrong       thicker, for floating layers over content: modals, popovers, menus
+ *   dsGlassSubtle       thin and without its own blur, for a surface that already sits on glass
+ *   dsGlassInteractive  reacts to hover and press, for a tile or a chip that is a control
+ *   dsGlassPill         fully rounded ends
+ *
+ * Glass is never stacked on glass with blur: a nested surface uses dsGlassSubtle.
+ */
+
+:where(.dsGlass, .dsGlassStrong, .dsGlassSubtle) {
+  isolation: isolate;
+  position: relative;
+  border-radius: var(--ds-radius-l);
+}
+
+.dsGlass,
+.dsGlassStrong,
+.dsGlassSubtle {
+  background: radial-gradient(120% 90% at 0% 0%, var(--ds-glass-sheen), transparent 55%), var(--ds-glass-tint);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate));
+  box-shadow:
+    var(--ds-glass-inner-highlight),
+    0 0 0 1px var(--ds-glass-hairline),
+    var(--ds-glass-shadow);
+}
+
+/* The rim: a gradient border that is bright where light hits the sheet and fades along its sides */
+.dsGlass::after,
+.dsGlassStrong::after,
+.dsGlassSubtle::after {
+  pointer-events: none;
+  content: '';
+
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+
+  padding: 1px;
+
+  background: linear-gradient(
+    150deg,
+    var(--ds-glass-rim-light) 0%,
+    var(--ds-glass-rim-mid) 28%,
+    var(--ds-glass-rim-dark) 55%,
+    var(--ds-glass-rim-mid) 85%,
+    var(--ds-glass-rim-light) 100%
+  );
+  border-radius: inherit;
+
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dsGlassStrong {
+  background: radial-gradient(120% 90% at 0% 0%, var(--ds-glass-sheen), transparent 55%), var(--ds-glass-tint-strong);
+  backdrop-filter: blur(var(--ds-glass-blur-strong)) saturate(var(--ds-glass-saturate));
+  box-shadow:
+    var(--ds-glass-inner-highlight),
+    0 0 0 1px var(--ds-glass-hairline),
+    var(--ds-glass-shadow-raised);
+}
+
+.dsGlassSubtle {
+  background: var(--ds-glass-tint-subtle);
+  backdrop-filter: none;
+  box-shadow:
+    var(--ds-glass-inner-highlight),
+    0 0 0 1px var(--ds-glass-hairline);
+}
+
+.dsGlassPill {
+  border-radius: var(--ds-radius-pill);
+}
+
+.dsGlassInteractive {
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration-fast) var(--ds-ease-out),
+    box-shadow var(--ds-duration-base) var(--ds-ease-out),
+    transform var(--ds-duration-base) var(--ds-ease-spring);
+
+  &:hover {
+    background-color: var(--ds-glass-tint-hover);
+    box-shadow:
+      var(--ds-glass-inner-highlight),
+      0 0 0 1px var(--ds-glass-hairline),
+      var(--ds-glass-shadow-raised);
+  }
+
+  &:active {
+    transform: scale(0.98);
+    background-color: var(--ds-glass-tint-pressed);
+  }
+}
+
+/* A browser without backdrop-filter, or a person who asked for less transparency, gets solid surfaces */
+@supports not (backdrop-filter: blur(1px)) {
+  .dsGlass,
+  .dsGlassStrong {
+    background: var(--ds-surface-opaque);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dsGlass,
+  .dsGlassStrong,
+  .dsGlassSubtle {
+    background: var(--ds-surface-opaque);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .dsGlass,
+  .dsGlassStrong,
+  .dsGlassSubtle {
+    background: var(--ds-surface-opaque);
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--vkui--color_text_secondary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsGlassInteractive {
+    transition: none;
+
+    &:active {
+      transform: none;
+    }
+  }
+}

@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: var(--vkui--color_background);
+  background-color: var(--ds-surface-opaque);
 }
 
 .assetItem {

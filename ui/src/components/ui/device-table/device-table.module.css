@@ -16,16 +16,14 @@
   }
 
   thead tr {
-    height: 80px;
-    background-color: var(--vkui--color_background_tertiary);
-  }
-
-  tr:not(:last-of-type) {
-    box-shadow: 0 1px 0 var(--vkui--color_field_border_alpha);
+    height: 56px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vkui--color_text_secondary);
   }
 
   td {
-    height: 80px;
+    height: 72px;
     font-size: 14px;
   }
 
@@ -35,8 +33,10 @@
     text-align: left;
   }
 
+  /* The header row is an inset band of the glass with rounded ends */
   thead th {
     padding-right: 25px;
+    background-color: var(--ds-surface-inset);
 
     &::before {
       content: '';
@@ -73,10 +73,19 @@
       border-bottom: none;
       border-left: 5px solid transparent;
     }
+
+    &:first-child {
+      border-radius: var(--ds-radius-s) 0 0 var(--ds-radius-s);
+    }
+
+    &:last-child {
+      border-radius: 0 var(--ds-radius-s) var(--ds-radius-s) 0;
+    }
   }
 
-  .activeSort {
-    background-color: var(--vkui--color_background_info_tint);
+  thead th.activeSort {
+    color: var(--ds-color-accent);
+    background-color: var(--ds-color-accent-tint);
   }
 
   .asc {
@@ -93,6 +102,18 @@
 
   tbody {
     color: var(--vkui--color_text_primary);
+  }
+
+  tbody tr {
+    transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+
+    &:not(:last-of-type) {
+      box-shadow: 0 1px 0 var(--ds-separator);
+    }
+
+    &:hover {
+      background-color: var(--ds-surface-inset);
+    }
   }
 
   .inactive {

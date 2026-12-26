@@ -8,6 +8,7 @@ import {
 } from '@vkontakte/icons'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { StatisticCardIcon } from './types'
 
@@ -40,7 +41,7 @@ export const StatisticCard = ({
   <ContentBadge
     appearance='neutral'
     capsule={false}
-    className={cn(className, styles.statisticCard)}
+    className={cn(className, styles.statisticCard, glassClassName())}
     mode='primary'
     size='l'
   >

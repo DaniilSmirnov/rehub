@@ -1,6 +1,6 @@
 .deviceHeader {
   flex-shrink: 0;
-  background-color: var(--vkui--color_background_content);
+  background-color: transparent;
 }
 
 .deviceName {

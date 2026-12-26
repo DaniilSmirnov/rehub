@@ -1,5 +1,5 @@
 .devicesPage {
-  padding: 0 10px;
+  padding: 0 var(--ds-header-gap) var(--ds-space-l);
 
   @media (width <= 767px) {
     padding: 0;

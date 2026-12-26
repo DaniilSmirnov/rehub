@@ -7,4 +7,30 @@
     flex-grow: 0;
     padding: 5px;
   }
+
+  /* Tabs as segments of glass: the selected one is a tinted drop, with no underline */
+  :global([role='tab']) {
+    border-radius: var(--ds-radius-pill);
+    transition:
+      background-color var(--ds-duration-fast) var(--ds-ease-out),
+      color var(--ds-duration-fast) var(--ds-ease-out);
+  }
+
+  :global([role='tab']:hover) {
+    background: var(--ds-surface-inset);
+  }
+
+  /* VKUI draws the selected tab's underline as its only aria-hidden child */
+  :global([role='tab'] > [aria-hidden='true'][data-selected]) {
+    display: none;
+  }
+
+  :global([role='tab'][aria-selected='true']) {
+    color: var(--ds-color-accent);
+    background: var(--ds-color-accent-tint);
+  }
+}
+
+.glassPanel {
+  overflow: hidden;
 }

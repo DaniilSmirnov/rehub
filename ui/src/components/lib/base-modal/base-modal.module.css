@@ -1,4 +1,12 @@
+/* The card itself is the glass: VKUI's inner container drops its own fill and the gap around it */
 .baseModal {
   width: fit-content;
   min-width: 450px;
+  padding: 0;
+  border-radius: var(--ds-radius-xl);
+
+  > :first-child {
+    background: transparent;
+    border-radius: inherit;
+  }
 }

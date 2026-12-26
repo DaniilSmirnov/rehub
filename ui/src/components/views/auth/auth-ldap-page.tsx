@@ -1,8 +1,10 @@
+import cn from 'classnames'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon20UserOutline, Icon20KeyOutline } from '@vkontakte/icons'
 import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Group, Input, Panel, Spacing, View } from '@vkontakte/vkui'
 
+import { glassClassName } from '@/components/lib/glass-surface'
 import { DynamicLogo } from '@/components/lib/dynamic-logo'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
@@ -81,7 +83,7 @@ export const AuthLdapPage = () => {
       <Panel id='main' centered>
         <Group className={styles.authPage} separator='hide'>
           <div>
-            <form autoComplete='on' className={styles.form} onSubmit={onFormSubmit}>
+            <form autoComplete='on' className={cn(styles.form, glassClassName())} onSubmit={onFormSubmit}>
               <DynamicLogo className={styles.logo} height={55} width={225} />
               <FormLayoutGroup>
                 <FormItem bottom={usernameError} status={usernameError ? 'error' : undefined} top={t('Username')}>

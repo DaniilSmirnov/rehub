@@ -107,7 +107,7 @@ export const SettingsPage = observer(() => {
   return (
     <View activePanel='settings'>
       <Panel className={styles.settingsPageWrapper} id='settings'>
-        <TabsPanel content={tabsContent} routeSync />
+        <TabsPanel content={tabsContent} glass routeSync />
       </Panel>
     </View>
   )

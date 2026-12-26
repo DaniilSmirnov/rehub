@@ -1,16 +1,22 @@
+/* A tinted strip of glass right under the floating header */
 .marquee {
   position: absolute;
-  top: var(--vkui_internal--panel_header_height);
-  left: 50%;
-  transform: none;
+  top: var(--ds-header-offset);
+  right: var(--ds-header-gap);
+  left: var(--ds-header-gap);
 
-  overflow-x: hidden;
+  overflow: hidden;
   display: flex;
   flex-direction: row;
 
-  width: 100vw;
   height: var(--marquee-height);
-  margin-left: -50vw;
+
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate));
+  border-radius: var(--ds-radius-pill);
+  box-shadow:
+    var(--ds-glass-inner-highlight),
+    0 0 0 1px var(--ds-glass-hairline),
+    var(--ds-glass-shadow);
 }
 
 .text {
@@ -38,15 +44,15 @@
 }
 
 .information {
-  background: #5bc0df;
+  background: color-mix(in srgb, var(--ds-color-info) 82%, transparent);
 }
 
 .critical {
-  background: #ff4b2b;
+  background: color-mix(in srgb, var(--ds-color-negative) 82%, transparent);
 }
 
 .warning {
-  background: #f0ad4f;
+  background: color-mix(in srgb, var(--ds-color-warning) 82%, transparent);
 }
 
 .lightColor {

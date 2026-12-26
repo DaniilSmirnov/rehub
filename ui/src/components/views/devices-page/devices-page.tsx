@@ -6,6 +6,7 @@ import { DeviceTable } from '@/components/ui/device-table'
 import { SearchDevice } from '@/components/ui/search-device'
 import { DeviceStatistics } from '@/components/ui/device-statistics'
 import { TableColumnVisibility } from '@/components/ui/table-column-visibility'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { deviceTableState } from '@/store/device-table-state'
 
@@ -19,6 +20,7 @@ export const DevicesPage = observer(() => {
       <Panel className={styles.devicesPage} id='main'>
         <DeviceStatistics />
         <Group
+          className={glassClassName()}
           header={
             <Header
               id='devicesListCounter'

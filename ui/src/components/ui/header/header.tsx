@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, NavLink } from 'react-router'
+import cn from 'classnames'
 import { useTranslation } from 'react-i18next'
 import { Button, Tappable } from '@vkontakte/vkui'
 import {
@@ -13,6 +14,7 @@ import {
 
 import { WarningModal } from '@/components/ui/modals'
 import { DynamicLogo } from '@/components/lib/dynamic-logo'
+import { glassClassName } from '@/components/lib/glass-surface'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
 import { useGetAuthUrl } from '@/lib/hooks/use-get-auth-url.hook'
@@ -45,7 +47,7 @@ export const Header = () => {
   }
 
   return (
-    <header className={styles.header} id='mainPageHeader'>
+    <header className={cn(styles.header, glassClassName({ variant: 'strong', pill: true }))} id='mainPageHeader'>
       <div className={styles.leftSide}>
         <Link className={styles.logoLink} to={getMainRoute()}>
           <Tappable activeMode='opacity' focusVisibleMode='outside' hoverMode='opacity' onClick={() => {}}>
@@ -64,16 +66,22 @@ export const Header = () => {
             </Button>
           </Link>
         </ConditionalRender>
-        <Link className={styles.navLink} to={getDevicesRoute()}>
+        <NavLink
+          className={({ isActive }) => cn(styles.navLink, { [styles.navLinkActive]: isActive })}
+          to={getDevicesRoute()}
+        >
           <Button aria-label={t('Devices')} before={<Icon28DevicesOutline />} mode='tertiary' size='l'>
             <span className={styles.navLabel}>{t('Devices')}</span>
           </Button>
-        </Link>
-        <Link className={styles.navLink} to={getSettingsRoute()}>
+        </NavLink>
+        <NavLink
+          className={({ isActive }) => cn(styles.navLink, { [styles.navLinkActive]: isActive })}
+          to={getSettingsRoute()}
+        >
           <Button aria-label={t('Settings')} before={<Icon28SettingsOutline />} mode='tertiary' size='l'>
             <span className={styles.navLabel}>{t('Settings')}</span>
           </Button>
-        </Link>
+        </NavLink>
       </div>
       <div className={styles.rightSide}>
         <Button

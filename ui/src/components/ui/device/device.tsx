@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import cn from 'classnames'
 import { observer } from 'mobx-react-lite'
 import { Button, Flex } from '@vkontakte/vkui'
 import { createPortal } from 'react-dom'
@@ -7,6 +8,7 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { useInjection } from 'inversify-react'
 
 import { ErrorFallback } from '@/components/lib/error-fallback'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { useDevicePictureInPicture } from '@/lib/hooks/use-device-picture-in-picture.hook'
@@ -34,7 +36,7 @@ export const Device = observer(() => {
   }, [])
 
   return (
-    <Flex className={styles.device} direction='column' noWrap>
+    <Flex className={cn(styles.device, glassClassName())} direction='column' noWrap>
       <ErrorBoundary FallbackComponent={ErrorFallback}>
         {pip.error && (
           <div className={styles.pipError} role='alert'>

@@ -1,4 +1,7 @@
+import cn from 'classnames'
 import { ModalCard, ModalRoot } from '@vkontakte/vkui'
+
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import styles from './base-modal.module.css'
 
@@ -18,7 +21,7 @@ export const BaseModal = ({ isOpen, title, icon, description, children, onClose,
   <ModalRoot activeModal={isOpen ? 'modal-card' : null} usePortal onClose={onClose}>
     <ModalCard
       actions={actions}
-      className={styles.baseModal}
+      className={cn(styles.baseModal, glassClassName({ variant: 'strong' }))}
       description={description}
       dismissButtonMode='inside'
       icon={icon}

@@ -3,6 +3,7 @@ import cn from 'classnames'
 import { Card } from '@vkontakte/vkui'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { useClickOutside } from '@/lib/hooks/use-click-outside.hook'
 
@@ -61,7 +62,11 @@ export const PopoverContainer = ({ children, content, className }: PopoverContai
   return (
     <div className={styles.popoverContainer}>
       <ConditionalRender conditions={[isMenuOpen]}>
-        <Card className={cn(styles.menu, className)} getRootRef={cardRef} mode='shadow'>
+        <Card
+          className={cn(styles.menu, glassClassName({ variant: 'strong' }), className)}
+          getRootRef={cardRef}
+          mode='shadow'
+        >
           {content(() => setIsMenuOpen(false))}
         </Card>
       </ConditionalRender>

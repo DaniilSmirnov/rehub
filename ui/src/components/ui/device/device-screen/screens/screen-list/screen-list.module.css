@@ -6,7 +6,7 @@
 
   text-align: start;
 
-  background-color: var(--vkui--color_background);
+  background-color: var(--ds-surface-opaque);
 }
 
 .searchContainer {
@@ -16,7 +16,7 @@
 
   padding: 12px 16px;
 
-  background-color: var(--vkui--color_background);
+  background-color: var(--ds-surface-opaque);
   border-bottom: 1px solid var(--vkui--color_separator_primary);
 }
 
