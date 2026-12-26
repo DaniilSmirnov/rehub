@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import {optionalNonnegativeNumber} from '../types.js'
 import {requireString} from '../types.js'
 import Promise from 'bluebird'
@@ -360,6 +361,11 @@ function createUser(req: ApiRequest, res: Response) {
             }
         })
 }
+const sameSecret = (given: string, expected: string) => {
+    const a = crypto.createHash('sha256').update(given).digest()
+    const b = crypto.createHash('sha256').update(expected).digest()
+    return crypto.timingSafeEqual(a, b)
+}
 function createServiceUser(req: ApiRequest, res: Response) {
     if (req.user.privilege !== apiutil.ADMIN) {
         return apiutil.respond(res, 403, 'Forbidden (user doesnt have admin privilege)')
@@ -367,9 +373,14 @@ function createServiceUser(req: ApiRequest, res: Response) {
     }
     const email = req.params.email
     const name = requireString(req.query.name, 'name')
-    const secret = requireString(req.query.secret, 'secret')
+    // The token is signed with the server's secret; a secret sent in the query string is
+    // deprecated (it ends up in logs) and only checked, so a wrong one still fails loudly
+    const given = req.query.secret
+    if (given !== undefined && !sameSecret(String(given), req.options.secret)) {
+        return apiutil.respond(res, 400, 'Bad Request (secret does not match the server secret)')
+    }
     const admin = req.query.admin === true || req.query.admin === 'true'
-    service.generate(email, name, admin, secret).then(function(serviceUserInfo) {
+    service.generate(email, name, admin, req.options.secret).then(function(serviceUserInfo) {
         return apiutil.respond(res, 201, 'Created (service user)', {
             serviceUserInfo: apiutil.publishUser(serviceUserInfo)
         })

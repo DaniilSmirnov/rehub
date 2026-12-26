@@ -1,9 +1,10 @@
 import passport from 'passport'
-import type {VerifyCallback} from 'passport-oauth2'
+import type {StateStore, VerifyCallback} from 'passport-oauth2'
 import logger from '../../../util/logger.js'
 import * as urlutil from '../../../util/urlutil.js'
 import * as jwtutil from '../../../util/jwtutil.js'
 import Strategy from './strategy.js'
+import {CookieStateStore} from './cookie-state.js'
 import {isEmailAllowed} from './email.js'
 import {ONE_DAY} from '../../../util/apiutil.js'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from '../common.js'
@@ -23,7 +24,11 @@ export function oauth2Strategy(options: OAuth2AuthOptions): AuthStrategy {
     const verify = (_accessToken: string, _refreshToken: string, profile: unknown, done: VerifyCallback) => {
         done(null, profile as Express.User)
     }
-    passport.use(new Strategy(options.oauth, verify) as unknown as passport.Strategy)
+    // state: true (the default) checks it through a cookie, as the unit has no session
+    const {state, ...oauth} = options.oauth
+    const store = state === false ? undefined
+        : new CookieStateStore(!String(options.appUrl).startsWith('http:')) as unknown as StateStore
+    passport.use(new Strategy({...oauth, ...(store && {store})}, verify) as unknown as passport.Strategy)
     // Every request under /auth/oauth starts or completes a login
     router.use('/auth/oauth', passport.initialize(), passport.authenticate('oauth2', {
         failureRedirect: '/auth/oauth/',

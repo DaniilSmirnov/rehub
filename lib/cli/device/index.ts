@@ -258,7 +258,7 @@ export const builder = function(yargs: import("yargs").Argv) {
                 'knows this token can freely enter the system if they want, so keep ' +
                 'it safe.',
             type: 'string',
-            default: process.env.SECRET || 'kute kittykat',
+            default: process.env.SECRET,
             demandOption: true
         })
 }

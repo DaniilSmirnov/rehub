@@ -8,6 +8,7 @@ import type express from 'express'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
 import type {AuthWebOptions} from './types.js'
 import {errorMessage, errorStack} from '../../util/validation.js'
+import {isEmailAllowed} from './oauth2/email.js'
 
 export interface OpenidAuthOptions extends AuthWebOptions {
     openid: {
@@ -15,10 +16,27 @@ export interface OpenidAuthOptions extends AuthWebOptions {
         clientId: string
         clientSecret: string
         scopes: string
+        // Only e-mail addresses of this domain may sign in, when set
+        domain?: string
     }
 }
 
 const CALLBACK_PATH = '/auth/openid/callback'
+
+/**
+ * The address an OpenID login signs in as, or null to refuse it. It must be one the provider
+ * verified: on a provider that lets a user type any address, an unverified one would sign in
+ * as that address's owner. Some corporate providers send no email_verified at all: their
+ * addresses are trusted only when domain limits sign-in to the company's domain.
+ */
+export const openidEmail = (claims: {email?: unknown; email_verified?: unknown}, domain?: string): string | null => {
+    if (typeof claims.email !== 'string') {
+        return null
+    }
+    const verified = claims.email_verified === true || claims.email_verified === 'true' ||
+        (claims.email_verified === undefined && !!domain)
+    return verified && isEmailAllowed({email: claims.email}, domain) ? claims.email : null
+}
 
 export function openidStrategy(options: OpenidAuthOptions): AuthStrategy {
     const log = logger.createLogger('auth-openid')
@@ -68,9 +86,16 @@ export function openidStrategy(options: OpenidAuthOptions): AuthStrategy {
         const params = client.callbackParams(req)
         client.callback(redirectUri, params, {nonce}).then((tokenSet) => {
             const claims = tokenSet.claims()
+            const email = openidEmail(claims, options.openid.domain)
+            if (!email) {
+                log.warn('Refused OpenID login: e-mail missing, unverified or outside the allowed domain (%s)', String(claims.email))
+                res.status(403).send('This account is not allowed to sign in: its e-mail address is missing, ' +
+                    'unverified or outside the allowed domain.')
+                return
+            }
             const token = jwtutil.encode({
                 payload: {
-                    email: claims.email,
+                    email,
                     name: String(claims.username || claims.name || '')
                 },
                 secret: options.secret

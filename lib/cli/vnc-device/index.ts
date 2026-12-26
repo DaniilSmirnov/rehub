@@ -129,7 +129,8 @@ export function builder(yargs: import("yargs").Argv) {
         .option('secret', {
             describe: 'JWT secret shared with the API and WebSocket units.',
             type: 'string',
-            default: process.env.SECRET || 'kute kittykat'
+            default: process.env.SECRET,
+            demandOption: true
         })
         .option('host', {
             describe: 'Provider hostname.',
