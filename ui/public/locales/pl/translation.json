@@ -578,5 +578,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}} godz. {{minutes}} min",
   "{{minutes}}m": "{{minutes}} min",
   "{{hours}}h": "{{hours}} godz.",
-  "hours": "godziny"
+  "hours": "godziny",
+  "Table": "Tabela",
+  "Cards": "Karty",
+  "View": "Widok"
 }

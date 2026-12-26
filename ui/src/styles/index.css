@@ -2,17 +2,24 @@
 @import './variables/global.css';
 @import './design-system/index.css';
 
+/* The content column: clear of the floating sidebar on the left, or of the tab bar at the bottom on a phone */
 .pageWrapper {
-  height: 100%;
-  padding-top: var(--ds-header-offset);
-}
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--ds-edge-gap) var(--ds-edge-gap) var(--ds-edge-gap)
+    calc(var(--ds-sidebar-width) + 2 * var(--ds-edge-gap));
 
-.marqueeOffset {
-  padding-top: calc(var(--ds-header-offset) + var(--ds-marquee-offset));
+  @media (width <= 1100px) {
+    padding-left: calc(var(--ds-rail-width) + 2 * var(--ds-edge-gap));
+  }
+
+  @media (width <= 767px) {
+    padding: var(--ds-edge-gap) var(--ds-edge-gap) calc(var(--ds-tab-bar-height) + 2 * var(--ds-edge-gap));
+  }
 }
 
 .pageWrapper.headless {
-  padding-top: 0;
+  padding: 0;
 }
 
 body {

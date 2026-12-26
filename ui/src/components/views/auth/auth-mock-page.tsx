@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon20MailOutline, Icon20UserOutline } from '@vkontakte/icons'
 import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Group, Input, Panel, Spacing, View } from '@vkontakte/vkui'
 
-import { glassClassName } from '@/components/lib/glass-surface'
+import { sectionClassName } from '@/components/lib/glass-surface'
 import { EmailInput } from '@/components/lib/email-input'
 import { DynamicLogo } from '@/components/lib/dynamic-logo'
 import { ConditionalRender } from '@/components/lib/conditional-render'
@@ -88,7 +88,7 @@ export const AuthMockPage = () => {
       <Panel id='main' centered>
         <Group className={styles.authPage} separator='hide'>
           <div>
-            <form className={cn(styles.form, glassClassName())} onSubmit={onFormSubmit}>
+            <form className={cn(styles.form, sectionClassName())} onSubmit={onFormSubmit}>
               <DynamicLogo className={styles.logo} height={55} width={225} />
               <FormLayoutGroup>
                 <FormItem bottom={nameError} status={nameError ? 'error' : undefined} top={t('Name')}>

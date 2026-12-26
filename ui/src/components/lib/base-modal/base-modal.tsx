@@ -21,7 +21,7 @@ export const BaseModal = ({ isOpen, title, icon, description, children, onClose,
   <ModalRoot activeModal={isOpen ? 'modal-card' : null} usePortal onClose={onClose}>
     <ModalCard
       actions={actions}
-      className={cn(styles.baseModal, glassClassName({ variant: 'strong' }))}
+      className={cn(styles.baseModal, glassClassName())}
       description={description}
       dismissButtonMode='inside'
       icon={icon}

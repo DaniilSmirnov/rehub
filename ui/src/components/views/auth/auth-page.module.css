@@ -16,7 +16,7 @@
   margin: var(--ds-space-xl) auto;
   padding: var(--ds-space-s) var(--ds-space-s) var(--ds-space-l);
 
-  border-radius: var(--ds-radius-xl);
+  border-radius: var(--ds-radius-sheet);
 }
 
 .logo {

@@ -672,5 +672,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}} h {{minutes}} min",
   "{{minutes}}m": "{{minutes}} min",
   "{{hours}}h": "{{hours}} h",
-  "hours": "horas"
+  "hours": "horas",
+  "Table": "Tabela",
+  "Cards": "Cartões",
+  "View": "Visualização"
 }

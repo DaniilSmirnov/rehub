@@ -1,45 +1,61 @@
 /*
- * VKUI on the liquid glass material: VKUI's public tokens are mapped onto the design system tokens,
- * so every VKUI component follows the material without a style of its own.
- * Only tokens are set here. A component that needs glass gets one of the classes from glass.css.
+ * VKUI on the design system: VKUI's public tokens are mapped onto ours, so every VKUI component
+ * takes the system colours, the grouped content backgrounds and capsule controls without a style of its own.
+ * Only tokens are set here. Glass goes on with the classes from glass.css, sections with content.css.
  */
 
 :root,
 .vkui--vkCom--light,
 .vkui--vkCom--dark {
+  /* Type */
+  --vkui--font_family_base: var(--ds-font-family);
+  --vkui--font_family_accent: var(--ds-font-family-display);
+
   /* Shape */
-  --vkui--size_border_radius--regular: var(--ds-radius-s);
-  --vkui--size_border_radius_paper--regular: var(--ds-radius-l);
-  --vkui--size_border_radius_promo--regular: var(--ds-radius-xl);
+  --vkui--size_border_radius--regular: var(--ds-radius-control);
+  --vkui--size_border_radius_paper--regular: var(--ds-radius-section);
+  --vkui--size_border_radius_promo--regular: var(--ds-radius-sheet);
 
-  /* The page has no fill of its own: the backdrop shows through */
+  /* Content layer */
+
+  /* Transparent so the ambient tint of the page shows; opaque content uses --ds-content-bg */
   --vkui--color_background: transparent;
+  --vkui--color_background_content: var(--ds-section-bg);
+  --vkui--color_background_content--hover: var(--ds-fill-quaternary);
+  --vkui--color_background_content--active: var(--ds-fill-tertiary);
+  --vkui--color_background_secondary: var(--ds-section-bg);
+  --vkui--color_background_secondary--hover: var(--ds-fill-quaternary);
+  --vkui--color_background_secondary--active: var(--ds-fill-tertiary);
+  --vkui--color_background_tertiary: var(--ds-fill-quaternary);
+  --vkui--color_background_tertiary_alpha: var(--ds-fill-quaternary);
+  --vkui--color_background_secondary_alpha: var(--ds-fill-tertiary);
+  --vkui--color_segmented_control: var(--ds-section-bg-raised);
 
-  /* Surfaces */
-  --vkui--color_background_content: var(--ds-glass-tint);
-  --vkui--color_background_content--hover: var(--ds-glass-tint-hover);
-  --vkui--color_background_content--active: var(--ds-glass-tint-pressed);
-  --vkui--color_background_secondary: var(--ds-glass-tint-subtle);
-  --vkui--color_background_secondary--hover: var(--ds-surface-inset-hover);
-  --vkui--color_background_secondary--active: var(--ds-surface-inset-hover);
-  --vkui--color_background_tertiary: var(--ds-surface-inset);
-  --vkui--color_background_modal: var(--ds-glass-tint-strong);
-  --vkui--color_segmented_control: var(--ds-glass-tint-strong);
+  /* Navigation layer: floating sheets are glass */
+  --vkui--color_background_modal: var(--ds-glass-regular);
 
-  /* Fields sit inset in the glass */
-  --vkui--color_field_background: var(--ds-surface-inset);
-  --vkui--color_field_background--hover: var(--ds-surface-inset-hover);
-  --vkui--color_field_background--active: var(--ds-surface-inset-hover);
-  --vkui--color_search_field_background: var(--ds-surface-inset);
-  --vkui--color_search_field_background--hover: var(--ds-surface-inset-hover);
-  --vkui--color_search_field_background--active: var(--ds-surface-inset-hover);
+  /* Fields are filled, not outlined */
+  --vkui--color_field_background: var(--ds-fill-tertiary);
+  --vkui--color_field_background--hover: var(--ds-fill-secondary);
+  --vkui--color_field_background--active: var(--ds-fill-secondary);
+  --vkui--color_search_field_background: var(--ds-fill-tertiary);
+  --vkui--color_search_field_background--hover: var(--ds-fill-secondary);
+  --vkui--color_search_field_background--active: var(--ds-fill-secondary);
   --vkui--color_field_border_alpha: var(--ds-separator);
+
+  /* Labels */
+  --vkui--color_text_primary: var(--ds-label);
+  --vkui--color_text_secondary: var(--ds-label-secondary);
+  --vkui--color_text_subhead: var(--ds-label-secondary);
+  --vkui--color_text_tertiary: var(--ds-label-tertiary);
+  --vkui--color_icon_secondary: var(--ds-label-secondary);
+  --vkui--color_icon_tertiary: var(--ds-label-tertiary);
 
   /* Separators */
   --vkui--color_separator_primary: var(--ds-separator);
   --vkui--color_separator_primary_alpha: var(--ds-separator);
   --vkui--color_separator_secondary: var(--ds-separator);
-  --vkui--color_image_border_alpha: var(--ds-glass-hairline);
+  --vkui--color_image_border_alpha: var(--ds-separator);
 
   /* Accent */
   --vkui--color_background_accent: var(--ds-color-accent);
@@ -54,10 +70,15 @@
   --vkui--color_text_accent: var(--ds-color-accent);
   --vkui--color_text_accent_themed: var(--ds-color-accent);
   --vkui--color_text_link: var(--ds-color-accent);
+  --vkui--color_text_contrast_themed: var(--ds-label-on-accent);
   --vkui--color_icon_accent: var(--ds-color-accent);
   --vkui--color_icon_accent_themed: var(--ds-color-accent);
   --vkui--color_stroke_accent: var(--ds-color-accent);
   --vkui--color_stroke_accent_themed: var(--ds-color-accent);
+  --vkui--color_accent_blue: var(--ds-color-accent);
+  --vkui--color_accent_azure: var(--ds-color-accent);
+  --vkui--color_accent_violet: var(--ds-color-purple);
+  --vkui--color_accent_purple: var(--ds-color-indigo);
 
   /* Status */
   --vkui--color_background_positive: var(--ds-color-positive);
@@ -68,7 +89,7 @@
   --vkui--color_icon_negative: var(--ds-color-negative);
 }
 
-/* White text on the accent in both themes: VKUI's dark theme puts dark text on it */
-.vkui--vkCom--dark {
-  --vkui--color_text_contrast_themed: #fff;
+/* VKUI fills a panel with the section colour on a phone: the page background shows through instead */
+:root .vkuiInternalPanel__in {
+  background: transparent;
 }

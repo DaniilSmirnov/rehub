@@ -1,0 +1,164 @@
+/*
+ * The navigation layer. Wide screen: a floating glass sidebar inset from the window edges.
+ * Medium screen: the same sidebar as an icon rail. Phone: a floating tab bar at the bottom.
+ */
+.sidebar {
+  position: fixed;
+  z-index: var(--header-z-index);
+  top: var(--ds-edge-gap);
+  bottom: var(--ds-edge-gap);
+  left: var(--ds-edge-gap);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-xs);
+
+  box-sizing: border-box;
+  width: var(--ds-sidebar-width);
+  padding: var(--ds-space-m) var(--ds-space-s);
+}
+
+.logoLink {
+  align-self: flex-start;
+  margin: var(--ds-space-xs) var(--ds-space-s) var(--ds-space-l);
+}
+
+.logo {
+  display: block;
+}
+
+.primary,
+.secondary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2xs);
+}
+
+.secondary {
+  margin-top: auto;
+  padding-top: var(--ds-space-s);
+  border-top: 1px solid var(--ds-separator);
+}
+
+.navLink {
+  display: block;
+  border-radius: var(--ds-radius-control);
+}
+
+/* Rows are concentric with the sidebar: its radius minus the padding around them */
+.item {
+  justify-content: flex-start;
+  border-radius: calc(var(--ds-radius-sheet) - var(--ds-space-s));
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+
+  &:hover {
+    background-color: var(--ds-fill-quaternary);
+  }
+}
+
+.itemActive,
+.itemActive:hover {
+  color: var(--ds-color-accent);
+}
+
+.label {
+  font: var(--ds-font-headline);
+  font-weight: 500;
+  color: var(--ds-label);
+}
+
+.itemActive .label {
+  font-weight: 600;
+  color: var(--ds-color-accent);
+}
+
+/* Icon rail */
+@media (width <= 1100px) {
+  .sidebar {
+    align-items: center;
+    width: var(--ds-rail-width);
+    padding-inline: var(--ds-space-xs);
+  }
+
+  .logoLink {
+    display: none;
+  }
+
+  .label {
+    display: none;
+  }
+
+  .primary {
+    margin-top: var(--ds-space-xs);
+  }
+
+  .secondary {
+    align-items: center;
+    align-self: stretch;
+  }
+
+  /* Doubled to win over the width VKUI gives a stretched button */
+  .navLink,
+  .item.item {
+    width: 52px;
+    min-width: 0;
+    padding-inline: 0;
+  }
+
+  .item.item {
+    justify-content: center;
+  }
+}
+
+/* Tab bar */
+@media (width <= 767px) {
+  .sidebar {
+    top: auto;
+    right: var(--ds-edge-gap);
+
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+
+    width: auto;
+    height: var(--ds-tab-bar-height);
+    padding: var(--ds-space-xs);
+
+    border-radius: var(--ds-radius-pill);
+  }
+
+  .logoLink {
+    display: none;
+  }
+
+  .primary,
+  .secondary {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .secondary {
+    align-self: auto;
+
+    margin-top: 0;
+    padding-top: 0;
+    padding-left: var(--ds-space-2xs);
+
+    border-top: 0;
+    border-left: 1px solid var(--ds-separator);
+  }
+
+  .primary {
+    margin-top: 0;
+  }
+
+  .navLink,
+  .item.item {
+    width: 52px;
+    height: 52px;
+  }
+
+  .item.item {
+    border-radius: var(--ds-radius-pill);
+  }
+}

@@ -3,7 +3,7 @@ import { Icon20HelpOutline } from '@vkontakte/icons'
 import { Button, Card, Div, Flex, Headline, Separator, Tooltip } from '@vkontakte/vkui'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
-import { glassClassName } from '@/components/lib/glass-surface'
+import { sectionClassName } from '@/components/lib/glass-surface'
 
 import styles from './content-card.module.css'
 
@@ -38,12 +38,12 @@ export const ContentCard = ({
   isAfterButtonDisabled = false,
   isAfterButtonLoading = false,
 }: ContentCardProps) => (
-  <Card className={cn(styles.contentCard, glassClassName({ variant: 'subtle' }), className)} mode='tint'>
+  <Card className={cn(styles.contentCard, sectionClassName(), className)} mode='tint'>
     <Div className={styles.cardContainer}>
       <Flex align='center' className={styles.cardHeader} justify='space-between' noWrap>
         <Flex align='center' noWrap>
           {before}
-          <Headline className={styles.cardTitle} level='1'>
+          <Headline className={styles.cardTitle} level='1' weight='2'>
             {title}
           </Headline>
         </Flex>

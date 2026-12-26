@@ -630,5 +630,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}} сағ {{minutes}} мин",
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} сағ",
-  "hours": "сағат"
+  "hours": "сағат",
+  "Table": "Кесте",
+  "Cards": "Карточкалар",
+  "View": "Көрініс"
 }

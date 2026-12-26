@@ -15,16 +15,18 @@ import {
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
 import { TableWithStickyHeader } from '@/components/lib/table-with-sticky-header'
+import { sectionClassName } from '@/components/lib/glass-surface'
 
 import { resolveTableFilterValue } from '@/lib/utils/resolve-table-filter-value.util'
 import { deviceTableState } from '@/store/device-table-state'
 import { useDebounce } from '@/lib/hooks/use-debounce.hook'
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
-import { DEFAULT_COLUMN_ORDER, ROW_HEIGHT } from './constants'
+import { DEFAULT_COLUMN_ORDER, DEVICE_TABLE_STICKY_OFFSET, ROW_HEIGHT } from './constants'
 
 import { DEVICE_COLUMNS } from './columns'
 import { TableBody } from './table-body'
+import { DeviceCards } from './device-cards'
 import { fuzzyFilter } from './helpers'
 
 import styles from './device-table.module.css'
@@ -102,51 +104,57 @@ export const DeviceTable = observer(() => {
     deviceTableState.setFilteredDeviceCount(rows.length)
   }, [rows.length])
 
+  const isCardView = deviceTableState.view === 'cards'
+  const hasRows = (devicesQueryResult.isSuccess || devicesQueryResult.isLoading) && rows.length > 0
+
   return (
-    <div className={styles.tableWrapper}>
-      <TableWithStickyHeader
-        className={styles.table}
-        offsetTop={45}
-        tableHeight={`${rows.length * ROW_HEIGHT + ROW_HEIGHT}px`}
-      >
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th
-                  key={header.id}
-                  role='button'
-                  className={cn({
-                    [styles.asc]: header.column.getIsSorted() === 'asc',
-                    [styles.desc]: header.column.getIsSorted() === 'desc',
-                    [styles.activeSort]: header.column.getIsSorted(),
-                  })}
-                  style={{
-                    width: `${header.column.getSize()}px`,
-                  }}
-                  title={
-                    header.column.getCanSort()
-                      ? header.column.getNextSortingOrder() === 'asc'
-                        ? 'Sort ascending'
-                        : header.column.getNextSortingOrder() === 'desc'
-                          ? 'Sort descending'
-                          : 'Clear sort'
-                      : undefined
-                  }
-                  onClick={header.column.getToggleSortingHandler()}
-                >
-                  {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <ConditionalRender
-          conditions={[(devicesQueryResult.isSuccess || devicesQueryResult.isLoading) && rows.length > 0]}
+    <div className={cn(isCardView ? styles.cardsWrapper : [styles.tableWrapper, sectionClassName()])}>
+      <ConditionalRender conditions={[isCardView, hasRows]}>
+        <DeviceCards headers={table.getFlatHeaders()} rows={rows} />
+      </ConditionalRender>
+      <ConditionalRender conditions={[!isCardView]}>
+        <TableWithStickyHeader
+          className={styles.table}
+          offsetTop={DEVICE_TABLE_STICKY_OFFSET}
+          tableHeight={`${rows.length * ROW_HEIGHT + ROW_HEIGHT}px`}
         >
-          <TableBody isDataLoaded={devicesQueryResult.isSuccess} rows={rows} />
-        </ConditionalRender>
-      </TableWithStickyHeader>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <th
+                    key={header.id}
+                    role='button'
+                    className={cn({
+                      [styles.asc]: header.column.getIsSorted() === 'asc',
+                      [styles.desc]: header.column.getIsSorted() === 'desc',
+                      [styles.activeSort]: header.column.getIsSorted(),
+                    })}
+                    style={{
+                      width: `${header.column.getSize()}px`,
+                    }}
+                    title={
+                      header.column.getCanSort()
+                        ? header.column.getNextSortingOrder() === 'asc'
+                          ? 'Sort ascending'
+                          : header.column.getNextSortingOrder() === 'desc'
+                            ? 'Sort descending'
+                            : 'Clear sort'
+                        : undefined
+                    }
+                    onClick={header.column.getToggleSortingHandler()}
+                  >
+                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <ConditionalRender conditions={[hasRows]}>
+            <TableBody isDataLoaded={devicesQueryResult.isSuccess} rows={rows} />
+          </ConditionalRender>
+        </TableWithStickyHeader>
+      </ConditionalRender>
       <ConditionalRender
         conditions={[devicesQueryResult.isSuccess && rows.length === 0 && !devicesQueryResult.isLoading]}
       >

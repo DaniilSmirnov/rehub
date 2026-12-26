@@ -6,12 +6,12 @@ import type { ReactNode } from 'react'
 import type { GlassOptions } from './glass-class-name'
 
 type GlassSurfaceProps = GlassOptions & {
-  as?: 'div' | 'section' | 'header' | 'nav' | 'aside' | 'article'
+  as?: 'div' | 'section' | 'header' | 'nav' | 'aside'
   className?: string
   children?: ReactNode
 }
 
-/** A surface of the liquid glass material. Use `subtle` for a surface that already sits on glass */
+/** A surface of Liquid Glass, for the navigation layer: a bar, a menu, a floating panel */
 export const GlassSurface = ({ as = 'div', className, children, ...options }: GlassSurfaceProps) => {
   const Tag = as
 

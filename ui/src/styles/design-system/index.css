@@ -1,5 +1,6 @@
-/* Entry point of the liquid glass design system. See README.md in this folder */
+/* Entry point of the design system. See README.md in this folder */
 @import './tokens.css';
 @import './vkui-theme.css';
 @import './backdrop.css';
+@import './content.css';
 @import './glass.css';

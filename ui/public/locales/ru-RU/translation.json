@@ -668,5 +668,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}} ч {{minutes}} мин",
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} ч",
-  "hours": "часы"
+  "hours": "часы",
+  "Table": "Таблица",
+  "Cards": "Карточки",
+  "View": "Вид"
 }

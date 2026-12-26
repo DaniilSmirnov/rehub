@@ -664,5 +664,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}}小时{{minutes}}分钟",
   "{{minutes}}m": "{{minutes}}分钟",
   "{{hours}}h": "{{hours}}小时",
-  "hours": "小时"
+  "hours": "小时",
+  "Table": "表格",
+  "Cards": "卡片",
+  "View": "视图"
 }

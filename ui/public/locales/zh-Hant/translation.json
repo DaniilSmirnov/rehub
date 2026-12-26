@@ -609,5 +609,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}}小時{{minutes}}分鐘",
   "{{minutes}}m": "{{minutes}}分鐘",
   "{{hours}}h": "{{hours}}小時",
-  "hours": "小時"
+  "hours": "小時",
+  "Table": "表格",
+  "Cards": "卡片",
+  "View": "檢視"
 }

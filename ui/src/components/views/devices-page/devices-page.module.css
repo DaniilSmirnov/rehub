@@ -1,11 +1,60 @@
 .devicesPage {
-  padding: 0 var(--ds-header-gap) var(--ds-space-l);
-
-  @media (width <= 767px) {
-    padding: 0;
-  }
+  padding-bottom: var(--ds-space-l);
 }
 
-.displayedDevices {
-  margin: 0 15px 0 0;
+.pageHeader {
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: baseline;
+  margin: var(--ds-space-m) var(--ds-space-xs) var(--ds-space-xs);
+}
+
+.counter {
+  font: var(--ds-font-title);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-label-tertiary);
+}
+
+/* Sticks under the top edge; .dsScrollEdge fades the list out beneath it */
+.toolbar {
+  position: sticky;
+  z-index: var(--table-z-index);
+  top: var(--ds-edge-gap);
+
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: center;
+
+  height: var(--ds-toolbar-height);
+  margin-bottom: var(--ds-space-s);
+}
+
+.search {
+  flex: 0 1 420px;
+  min-width: 0;
+  padding: 4px;
+}
+
+.toolbarEnd {
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: center;
+  margin-left: auto;
+}
+
+@media (width <= 767px) {
+  .toolbar {
+    position: static;
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .toolbarEnd {
+    gap: var(--ds-space-xs);
+    margin-left: 0;
+  }
 }

@@ -8,29 +8,133 @@
     padding: 5px;
   }
 
-  /* Tabs as segments of glass: the selected one is a tinted drop, with no underline */
+  /* A segmented control: a filled track with the selected segment raised on it, and no underline */
+  :global([role='tablist']) {
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px;
+
+    background: var(--ds-fill-tertiary);
+    border-radius: var(--ds-radius-pill);
+  }
+
   :global([role='tab']) {
     border-radius: var(--ds-radius-pill);
     transition:
       background-color var(--ds-duration-fast) var(--ds-ease-out),
-      color var(--ds-duration-fast) var(--ds-ease-out);
+      box-shadow var(--ds-duration-fast) var(--ds-ease-out);
   }
 
-  :global([role='tab']:hover) {
-    background: var(--ds-surface-inset);
-  }
-
-  /* VKUI draws the selected tab's underline as its only aria-hidden child */
   :global([role='tab'] > [aria-hidden='true'][data-selected]) {
     display: none;
   }
 
   :global([role='tab'][aria-selected='true']) {
-    color: var(--ds-color-accent);
-    background: var(--ds-color-accent-tint);
+    color: var(--ds-label);
+    background: var(--ds-section-bg-raised);
+    box-shadow:
+      0 3px 8px rgb(0 0 0 / 12%),
+      0 1px 1px rgb(0 0 0 / 4%);
   }
 }
 
-.glassPanel {
-  overflow: hidden;
+/* Sections beside the content */
+.vertical {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--ds-space-m);
+  align-items: start;
+}
+
+.sectionList {
+  position: sticky;
+  top: var(--ds-edge-gap);
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  padding: var(--ds-space-xs);
+}
+
+/* Rows are concentric with their section: its radius minus the padding around them */
+.sectionItem {
+  cursor: pointer;
+
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: center;
+
+  min-height: 44px;
+  padding: 0 var(--ds-space-s);
+
+  font: var(--ds-font-body);
+  color: var(--ds-label);
+  text-align: left;
+
+  background: none;
+  border: 0;
+  border-radius: calc(var(--ds-radius-section) - var(--ds-space-xs));
+
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+
+  &:hover {
+    background: var(--ds-fill-quaternary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ds-color-accent);
+    outline-offset: -2px;
+  }
+
+  &[aria-selected='true'] {
+    font-weight: 600;
+    color: var(--ds-label-on-accent);
+    background: var(--ds-color-accent);
+  }
+}
+
+.sectionIcon {
+  display: inline-flex;
+  color: var(--ds-color-accent);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.sectionItem[aria-selected='true'] .sectionIcon {
+  color: inherit;
+}
+
+.sectionTitle {
+  flex: 1;
+}
+
+.sectionStatus {
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
+}
+
+.verticalContent {
+  min-width: 0;
+}
+
+@media (width <= 900px) {
+  .vertical {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sectionList {
+    position: static;
+    overflow-x: auto;
+    flex-direction: row;
+    border-radius: var(--ds-radius-pill);
+  }
+
+  .sectionItem {
+    flex-shrink: 0;
+    min-height: 36px;
+    border-radius: var(--ds-radius-pill);
+  }
 }

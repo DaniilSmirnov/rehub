@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Group, HorizontalScroll, PanelHeader, Tabs, TabsItem } from '@vkontakte/vkui'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
-import { glassClassName } from '@/components/lib/glass-surface'
+import { sectionClassName } from '@/components/lib/glass-surface'
 
 import { isSamePath } from '@/lib/utils/is-same-path.util'
 
@@ -18,8 +18,11 @@ type CommonTabsPanelProps<T> = {
   className?: string
   routeSync?: T
   mode?: 'plain' | 'card'
-  /** Puts the tabs and their content on one sheet of glass: for a top-level panel, not one nested in glass */
-  glass?: boolean
+  /**
+   * `horizontal`: a segmented control above the content.
+   * `vertical`: a list of sections beside the content, as in a settings app; a scrolling row on a phone.
+   */
+  orientation?: 'horizontal' | 'vertical'
 }
 
 type TabsPanelProps<T> = T extends false
@@ -33,7 +36,7 @@ export const TabsPanel = <T extends boolean = false>({
   className,
   routeSync,
   mode = 'card',
-  glass = false,
+  orientation = 'horizontal',
 }: TabsPanelProps<T>) => {
   const { t } = useTranslation()
   const { pathname } = useLocation()
@@ -70,9 +73,51 @@ export const TabsPanel = <T extends boolean = false>({
   // A route tab id may be encoded differently from the URL a user opened, e.g. `127.0.0.1:5555` in a link
   const isSelected = (tabId: string) => (routeSync ? isSamePath(tabId, pathname) : tabId === selectedTabId)
 
+  const panels = content.map((tab) => (
+    <ConditionalRender key={tab.id} conditions={[isSelected(tab.id), !tab.disabled]}>
+      <Group
+        aria-controls={tab.ariaControls}
+        aria-labelledby={tab.id}
+        id={tab.ariaControls}
+        mode={orientation === 'vertical' ? 'plain' : mode}
+        role='tabpanel'
+        separator='hide'
+      >
+        {tab.content}
+      </Group>
+    </ConditionalRender>
+  ))
+
+  if (orientation === 'vertical') {
+    return (
+      <div className={cn(styles.vertical, className)}>
+        <div aria-orientation='vertical' className={cn(styles.sectionList, sectionClassName())} role='tablist'>
+          {content.map((tab) => (
+            <ConditionalRender key={tab.id} conditions={[!tab.disabled]}>
+              <button
+                aria-controls={tab.ariaControls}
+                aria-selected={isSelected(tab.id)}
+                className={styles.sectionItem}
+                id={tab.id}
+                role='tab'
+                type='button'
+                onClick={() => onTabClick(tab.id)}
+              >
+                <span className={styles.sectionIcon}>{tab.before}</span>
+                <span className={styles.sectionTitle}>{t(tab.title)}</span>
+                {tab.status !== undefined && <span className={styles.sectionStatus}>{tab.status}</span>}
+              </button>
+            </ConditionalRender>
+          ))}
+        </div>
+        <div className={styles.verticalContent}>{panels}</div>
+      </div>
+    )
+  }
+
   return (
-    <div className={cn({ [styles.glassPanel]: glass }, glass && glassClassName())}>
-      <PanelHeader className={cn(styles.tabsPanel, className)} transparent={glass || mode === 'plain'}>
+    <>
+      <PanelHeader className={cn(styles.tabsPanel, className)} transparent>
         <Tabs getRootRef={tabsRef} layoutFillMode='shrinked' withScrollToSelectedTab>
           <HorizontalScroll arrowSize='m'>
             {content.map((tab) => (
@@ -94,20 +139,7 @@ export const TabsPanel = <T extends boolean = false>({
           </HorizontalScroll>
         </Tabs>
       </PanelHeader>
-      {content.map((tab) => (
-        <ConditionalRender key={tab.id} conditions={[isSelected(tab.id), !tab.disabled]}>
-          <Group
-            aria-controls={tab.ariaControls}
-            aria-labelledby={tab.id}
-            id={tab.ariaControls}
-            mode={glass ? 'plain' : mode}
-            role='tabpanel'
-            separator='hide'
-          >
-            {tab.content}
-          </Group>
-        </ConditionalRender>
-      ))}
-    </div>
+      {panels}
+    </>
   )
 }

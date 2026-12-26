@@ -1,6 +1,10 @@
 .tableWrapper {
   overflow: auto hidden;
-  padding: 12px;
+  padding: var(--ds-space-s);
+}
+
+.cardsWrapper {
+  min-width: 0;
 }
 
 .table {
@@ -36,7 +40,7 @@
   /* The header row is an inset band of the glass with rounded ends */
   thead th {
     padding-right: 25px;
-    background-color: var(--ds-surface-inset);
+    background-color: var(--ds-fill-quaternary);
 
     &::before {
       content: '';
@@ -75,11 +79,13 @@
     }
 
     &:first-child {
-      border-radius: var(--ds-radius-s) 0 0 var(--ds-radius-s);
+      border-radius: calc(var(--ds-radius-section) - var(--ds-space-s)) 0 0
+        calc(var(--ds-radius-section) - var(--ds-space-s));
     }
 
     &:last-child {
-      border-radius: 0 var(--ds-radius-s) var(--ds-radius-s) 0;
+      border-radius: 0 calc(var(--ds-radius-section) - var(--ds-space-s))
+        calc(var(--ds-radius-section) - var(--ds-space-s)) 0;
     }
   }
 
@@ -112,7 +118,7 @@
     }
 
     &:hover {
-      background-color: var(--ds-surface-inset);
+      background-color: var(--ds-fill-quaternary);
     }
   }
 

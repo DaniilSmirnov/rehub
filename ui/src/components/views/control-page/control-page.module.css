@@ -41,7 +41,7 @@
 
     > :first-child {
       flex: none;
-      height: calc(100dvh - var(--ds-header-offset));
+      height: calc(100dvh - var(--ds-tab-bar-height) - 3 * var(--ds-edge-gap));
     }
 
     :global(.gutter) {

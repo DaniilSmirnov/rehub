@@ -1,37 +1,41 @@
 /*
- * Liquid glass material, as global utility classes: VKUI components take a className, not a CSS module.
+ * Liquid Glass: the material of the navigation layer only (sidebar, tab bar, toolbars, menus, popovers, sheets).
+ * Global utility classes, because VKUI components take a className, not a CSS module.
  * The React wrapper is components/lib/glass-surface, which composes these same classes.
  *
- *   dsGlass             the regular material: panels, cards, the header
- *   dsGlassStrong       thicker, for floating layers over content: modals, popovers, menus
- *   dsGlassSubtle       thin and without its own blur, for a surface that already sits on glass
- *   dsGlassInteractive  reacts to hover and press, for a tile or a chip that is a control
- *   dsGlassPill         fully rounded ends
+ *   dsGlass             the regular variant: blurs and lifts what is behind it, for anything with text
+ *   dsGlassClear        the clear variant: only over media, such as a device screen
+ *   dsGlassPill         fully rounded ends: tab bar, toolbar groups
+ *   dsGlassSelection    the selected item on glass: a brighter lens under it
+ *   dsScrollEdge        the scroll edge effect under a sticky bar: content fades and blurs beneath it
  *
- * Glass is never stacked on glass with blur: a nested surface uses dsGlassSubtle.
+ * Rules: never on content, never glass on glass, sparingly.
  */
 
-:where(.dsGlass, .dsGlassStrong, .dsGlassSubtle) {
+:where(.dsGlass, .dsGlassClear) {
   isolation: isolate;
   position: relative;
-  border-radius: var(--ds-radius-l);
+  border-radius: var(--ds-radius-sheet);
 }
 
 .dsGlass,
-.dsGlassStrong,
-.dsGlassSubtle {
-  background: radial-gradient(120% 90% at 0% 0%, var(--ds-glass-sheen), transparent 55%), var(--ds-glass-tint);
-  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate));
+.dsGlassClear {
+  background: var(--ds-glass-regular);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate)) brightness(var(--ds-glass-brightness));
   box-shadow:
-    var(--ds-glass-inner-highlight),
-    0 0 0 1px var(--ds-glass-hairline),
+    var(--ds-glass-specular),
+    0 0 0 0.5px var(--ds-glass-hairline),
     var(--ds-glass-shadow);
 }
 
-/* The rim: a gradient border that is bright where light hits the sheet and fades along its sides */
+.dsGlassClear {
+  background: var(--ds-glass-clear);
+  backdrop-filter: blur(6px) saturate(var(--ds-glass-saturate));
+}
+
+/* The rim: light catches the edge of the sheet at the top left and bottom right */
 .dsGlass::after,
-.dsGlassStrong::after,
-.dsGlassSubtle::after {
+.dsGlassClear::after {
   pointer-events: none;
   content: '';
 
@@ -42,11 +46,11 @@
   padding: 1px;
 
   background: linear-gradient(
-    150deg,
+    135deg,
     var(--ds-glass-rim-light) 0%,
-    var(--ds-glass-rim-mid) 28%,
-    var(--ds-glass-rim-dark) 55%,
-    var(--ds-glass-rim-mid) 85%,
+    var(--ds-glass-rim-mid) 22%,
+    var(--ds-glass-rim-dark) 50%,
+    var(--ds-glass-rim-mid) 78%,
     var(--ds-glass-rim-light) 100%
   );
   border-radius: inherit;
@@ -56,81 +60,60 @@
     linear-gradient(#000 0 0);
 }
 
-.dsGlassStrong {
-  background: radial-gradient(120% 90% at 0% 0%, var(--ds-glass-sheen), transparent 55%), var(--ds-glass-tint-strong);
-  backdrop-filter: blur(var(--ds-glass-blur-strong)) saturate(var(--ds-glass-saturate));
-  box-shadow:
-    var(--ds-glass-inner-highlight),
-    0 0 0 1px var(--ds-glass-hairline),
-    var(--ds-glass-shadow-raised);
-}
-
-.dsGlassSubtle {
-  background: var(--ds-glass-tint-subtle);
-  backdrop-filter: none;
-  box-shadow:
-    var(--ds-glass-inner-highlight),
-    0 0 0 1px var(--ds-glass-hairline);
-}
-
 .dsGlassPill {
   border-radius: var(--ds-radius-pill);
 }
 
-.dsGlassInteractive {
-  cursor: pointer;
-  transition:
-    background-color var(--ds-duration-fast) var(--ds-ease-out),
-    box-shadow var(--ds-duration-base) var(--ds-ease-out),
-    transform var(--ds-duration-base) var(--ds-ease-spring);
+.dsGlassSelection {
+  background: var(--ds-glass-selection);
+  box-shadow: var(--ds-glass-selection-shadow);
+}
 
-  &:hover {
-    background-color: var(--ds-glass-tint-hover);
-    box-shadow:
-      var(--ds-glass-inner-highlight),
-      0 0 0 1px var(--ds-glass-hairline),
-      var(--ds-glass-shadow-raised);
-  }
+/* Pairs with a sticky bar: a band above the content that fades it out as it scrolls under the bar */
+.dsScrollEdge {
+  position: relative;
 
-  &:active {
-    transform: scale(0.98);
-    background-color: var(--ds-glass-tint-pressed);
+  &::before {
+    pointer-events: none;
+    content: '';
+
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--ds-edge-gap)) calc(-1 * var(--ds-edge-gap)) -18px;
+
+    background: linear-gradient(to bottom, var(--ds-content-bg) 35%, transparent);
+    backdrop-filter: blur(6px);
+
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
   }
 }
 
-/* A browser without backdrop-filter, or a person who asked for less transparency, gets solid surfaces */
+/* Without backdrop-filter, or for a person who asked for less transparency or more contrast: solid bars */
 @supports not (backdrop-filter: blur(1px)) {
   .dsGlass,
-  .dsGlassStrong {
-    background: var(--ds-surface-opaque);
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .dsGlass,
-  .dsGlassStrong,
-  .dsGlassSubtle {
-    background: var(--ds-surface-opaque);
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
+    backdrop-filter: none;
+  }
+
+  .dsScrollEdge::before {
+    background: var(--ds-content-bg);
     backdrop-filter: none;
   }
 }
 
 @media (prefers-contrast: more) {
   .dsGlass,
-  .dsGlassStrong,
-  .dsGlassSubtle {
-    background: var(--ds-surface-opaque);
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
     backdrop-filter: none;
-    box-shadow: 0 0 0 1px var(--vkui--color_text_secondary);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dsGlassInteractive {
-    transition: none;
-
-    &:active {
-      transform: none;
-    }
+    box-shadow: 0 0 0 1px var(--ds-label-secondary);
   }
 }

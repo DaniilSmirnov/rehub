@@ -1,6 +1,7 @@
 .searchDevice {
   .search {
-    min-width: 325px;
+    width: 100%;
+    min-width: 0;
   }
 
   input::-webkit-calendar-picker-indicator {

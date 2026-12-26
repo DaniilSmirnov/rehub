@@ -631,5 +631,8 @@
   "{{hours}}h {{minutes}}m": "{{hours}} сәг {{minutes}} мин",
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} сәг",
-  "hours": "сәгать"
+  "hours": "сәгать",
+  "Table": "Таблица",
+  "Cards": "Карточкалар",
+  "View": "Күренеш"
 }

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { Div, IconButton, Input } from '@vkontakte/vkui'
-import { Icon16Clear } from '@vkontakte/icons'
+import { IconButton, Input } from '@vkontakte/vkui'
+import { Icon16Clear, Icon20Search } from '@vkontakte/icons'
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
 
@@ -28,8 +28,9 @@ export const SearchDevice = observer(() => {
   }
 
   return (
-    <Div className={styles.searchDevice}>
+    <div className={styles.searchDevice}>
       <Input
+        before={<Icon20Search />}
         className={styles.search}
         getRef={textInput}
         list='columns-list'
@@ -52,6 +53,6 @@ export const SearchDevice = observer(() => {
           </option>
         ))}
       </datalist>
-    </Div>
+    </div>
   )
 })

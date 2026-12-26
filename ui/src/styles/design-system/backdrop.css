@@ -1,10 +1,15 @@
 /*
- * The page backdrop. Glass shows what is behind it, so the page gets soft colour fields to refract.
- * It is fixed to the viewport: scrolling moves the glass over it, never the colour itself.
+ * The app background: the grouped background of the content layer, with a faint ambient tint
+ * so the floating glass has some colour to pick up. Content itself never sits on glass.
  */
 
 html {
-  background-color: var(--ds-backdrop-base);
+  background-color: var(--ds-content-bg);
+}
+
+body {
+  font-family: var(--ds-font-family);
+  -webkit-font-smoothing: antialiased;
 }
 
 body::before {
@@ -16,8 +21,7 @@ body::before {
   inset: 0;
 
   background:
-    radial-gradient(60vmax 45vmax at 8% 4%, var(--ds-backdrop-blob-blue), transparent 70%),
-    radial-gradient(50vmax 40vmax at 96% 8%, var(--ds-backdrop-blob-orange), transparent 70%),
-    radial-gradient(55vmax 45vmax at 78% 98%, var(--ds-backdrop-blob-violet), transparent 70%),
-    radial-gradient(45vmax 35vmax at 12% 92%, var(--ds-backdrop-blob-teal), transparent 70%), var(--ds-backdrop-base);
+    radial-gradient(50vmax 40vmax at 0% 0%, var(--ds-ambient-a), transparent 70%),
+    radial-gradient(45vmax 40vmax at 100% 100%, var(--ds-ambient-b), transparent 70%),
+    radial-gradient(40vmax 30vmax at 100% 0%, var(--ds-ambient-c), transparent 70%), var(--ds-content-bg);
 }

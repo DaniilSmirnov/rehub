@@ -1,22 +1,13 @@
-/* A tinted strip of glass right under the floating header */
+/* An announcement banner at the top of the content: a tinted section, not glass */
 .marquee {
-  position: absolute;
-  top: var(--ds-header-offset);
-  right: var(--ds-header-gap);
-  left: var(--ds-header-gap);
-
   overflow: hidden;
   display: flex;
   flex-direction: row;
 
   height: var(--marquee-height);
+  margin-bottom: var(--ds-space-m);
 
-  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate));
-  border-radius: var(--ds-radius-pill);
-  box-shadow:
-    var(--ds-glass-inner-highlight),
-    0 0 0 1px var(--ds-glass-hairline),
-    var(--ds-glass-shadow);
+  border-radius: var(--ds-radius-section);
 }
 
 .text {
@@ -28,6 +19,9 @@
   align-items: center;
 
   min-width: 100%;
+  padding-inline: var(--ds-space-l);
+
+  font: var(--ds-font-headline);
 
   animation: scroll 20s linear 0s infinite;
   animation-delay: 0.3s;
@@ -44,17 +38,22 @@
 }
 
 .information {
-  background: color-mix(in srgb, var(--ds-color-info) 82%, transparent);
+  color: var(--ds-color-info);
+  background: color-mix(in srgb, var(--ds-color-info) 14%, var(--ds-section-bg));
 }
 
 .critical {
-  background: color-mix(in srgb, var(--ds-color-negative) 82%, transparent);
+  color: var(--ds-color-negative);
+  background: color-mix(in srgb, var(--ds-color-negative) 14%, var(--ds-section-bg));
 }
 
 .warning {
-  background: color-mix(in srgb, var(--ds-color-warning) 82%, transparent);
+  color: var(--ds-color-warning);
+  background: color-mix(in srgb, var(--ds-color-warning) 16%, var(--ds-section-bg));
 }
 
-.lightColor {
-  color: #fff;
+@media (prefers-reduced-motion: reduce) {
+  .text {
+    animation: none;
+  }
 }

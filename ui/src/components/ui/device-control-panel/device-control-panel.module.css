@@ -1,4 +1,4 @@
 .deviceControlPanel {
   overflow: auto;
-  padding: 0 var(--ds-header-gap) var(--ds-header-gap);
+  padding: 0 0 0 var(--ds-space-s);
 }

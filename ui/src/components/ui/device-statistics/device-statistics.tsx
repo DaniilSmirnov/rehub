@@ -21,28 +21,28 @@ export const DeviceStatistics = observer(() => {
         className={styles.deviceStatistics}
         color='var(--vkui--color_accent_azure)'
         icon={StatisticCardIcon.DEVICES_OUTLINE}
-        text={t('Total Devices').toUpperCase()}
+        text={t('Total Devices')}
         value={deviceListStore.totalNumberDevices}
       />
       <StatisticCard
         appearance='accent-green'
         className={styles.deviceStatistics}
         icon={StatisticCardIcon.CHECK_CIRCLE_DEVICE_OUTLINE}
-        text={t('Usable Devices').toUpperCase()}
+        text={t('Usable Devices')}
         value={deviceListStore.usableDevicesCount}
       />
       <StatisticCard
         className={styles.deviceStatistics}
         color='var(--vkui--color_accent_violet)'
         icon={StatisticCardIcon.USERS_OUTLINE}
-        text={t('Busy Devices').toUpperCase()}
+        text={t('Busy Devices')}
         value={deviceListStore.busyDevicesCount}
       />
       <StatisticCard
         appearance='neutral'
         className={styles.deviceStatistics}
         icon={StatisticCardIcon.USER_CIRCLE_OUTLINE}
-        text={profileQueryResult.data?.name?.toUpperCase()}
+        text={profileQueryResult.data?.name}
         value={deviceListStore.usingDevicesCount}
       />
     </div>

@@ -8,7 +8,7 @@ import { ErrorBoundary } from 'react-error-boundary'
 import { useInjection } from 'inversify-react'
 
 import { ErrorFallback } from '@/components/lib/error-fallback'
-import { glassClassName } from '@/components/lib/glass-surface'
+import { sectionClassName } from '@/components/lib/glass-surface'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 import { useDevicePictureInPicture } from '@/lib/hooks/use-device-picture-in-picture.hook'
@@ -36,7 +36,7 @@ export const Device = observer(() => {
   }, [])
 
   return (
-    <Flex className={cn(styles.device, glassClassName())} direction='column' noWrap>
+    <Flex className={cn(styles.device, sectionClassName())} direction='column' noWrap>
       <ErrorBoundary FallbackComponent={ErrorFallback}>
         {pip.error && (
           <div className={styles.pipError} role='alert'>

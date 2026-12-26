@@ -3,7 +3,7 @@
   width: fit-content;
   min-width: 450px;
   padding: 0;
-  border-radius: var(--ds-radius-xl);
+  border-radius: var(--ds-radius-sheet);
 
   > :first-child {
     background: transparent;

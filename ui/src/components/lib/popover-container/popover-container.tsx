@@ -62,11 +62,7 @@ export const PopoverContainer = ({ children, content, className }: PopoverContai
   return (
     <div className={styles.popoverContainer}>
       <ConditionalRender conditions={[isMenuOpen]}>
-        <Card
-          className={cn(styles.menu, glassClassName({ variant: 'strong' }), className)}
-          getRootRef={cardRef}
-          mode='shadow'
-        >
+        <Card className={cn(styles.menu, glassClassName(), className)} getRootRef={cardRef} mode='shadow'>
           {content(() => setIsMenuOpen(false))}
         </Card>
       </ConditionalRender>

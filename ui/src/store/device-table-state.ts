@@ -5,14 +5,25 @@ import { COLUMN_VISIBILITY_DEFAULT } from '@/components/ui/device-table/constant
 
 import type { VisibilityState } from '@tanstack/react-table'
 
+export type DeviceListView = 'table' | 'cards'
+
 class DeviceTableState {
   globalFilter = ''
+  view: DeviceListView = 'table'
   filteredDeviceCount = 0
   columnVisibility: VisibilityState = COLUMN_VISIBILITY_DEFAULT
 
   constructor() {
     makeAutoObservable(this)
-    makePersistable(this, { name: 'columnVisibility', properties: ['columnVisibility'], storage: window.localStorage })
+    makePersistable(this, {
+      name: 'columnVisibility',
+      properties: ['columnVisibility', 'view'],
+      storage: window.localStorage,
+    })
+  }
+
+  setView(view: DeviceListView): void {
+    this.view = view
   }
 
   setGlobalFilter(filter: string): void {

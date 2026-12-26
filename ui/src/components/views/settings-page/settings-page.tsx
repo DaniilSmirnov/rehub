@@ -1,8 +1,20 @@
+import cn from 'classnames'
 import { useMemo } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
 import { Panel, View } from '@vkontakte/vkui'
+import {
+  Icon24GearOutline,
+  Icon24KeyOutline,
+  Icon24BriefcaseOutline,
+  Icon24Users3Outline,
+  Icon24SmartphoneOutline,
+  Icon24UserOutline,
+  Icon24ComputerOutline,
+  Icon24StatisticsOutline,
+  Icon24HistoryBackwardOutline,
+} from '@vkontakte/icons'
 
 import { TabsPanel } from '@/components/lib/tabs-panel'
 import { GeneralTab } from '@/components/ui/settings-tabs/general-tab'
@@ -43,24 +55,28 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsRoute(),
         title: t('General'),
+        before: <Icon24GearOutline />,
         ariaControls: 'tab-content-general',
         content: <GeneralTab />,
       },
       {
         id: getSettingsKeysRoute(),
         title: t('Keys'),
+        before: <Icon24KeyOutline />,
         ariaControls: 'tab-content-keys',
         content: <KeysTab />,
       },
       {
         id: getSettingsGroupsRoute(),
         title: t('Groups'),
+        before: <Icon24BriefcaseOutline />,
         ariaControls: 'tab-content-groups',
         content: <GroupsTab />,
       },
       {
         id: getSettingsTeamsRoute(),
         title: t('Teams'),
+        before: <Icon24Users3Outline />,
         ariaControls: 'tab-content-teams',
         disabled: !isAdmin,
         content: <TeamsTab />,
@@ -68,6 +84,7 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsDevicesRoute(),
         title: t('Devices'),
+        before: <Icon24SmartphoneOutline />,
         ariaControls: 'tab-content-devices',
         disabled: !isAdmin,
         content: <DevicesTab />,
@@ -75,6 +92,7 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsUsersRoute(),
         title: t('Users'),
+        before: <Icon24UserOutline />,
         ariaControls: 'tab-content-users',
         disabled: !isAdmin,
         content: <UsersTab />,
@@ -82,6 +100,7 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsShellRoute(),
         title: t('Shell'),
+        before: <Icon24ComputerOutline />,
         ariaControls: 'tab-content-shell',
         disabled: !isAdmin,
         content: <ShellTab />,
@@ -89,6 +108,7 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsStatisticsRoute(),
         title: t('Statistics'),
+        before: <Icon24StatisticsOutline />,
         ariaControls: 'tab-content-statistics',
         disabled: !isAdmin,
         content: <StatisticsTab />,
@@ -96,6 +116,7 @@ export const SettingsPage = observer(() => {
       {
         id: getSettingsActivityRoute(),
         title: t('Activity'),
+        before: <Icon24HistoryBackwardOutline />,
         ariaControls: 'tab-content-activity',
         disabled: !isAdmin,
         content: <ActivityTab />,
@@ -107,7 +128,8 @@ export const SettingsPage = observer(() => {
   return (
     <View activePanel='settings'>
       <Panel className={styles.settingsPageWrapper} id='settings'>
-        <TabsPanel content={tabsContent} glass routeSync />
+        <h1 className={cn('dsLargeTitle', styles.title)}>{t('Settings')}</h1>
+        <TabsPanel content={tabsContent} orientation='vertical' routeSync />
       </Panel>
     </View>
   )
