@@ -14,6 +14,7 @@ import {
 } from '@vkontakte/icons'
 
 import { WarningModal } from '@/components/ui/modals'
+import { DeviceAdminLink } from '@/components/ui/device-admin-link'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 import { DeviceAudioControl } from '@/components/ui/device-audio-control/device-audio-control'
 import { ScreenQualitySelector } from '@/components/ui/screen-quality-selector'
@@ -113,6 +114,9 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         <ConditionalRender conditions={[device?.platform === 'Android']}>
           <ScreenQualitySelector useNativeSlider={Boolean(onReturnToTab)} />
           <DeviceAudioControl enabled={deviceBySerialStore.session.ready} url={device?.display?.url} />
+        </ConditionalRender>
+        <ConditionalRender conditions={[!onReturnToTab]}>
+          <DeviceAdminLink className={styles.topButton} serial={device?.serial || ''} inTopBar />
         </ConditionalRender>
         <Button
           appearance='neutral'

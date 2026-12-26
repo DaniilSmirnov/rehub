@@ -8,7 +8,7 @@ import type { ApiRequest } from '../types.js'
 
 async function run(req: ApiRequest, res: Response, retry: boolean) {
     if (!req.user?.email) {return res.status(401).json({success: false, description: 'Unauthorized'})}
-    if (retry && req.user.privilege !== 'admin') {
+    if (req.user.privilege !== 'admin') {
         return res.status(403).json({success: false, description: 'Administrator access required'})
     }
     const device = await dbapi.loadDevice(req.user.groups.subscribed, req.params.serial)

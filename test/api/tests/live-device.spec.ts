@@ -145,9 +145,9 @@ test.describe('Connection diagnostics', () => {
         expect(retried.diagnostics).toMatchObject({serial, status: 'retrying'})
     })
 
-    test('only admins may retry a connection', async({users}) => {
+    test('only admins may read diagnostics or retry a connection', async({users}) => {
         const user = await users.service()
-        expectSuccess(await user.api.GET('/devices/{serial}/diagnostics', {params: {path}}))
+        expectFailure(await user.api.GET('/devices/{serial}/diagnostics', {params: {path}}), 403, 'Administrator access required')
         expectFailure(await user.api.POST('/devices/{serial}/reconnect', {params: {path}}), 403, 'Administrator access required')
     })
 })

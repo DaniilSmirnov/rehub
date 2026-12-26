@@ -31,6 +31,7 @@ paths:
     get:
       operationId: getDeviceDiagnostics
       tags: [devices]
+      description: Provider diagnostics and recovery history of a device (administrators only)
       parameters:
         - name: serial
           in: path
@@ -53,6 +54,7 @@ paths:
     post:
       operationId: retryDeviceConnection
       tags: [devices]
+      description: Asks the provider to reconnect a device (administrators only)
       parameters:
         - name: serial
           in: path

@@ -17,6 +17,8 @@ export const getSettingsKeysRoute = () => '/settings/keys' as const
 export const getSettingsGroupsRoute = () => '/settings/groups' as const
 export const getSettingsTeamsRoute = () => '/settings/teams' as const
 export const getSettingsDevicesRoute = () => '/settings/devices' as const
+export const getSettingsDeviceRoute = (serial: string) =>
+  `${getSettingsDevicesRoute()}?serial=${encodeURIComponent(serial)}`
 export const getSettingsUsersRoute = () => '/settings/users' as const
 export const getSettingsShellRoute = () => '/settings/shell' as const
 export const getSettingsStatisticsRoute = () => '/settings/statistics' as const

@@ -17,12 +17,19 @@ beforeEach(() => {
 })
 describe('device diagnostics API', () => {
     it('reads diagnostics through the provider even when the device worker is absent', async() => {
-        const {req, res} = setup()
+        const {req, res} = setup('admin')
         await getDeviceDiagnostics(req, res)
         expect(dbapi.loadDevice).toHaveBeenCalledWith(['group'], 'usb')
         expect(req.options.txmanager.runTransaction).toHaveBeenCalledWith('provider', PROVIDER_CONTROL_SERIAL,
             expect.anything(), {serial: 'usb', retry: false}, {timeout: 5000})
         expect(res.json).toHaveBeenCalledWith({success: true, diagnostics: {status: 'ready'}})
+    })
+    it('rejects diagnostics requests from ordinary users before sending a command', async() => {
+        const {req, res} = setup()
+        await getDeviceDiagnostics(req, res)
+        expect(res.status).toHaveBeenCalledWith(403)
+        expect(dbapi.loadDevice).not.toHaveBeenCalled()
+        expect(req.options.txmanager.runTransaction).not.toHaveBeenCalled()
     })
     it('rejects reconnect requests from ordinary users before sending a command', async() => {
         const {req, res} = setup()
@@ -50,14 +57,14 @@ describe('device diagnostics API', () => {
         expect(req.options.txmanager.runTransaction).toHaveBeenCalledTimes(2)
     })
     it('rejects unsupported platforms without sending provider commands', async() => {
-        const {req, res} = setup()
+        const {req, res} = setup('admin')
         vi.mocked(dbapi.loadDevice).mockResolvedValue({platform: 'Tizen', provider: {name: 'provider'}} as never)
         await getDeviceDiagnostics(req, res)
         expect(res.status).toHaveBeenCalledWith(409)
         expect(req.options.txmanager.runTransaction).not.toHaveBeenCalled()
     })
     it('reports an unavailable provider without inventing a disconnect cause', async() => {
-        const {req, res} = setup()
+        const {req, res} = setup('admin')
         req.options.txmanager.runTransaction.mockRejectedValue(new Error('timeout'))
         await getDeviceDiagnostics(req, res)
         expect(res.status).toHaveBeenCalledWith(504)

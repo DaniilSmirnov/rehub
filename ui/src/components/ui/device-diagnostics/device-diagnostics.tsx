@@ -49,9 +49,8 @@ const errorText = (error: unknown, fallback: string) => {
   return errorMessage(error, fallback)
 }
 
-const DiagnosticsPanel = observer(({ serial }: { serial: string }) => {
+const DiagnosticsPanel = ({ serial }: { serial: string }) => {
   const { t } = useTranslation()
-  const { isAdmin } = useInjection(CONTAINER_IDS.currentUserProfileStore)
   const path = `/devices/${encodeURIComponent(serial)}`
   const query = useQuery({
     queryKey: ['device-diagnostics', path],
@@ -101,13 +100,12 @@ const DiagnosticsPanel = observer(({ serial }: { serial: string }) => {
             )}
           </dl>
           <Button
-            disabled={!isAdmin || !data.canRetry || retry.isPending || query.isError}
+            disabled={!data.canRetry || retry.isPending || query.isError}
             loading={retry.isPending || data.inProgress}
             onClick={() => retry.mutate()}
           >
             {t('Retry connection')}
           </Button>
-          {!isAdmin && <p>{t('Administrator access required')}</p>}
           {data.retryBlockedReason && <p>{t(data.retryBlockedReason)}</p>}
           {retry.isError && <p role='alert'>{t(errorText(retry.error, 'Recovery failed'))}</p>}
           {retry.isSuccess && <p role='status'>{t('Recovery requested')}</p>}
@@ -136,11 +134,17 @@ const DiagnosticsPanel = observer(({ serial }: { serial: string }) => {
       )}
     </section>
   )
-})
+}
 
-export const DeviceDiagnosticsButton = ({ serial }: { serial: string }) => {
+/** Provider diagnostics and recovery are administrator tools: other users don't see the button at all */
+export const DeviceDiagnosticsButton = observer(({ serial }: { serial: string }) => {
   const { t } = useTranslation()
+  const { isAdmin } = useInjection(CONTAINER_IDS.currentUserProfileStore)
   const [shown, setShown] = useState(false)
+
+  if (!isAdmin) {
+    return null
+  }
 
   return (
     <Popover
@@ -156,4 +160,4 @@ export const DeviceDiagnosticsButton = ({ serial }: { serial: string }) => {
       </Button>
     </Popover>
   )
-}
+})
