@@ -38,7 +38,7 @@ const inspectServer = (port: number, cdp: CDPClient, log: import('../../../../ut
                         }
                     }
                 }
-                sendHTML()
+                void sendHTML()
 
                 ws.on('message', async(data) => {
                     const response = await cdp.client.Runtime.evaluate({expression: data.toString()})
@@ -64,7 +64,7 @@ const inspectServer = (port: number, cdp: CDPClient, log: import('../../../../ut
                 if (!consoleListeners.has(remoteAddress)) {
                     consoleListeners.set(remoteAddress, (arg: {value?: unknown; type?: string; description?: string}, method: string, timestamp: number) => {
                         if (arg?.value === '--mut--') {
-                            sendHTML()
+                            void sendHTML()
                             return
                         }
 
@@ -190,7 +190,7 @@ export default syrup.serial()
                         `new MutationObserver((mutations) => {
                             console.log('--mut--');
                         }).observe(document.body, { attributes: true, childList: true, subtree: true });`,
-                })
+                }).catch((err: unknown) => log.error('Unable to observe page mutations: %s', formatCaughtError(err)))
             },
 
             get isConnected() {

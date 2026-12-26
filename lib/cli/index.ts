@@ -105,7 +105,8 @@ registerCommand(storageTemp)
 registerCommand(proxy)
 registerCommand(websocket)
 
-cli    .demandCommand(1, 'Must provide a valid command.')
+void cli
+    .demandCommand(1, 'Must provide a valid command.')
     .help('h', 'Show help.')
     .alias('h', 'help')
     .version()
@@ -113,4 +114,9 @@ cli    .demandCommand(1, 'Must provide a valid command.')
     .middleware([(argv) => {
         globalLogger.unit = argv._[0] + ''
     }])
-    .parse()
+    .parseAsync()
+    // A unit that fails to start says so and exits, instead of dying of an unhandled rejection
+    .catch((err: unknown) => {
+        globalLogger.createLogger('cli').fatal('%s', err instanceof Error ? err.stack ?? err.message : String(err))
+        process.exit(1)
+    })

@@ -4,6 +4,7 @@ import { execFile } from 'child_process'
 import { v4 as uuidv4 } from 'uuid'
 import deviceutil from '../../../util/deviceutil.js'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import * as promiseutil from '../../../util/promiseutil.js'
 import wireutil from '../../../wire/util.js'
 import { InstallMessage,UninstallIosMessage } from '../../../wire/wire.js'
@@ -127,7 +128,7 @@ export default syrup.serial()
                 })
                 .finally(() => {
                     log.info('Deleting temp file')
-                    cleanup()
+                    background(log, 'cleanup', cleanup())
                 })
         })
         router.on(UninstallIosMessage, async function(channel, message) {

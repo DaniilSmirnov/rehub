@@ -149,7 +149,7 @@ function addUserDevice(req: ApiRequest, res: Response) {
             apiutil.internalError(res, `Failed to take control of ${serial} device: `, err.stack)
         })
         .finally(function() {
-            lockutil.unlockDevice(lock)
+            void lockutil.unlockDevice(lock)
         })
 }
 
@@ -518,7 +518,7 @@ function deleteAccessToken(req: ApiRequest, res: Response) {
             apiutil.respond(res, 404, 'Not Found (access token)')
         }
         else {
-            dbapi.removeAccessToken(id).then(function(stats) {
+            return dbapi.removeAccessToken(id).then(function(stats) {
 
                 if (!stats.deletedCount) {
                     apiutil.respond(res, 404, 'Not Found (access token)')

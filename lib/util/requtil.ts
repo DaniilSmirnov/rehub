@@ -54,7 +54,8 @@ export const limit = <A extends unknown[]>(limit: number, handler: (...args: A) 
     const maybeNext = () => {
         while (running < limit && queue.length) {
             running += 1
-            handler(...queue.shift()!).finally(done)
+            // A rejection is the handler's to report; it must not stop the queue or escape
+            handler(...queue.shift()!).then(done, done)
         }
     }
     const done = () => {

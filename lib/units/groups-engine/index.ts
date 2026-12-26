@@ -39,11 +39,11 @@ export default (async function(options: { endpoints: { proxy: string[] } }) {
     // transactions) over this same transport.
     await db.connect({transport, txmanager})
 
-    devicesWatcher(transport, txmanager)
+    await devicesWatcher(transport, txmanager)
 
     lifecycle.observe(() => {
         try {
-            transport.close()
+            void transport.close()
         }
         catch {
             // No-op

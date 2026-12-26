@@ -2,6 +2,7 @@ import {errorMessage as formatCaughtError} from '../../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import { Readable } from 'stream'
 import logger from '../../../../util/logger.js'
+import {background} from '../../../../util/background.js'
 import { WireRouter } from '../../../../wire/router.js'
 import wireutil from '../../../../wire/util.js'
 import {
@@ -78,13 +79,13 @@ export default syrup.serial()
                     return
                 }
 
-                wdaClient.pressButton(message.key)
+                background(log, 'pressButton', wdaClient.pressButton(message.key))
             })
             .on(DashboardOpenMessage, () => {
-                wdaClient.pressButton('settings')
+                background(log, 'pressButton', wdaClient.pressButton('settings'))
             })
             .on(PhysicalIdentifyMessage, (_channel, _message) => {
-                wdaClient.pressButton('finder')
+                background(log, 'pressButton', wdaClient.pressButton('finder'))
             })
             .on(TouchDownMessage, (channel, message) => {
                 if(cursorIsPaired) {
@@ -108,10 +109,10 @@ export default syrup.serial()
                     return
                 }
 
-                wdaClient.touchUp()
+                background(log, 'touchUp', wdaClient.touchUp())
             })
             .on(TapDeviceTreeElement, (channel, message) => {
-                wdaClient.tapDeviceTreeElement(message.label)
+                background(log, 'tapDeviceTreeElement', wdaClient.tapDeviceTreeElement(message.label))
             })
             .on(TypeMessage, (channel, message) => {
                 if (!message.text) {
@@ -120,18 +121,18 @@ export default syrup.serial()
 
                 const key = iosutil.asciiparser(message.text)
                 if (key) {
-                    wdaClient.typeKey(key)
+                    background(log, 'typeKey', wdaClient.typeKey(key))
                 }
             })
             .on(KeyDownMessage, (channel, message) => {
                 if (message.key === 'home') {
-                    wdaClient.homeBtn()
+                    background(log, 'homeBtn', wdaClient.homeBtn())
                     return
                 }
 
                 const key = iosutil.asciiparser(message.key)
                 if (key) {
-                    wdaClient.typeKey(key)
+                    background(log, 'typeKey', wdaClient.typeKey(key))
                 }
             })
             .on(BrowserOpenMessage, async(channel, message) => {

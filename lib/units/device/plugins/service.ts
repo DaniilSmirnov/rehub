@@ -8,6 +8,7 @@ import devutil from '../../../util/devutil.js'
 import keyutil from '../../../util/keyutil.js'
 import * as streamutil from '../../../util/streamutil.js'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import * as ms from '../../../wire/messagestream.js'
 import lifecycle from '../../../util/lifecycle.js'
 import adb from '../support/adb.js'
@@ -217,7 +218,7 @@ export default syrup.serial()
         const handleEnvelope = (data: Buffer<ArrayBuffer>) => {
             const envelope = Envelope.fromBinary(data)
             if (envelope.id) {
-                messageResolver.resolve(envelope.id, envelope.message)
+                void messageResolver.resolve(envelope.id, envelope.message)
                 return
             }
 
@@ -540,7 +541,7 @@ export default syrup.serial()
 
             sendCommand = function(command: string) {
                 log.info('Executing shell command ' + command + ' on ' + options.serial)
-                devutil.executeShellCommand(command)
+                background(log, 'executeShellCommand', devutil.executeShellCommand(command))
             }
 
             setBluetoothEnabled = (enabled: boolean) =>
@@ -684,11 +685,14 @@ export default syrup.serial()
 
         router
             .on(PhysicalIdentifyMessage, (channel) => {
-                plugin.identity()
-                transport.send([
-                    channel,
-                    wireutil.reply(options.serial).okay()
-                ])
+                // A failed identify is answered as a failure; unhandled, it took the device unit down
+                Promise.resolve(plugin.identity()).then(
+                    () => transport.send([channel, wireutil.reply(options.serial).okay()]),
+                    (err: unknown) => {
+                        log.error('Identify failed: %s', formatCaughtError(err))
+                        transport.send([channel, wireutil.reply(options.serial).fail('Unable to identify device')])
+                    }
+                )
             })
             .on(KeyDownMessage, (channel, message) => {
                 try {

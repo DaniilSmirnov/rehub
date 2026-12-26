@@ -54,7 +54,7 @@ export class AudioRelay {
             this.banner(ws)
         }
         if (!this.session && !this.starting) {
-            this.start()
+            void this.start()
         }
     }
 

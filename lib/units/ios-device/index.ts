@@ -5,6 +5,7 @@ import { WebDriverAgent } from "appium-webdriveragent"
 import os from 'os'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
+import {background} from '../../util/background.js'
 import wireutil from "../../wire/util.js"
 import { DeviceAbsentMessage,DeviceIosIntroductionMessage,DeviceRegisteredMessage,DeviceStatus,DeviceStatusMessage,ProviderIosMessage } from "../../wire/wire.js"
 import group from '../base-device/plugins/group.js'
@@ -266,7 +267,7 @@ export default (async(options: Options) => {
                                 await wdaClient.stopSession()
                                 resolve()
                             })
-                            wdaClient.connect()
+                            background(log, 'connect', wdaClient.connect())
                         })
 
                         group.on('join', async() => {

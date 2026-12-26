@@ -11,7 +11,7 @@ vi.mock('../../../../lib/db/api.js', () => ({
 
 // lockutil talks to the model directly
 vi.mock('../../../../lib/db/models/all/index.js', () => ({
-    default: {unlockDevice: vi.fn(), lockUser: vi.fn(), unlockUser: vi.fn()}
+    default: {unlockDevice: vi.fn(async() => undefined), lockUser: vi.fn(), unlockUser: vi.fn(async() => undefined)}
 }))
 
 import dbapi from '../../../../lib/db/api.js'

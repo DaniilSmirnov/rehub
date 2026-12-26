@@ -136,7 +136,7 @@ export default (async function(options: ApiOptions) {
 
     lifecycle.observe(function() {
         try {
-            transport.close()
+            void transport.close()
         }
         catch (_err: unknown) {
             // No-op
