@@ -43,4 +43,25 @@ describe('OAuth 2.0 auth unit', () => {
         expect(res.status).toBe(302)
         expect(res.headers.get('location')).toMatch(/^http:\/\/idp\.test\/authorize\?/)
     })
+
+    // Login CSRF: a callback must bring back the state its own browser was given
+    it('gives the login a state and keeps it in a cookie', async() => {
+        const res = await fetch(`${base}/auth/oauth/`, {redirect: 'manual'})
+        const state = new URL(res.headers.get('location') ?? '').searchParams.get('state')
+        expect(state).toMatch(/^[\w-]{20,}$/)
+        expect(res.headers.get('set-cookie')).toContain(`oauth2-state=${state}`)
+        expect(res.headers.get('set-cookie')).toMatch(/HttpOnly/i)
+    })
+
+    it.each([
+        ['no state', '', ''],
+        ['a state without the cookie', 'state=abc', ''],
+        ['a state that is not the cookie', 'state=abc', 'oauth2-state=xyz'],
+    ])('refuses a callback with %s', async(_name, query, cookie) => {
+        const res = await fetch(`${base}/auth/oauth/callback?code=attacker&${query}`, {
+            redirect: 'manual', headers: cookie ? {cookie} : {}
+        })
+        expect(res.status).toBe(302)
+        expect(res.headers.get('location')).toBe('/auth/oauth/')
+    })
 })

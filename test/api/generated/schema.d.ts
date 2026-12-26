@@ -3562,8 +3562,12 @@ export interface operations {
                 name: string;
                 /** @description Give user admin privilege */
                 admin?: boolean;
-                /** @description Secret for jwt */
-                secret: string;
+                /**
+                 * @deprecated
+                 * @description Deprecated, leave it out: the token is signed with the server's own secret.
+                 *     A secret in a URL ends up in logs. When given, it must still be the server's secret.
+                 */
+                secret?: string;
             };
             header?: never;
             path: {

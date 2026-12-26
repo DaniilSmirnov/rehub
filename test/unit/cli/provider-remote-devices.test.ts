@@ -29,6 +29,7 @@ const startProvider = async(flags: string[] = []) => {
         '--storage-url', 'http://127.0.0.1:7100',
         '--connect-processor', 'tcp://127.0.0.1:7114',
         '--group-timeout', '900',
+        '--secret', 'test-secret-0123456789',
         '--silent-allowed-email', 'global@example.test'
     ]).command(providerCommand).exitProcess(false).strict().parseAsync()
 

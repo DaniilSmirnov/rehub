@@ -5,6 +5,7 @@ import * as ldaputil from '../../util/ldaputil.js'
 import * as jwtutil from '../../util/jwtutil.js'
 import {reactFrontend} from '../../util/pathutil.js'
 import apiutil, {ONE_DAY} from '../../util/apiutil.js'
+import {loginRateLimit} from '../ratelimit/login.js'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
 import type {AuthWebOptions} from './types.js'
 import {errorStack} from '../../util/validation.js'
@@ -37,7 +38,7 @@ export function ldapStrategy(options: LdapAuthOptions): AuthStrategy {
     router.get('/auth/ldap/*', (_req, res) => {
         res.sendFile(reactFrontend('dist/auth/auth-ldap.html'))
     })
-    router.post('/auth/api/v1/ldap', bodyParser.json(), async function(req, res) {
+    router.post('/auth/api/v1/ldap', bodyParser.json(), loginRateLimit, async function(req, res) {
         const log = logger.createLogger('auth-ldap')
         log.setLocalIdentifier(req.ip ?? '')
         if (req.accepts(['json']) !== 'json') {

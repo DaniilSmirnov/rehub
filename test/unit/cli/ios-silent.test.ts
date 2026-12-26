@@ -29,6 +29,7 @@ describe('iOS provider CLI to worker options', () => {
             '--public-ip', '127.0.0.1',
             '--storage-url', 'http://127.0.0.1:7100',
             '--connect-processor', 'tcp://127.0.0.1:7114',
+            '--secret', 'test-secret-0123456789',
             '--silent-allowed-email', 'first@example.test',
             '--silent-allowed-email', 'second@example.test'
         ]).command(providerCommand).exitProcess(false).strict().parseAsync()

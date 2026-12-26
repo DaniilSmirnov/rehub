@@ -5,6 +5,7 @@
 import yargs,{ type CommandModule } from 'yargs'
 import { hideBin } from 'yargs/helpers'
 import globalLogger from '../util/logger.js'
+import {checkSecret} from './secret-guard.js'
 import * as api from './api/index.js'
 import * as app from './app/index.js'
 import * as auth from './auth/index.js'
@@ -112,5 +113,13 @@ cli    .demandCommand(1, 'Must provide a valid command.')
     .alias('V', 'version')
     .middleware([(argv) => {
         globalLogger.unit = argv._[0] + ''
+        // Each unit takes --secret, stf local --auth-secret
+        const check = checkSecret(argv.secret ?? argv.authSecret, process.env.NODE_ENV)
+        if (check.error) {
+            throw new Error(check.error)
+        }
+        if (check.warning) {
+            globalLogger.createLogger('cli').warn(check.warning)
+        }
     }])
     .parse()
