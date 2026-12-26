@@ -32,8 +32,11 @@ export default class GroupsScheduler {
     declare groupsClient: _mongo.Collection<GroupDocument>
 
     setScheduledTask({groupId, type, time = 0, job}: {groupId: string; type: string; time?: number; job: (group: GroupDocument) => unknown}) {
+        // A task already due runs now and only now: queueing it as well ran its job twice,
+        // e.g. counting one expired repetition off twice
         if (Date.now() >= time) {
-            this.processTask({groupId, type, time, job})
+            void this.processTask({groupId, type, time, job})
+            return
         }
 
         const key = Symbol()
@@ -80,12 +83,10 @@ export default class GroupsScheduler {
         )
 
 
-        this.currentTimeout = setTimeout(async() => {
+        // processTask catches its own errors, so the chain always reaches the next task
+        this.currentTimeout = setTimeout(() => {
             this.scheduledTasks.delete(key)
-
-            await this.processTask(task)
-
-            this.scheduleNextTask()
+            void this.processTask(task).then(() => this.scheduleNextTask())
         }, delay)
     }
 
@@ -166,7 +167,8 @@ export default class GroupsScheduler {
     }
 
     genIndexesLoop = () => setTimeout(() => {
-        DeviceModel.generateIndexes()
+        DeviceModel.generateIndexes().catch((err: unknown) =>
+            log.error('Unable to generate device indexes: %s', caughtErrorStack(err)))
         this.genIndexesLoop()
     }, apiutil.ONE_HOUR * 8)
 
@@ -271,25 +273,39 @@ export default class GroupsScheduler {
         }
     }
 
+    private reconnectTimer?: NodeJS.Timeout
+
+    // A stream that closes or fails (failover, a lost resume token) is replaced once. Passing the
+    // method itself to setTimeout lost `this`, so the scheduler never got its stream back.
+    private reconnectChangeStream = (stream?: _mongo.ChangeStream<GroupDocument>) => {
+        if (this.reconnectTimer || (stream && stream !== this.changeStream)) {return}
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = undefined
+            void this.setupChangeStream()
+        }, 5000)
+    }
+
     async setupChangeStream() {
         try {
-            this.changeStream = this.groupsClient.watch()
+            const stream = this.changeStream = this.groupsClient.watch()
 
-            this.changeStream.on('change', async(change) => {
+            stream.on('change', (change) => {
                 log.info('Detected change in groups collection:', change.operationType)
 
-                // Reload all groups and reschedule
-                await this.scheduleAllGroupsTasks()
+                // Reload all groups and reschedule (debounced)
+                this.scheduleAllGroupsTasks()
             })
 
-            this.changeStream.on('error', (error) => {
+            stream.on('error', (error) => {
                 Sentry.captureException(error)
                 log.error('Error in change stream:', error)
+                void stream.close().catch(() => {})
+                this.reconnectChangeStream(stream)
             })
 
-            this.changeStream.on('close', () => {
+            stream.on('close', () => {
                 log.warn('Change stream closed, attempting to reconnect')
-                setTimeout(this.setupChangeStream, 5000)
+                this.reconnectChangeStream(stream)
             })
 
             log.info('MongoDB change stream set up successfully')
@@ -299,7 +315,7 @@ export default class GroupsScheduler {
 
             log.error('Error setting up change stream:', caughtErrorStack(err) || err)
 
-            setTimeout(this.setupChangeStream, 5000)
+            this.reconnectChangeStream()
         }
     }
 }
