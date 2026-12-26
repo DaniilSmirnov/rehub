@@ -1,16 +1,56 @@
 .deviceHeader {
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
+  gap: var(--ds-space-2xs);
+
+  padding: var(--ds-space-xs) var(--ds-space-xs) 0;
+
   background-color: transparent;
+}
+
+.titleRow {
+  display: flex;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
 }
 
 .deviceName {
   overflow: hidden;
-  margin-left: 8px;
+  min-width: 0;
+  margin-left: var(--ds-space-2xs);
 
   .icon {
     flex-shrink: 0;
-    margin-right: 5px;
+    margin-right: var(--ds-space-xs);
+    color: var(--ds-color-accent);
   }
+}
+
+.titleText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  font: var(--ds-font-headline);
+  color: var(--ds-label);
+}
+
+.subtitle {
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
+}
+
+.endButton {
+  flex-shrink: 0;
+}
+
+/* The screen tools, a quiet row under the title */
+.tools {
+  flex-wrap: wrap;
 }
 
 .topButton {

@@ -2,6 +2,6 @@
   padding: var(--ds-space-s) 0 0;
 }
 
-.title {
+.title.title {
   margin: var(--ds-space-s) var(--ds-space-xs) var(--ds-space-l);
 }

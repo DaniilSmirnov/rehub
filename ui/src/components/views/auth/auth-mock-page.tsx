@@ -2,7 +2,7 @@ import cn from 'classnames'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon20MailOutline, Icon20UserOutline } from '@vkontakte/icons'
-import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Group, Input, Panel, Spacing, View } from '@vkontakte/vkui'
+import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Input, Panel, Spacing, View } from '@vkontakte/vkui'
 
 import { sectionClassName } from '@/components/lib/glass-surface'
 import { EmailInput } from '@/components/lib/email-input'
@@ -86,52 +86,50 @@ export const AuthMockPage = () => {
   return (
     <View activePanel='main'>
       <Panel id='main' centered>
-        <Group className={styles.authPage} separator='hide'>
-          <div>
-            <form className={cn(styles.form, sectionClassName())} onSubmit={onFormSubmit}>
-              <DynamicLogo className={styles.logo} height={55} width={225} />
-              <FormLayoutGroup>
-                <FormItem bottom={nameError} status={nameError ? 'error' : undefined} top={t('Name')}>
-                  <Input
-                    before={<Icon20UserOutline />}
-                    placeholder='Please enter your name'
-                    value={name}
-                    onChange={onNameChange}
-                  />
-                </FormItem>
-                <FormItem bottom={emailError} status={emailError ? 'error' : undefined} top={t('Email')}>
-                  <EmailInput
-                    before={<Icon20MailOutline />}
-                    placeholder='Please enter your email'
-                    value={email}
-                    onChange={onEmailChange}
-                    onError={(error) => setEmailError(error)}
-                  />
-                </FormItem>
-                <ConditionalRender conditions={[!!formError]}>
-                  <Div>
-                    <FormStatus mode='error'>{formError}</FormStatus>
-                  </Div>
-                </ConditionalRender>
-                <Spacing size='xl' />
-                <FormItem>
-                  <Button
-                    disabled={!name || !email || !!nameError || !!emailError || !!formError}
-                    id='loginButton'
-                    size='l'
-                    type='submit'
-                    stretched
-                  >
-                    {t('Log In')}
-                  </Button>
-                </FormItem>
-              </FormLayoutGroup>
-              <Button className={styles.contactButton} href={authContact} id='contactButton' mode='link'>
-                {t('Contact Support')}
-              </Button>
-            </form>
-          </div>
-        </Group>
+        <main className={styles.authPage}>
+          <form className={cn(styles.form, sectionClassName())} onSubmit={onFormSubmit}>
+            <DynamicLogo className={styles.logo} height={55} width={225} />
+            <FormLayoutGroup>
+              <FormItem bottom={nameError} status={nameError ? 'error' : undefined} top={t('Name')}>
+                <Input
+                  before={<Icon20UserOutline />}
+                  placeholder='Please enter your name'
+                  value={name}
+                  onChange={onNameChange}
+                />
+              </FormItem>
+              <FormItem bottom={emailError} status={emailError ? 'error' : undefined} top={t('Email')}>
+                <EmailInput
+                  before={<Icon20MailOutline />}
+                  placeholder='Please enter your email'
+                  value={email}
+                  onChange={onEmailChange}
+                  onError={(error) => setEmailError(error)}
+                />
+              </FormItem>
+              <ConditionalRender conditions={[!!formError]}>
+                <Div>
+                  <FormStatus mode='error'>{formError}</FormStatus>
+                </Div>
+              </ConditionalRender>
+              <Spacing size='xl' />
+              <FormItem>
+                <Button
+                  disabled={!name || !email || !!nameError || !!emailError || !!formError}
+                  id='loginButton'
+                  size='l'
+                  type='submit'
+                  stretched
+                >
+                  {t('Log In')}
+                </Button>
+              </FormItem>
+            </FormLayoutGroup>
+            <Button className={styles.contactButton} href={authContact} id='contactButton' mode='link'>
+              {t('Contact Support')}
+            </Button>
+          </form>
+        </main>
       </Panel>
     </View>
   )

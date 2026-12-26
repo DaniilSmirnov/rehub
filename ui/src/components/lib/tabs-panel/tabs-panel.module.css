@@ -118,6 +118,11 @@
 
 .verticalContent {
   min-width: 0;
+
+  /* The panel's group adds its own top padding, which would put the content below the section list */
+  & > :global(.vkuiInternalGroup) {
+    padding-top: 0;
+  }
 }
 
 @media (width <= 900px) {
