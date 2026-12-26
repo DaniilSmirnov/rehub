@@ -47,3 +47,9 @@ work and are the same as `stf auth --strategy <method>`.
 - The unit logs a warning at every start.
 - With `NODE_ENV=production` it refuses to start unless it is protected with `--use-basic-auth` (and `--basic-auth-username`, `--basic-auth-password`).
 - `stf auth --strategy mock` (alone or with other methods) runs the same checks.
+
+## Login token and embedding
+
+After a login the auth unit sends the browser to the app with the token in the URL fragment (`#/?jwt=...`). Browsers never send the fragment to a server, so the token stays out of access logs and Referer headers; the app takes it and removes it from the address bar. A page that embeds rehub may still pass `?jwt=`.
+
+The app unit sends a Content-Security-Policy that allows scripts only from the app and lets no other site show it in a frame (clickjacking). To embed rehub in your own portal, list the portal's origin: `stf app --frame-ancestors https://portal.example.com` (repeat the option for more origins). The variable `DH_FRAME_ANCESTORS` sets it too, also for `stf local`.

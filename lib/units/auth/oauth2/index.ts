@@ -32,18 +32,17 @@ export function oauth2Strategy(options: OAuth2AuthOptions): AuthStrategy {
     router.get('/auth/oauth/callback', (req, res) => {
         const user = req.user as OAuth2Profile | undefined
         if (isEmailAllowed(user, options.domain)) {
-            res.redirect(urlutil.addParams(options.appUrl, {
-                jwt: jwtutil.encode({
-                    payload: {
-                        email: user.email,
-                        name: user.email.split('@', 1).join('')
-                    },
-                    secret: options.secret,
-                    header: {
-                        exp: Date.now() + ONE_DAY
-                    }
-                })
-            }))
+            res.redirect(urlutil.withTokenFragment(options.appUrl, jwtutil.encode({
+                payload: {
+                    email: user.email,
+                    name: user.email.split('@', 1).join('')
+                },
+                secret: options.secret,
+                header: {
+                    exp: Date.now() + ONE_DAY
+                }
+            })
+            ))
         }
         else {
             log.warn('Missing, unverified or disallowed email in profile: %s', JSON.stringify(user))

@@ -1,9 +1,9 @@
-import url from 'node:url'
 import openid from 'openid-client'
 import cookieParser from 'cookie-parser'
 import bodyParser from 'body-parser'
 import logger from '../../util/logger.js'
 import * as jwtutil from '../../util/jwtutil.js'
+import * as urlutil from '../../util/urlutil.js'
 import type express from 'express'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
 import type {AuthWebOptions} from './types.js'
@@ -76,10 +76,7 @@ export function openidStrategy(options: OpenidAuthOptions): AuthStrategy {
                 secret: options.secret
             })
             log.info('Authenticated "%s"', claims.email)
-            res.redirect(url.format({
-                pathname: '/',
-                query: {jwt: token}
-            }))
+            res.redirect(`/${urlutil.tokenFragment(token)}`)
         }).catch((err: unknown) => {
             log.error('OpenID callback failed: %s', errorMessage(err))
             res.redirect('/auth/openid/')

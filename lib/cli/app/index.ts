@@ -42,6 +42,13 @@ export const builder = function(yargs: import("yargs").Argv) {
             type: 'string',
             demandOption: true
         })
+        .option('frame-ancestors', {
+            describe: 'Origins that may show the app in a frame, e.g. https://portal.example.com. ' +
+            'Other sites cannot frame it (clickjacking).',
+            type: 'array',
+            string: true,
+            default: []
+        })
         .option('additional-url', {
             alias: 'au',
             describe: 'URL to button near logo',
@@ -62,6 +69,7 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
         authUrl: argv.authUrl,
         websocketUrl: argv.websocketUrl,
         userProfileUrl: argv.userProfileUrl,
-        additionalUrl: argv.additionalUrl
+        additionalUrl: argv.additionalUrl,
+        frameAncestors: argv.frameAncestors
     })); return
 }

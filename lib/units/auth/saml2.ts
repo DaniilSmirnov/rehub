@@ -74,18 +74,17 @@ export function saml2Strategy(options: Saml2AuthOptions): AuthStrategy {
     router.post('/auth/saml/callback', (req, res) => {
         const user: unknown = req.user
         if (isRecord(user) && typeof user.email === 'string' && user.email) {
-            res.redirect(urlutil.addParams(options.appUrl, {
-                jwt: jwtutil.encode({
-                    payload: {
-                        email: user.email,
-                        name: user.email.split('@', 1).join('')
-                    },
-                    secret: options.secret,
-                    header: {
-                        exp: Date.now() + ONE_DAY
-                    }
-                })
-            }))
+            res.redirect(urlutil.withTokenFragment(options.appUrl, jwtutil.encode({
+                payload: {
+                    email: user.email,
+                    name: user.email.split('@', 1).join('')
+                },
+                secret: options.secret,
+                header: {
+                    exp: Date.now() + ONE_DAY
+                }
+            })
+            ))
         }
         else {
             log.warn('Missing email in profile: %s', JSON.stringify(user))
