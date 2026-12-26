@@ -4,7 +4,8 @@ vi.mock('../../../../lib/db/api.js', () => ({
     default: {
         loadDeviceBySerial: vi.fn(),
         loadUser: vi.fn(),
-        loadAccessTokenById: vi.fn()
+        loadAccessTokenById: vi.fn(),
+        saveUserAfterLogin: vi.fn()
     }
 }))
 
@@ -67,6 +68,36 @@ describe('accessTokenAuth', () => {
         await expect(accessTokenAuth(req)).resolves.toBe(true)
         expect(req.user).toBe(user)
         expect(req.internalJwt).toBe(jwt)
+    })
+
+    // The app-wide pass and the per-operation pass see the same request
+    it('reads the user once for both passes over one request', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        const req: any = {headers: {authorization: `Bearer ${jwt}`}, options: {secret}}
+        await accessTokenAuth(req, {checkScope: false})
+        await accessTokenAuth(req)
+        expect(dbapi.loadUser).toHaveBeenCalledTimes(1)
+        expect(req.user).toBe(user)
+    })
+
+    it('still checks the operation on the second pass', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        const req: any = {headers: {authorization: `Bearer ${jwt}`}, options: {secret}}
+        await accessTokenAuth(req, {checkScope: false})
+        req.operationDoc = {tags: ['admin']}
+        await expect(accessTokenAuth(req)).rejects.toMatchObject({status: 403})
+    })
+
+    // One failed first-login upsert used to be awaited by every later request
+    it('lets later logins through after a failed user upsert', async () => {
+        vi.mocked(dbapi.loadUser).mockResolvedValueOnce(null)
+        vi.mocked(dbapi.saveUserAfterLogin).mockRejectedValueOnce(new Error('connection reset'))
+        const first = jwtutil.encode({payload: {email: 'new@example.com'}, secret})
+        await expect(accessTokenAuth({headers: {authorization: `Bearer ${first}`}, options: {secret}}))
+            .rejects.toThrow('connection reset')
+
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        await expect(accessTokenAuth({headers: {authorization: `Bearer ${jwt}`}, options: {secret}})).resolves.toBe(true)
     })
 
     it('denies admin operations to ordinary users', async () => {
