@@ -40,6 +40,8 @@ export const GroupTopFilters = <T,>({ table, children }: GroupTopFiltersProps<T>
       <Flex align='center'>
         <Search
           className={styles.search}
+          clearLabel={t('Clear')}
+          placeholder={t('Search')}
           value={globalFilter}
           noPadding
           onChange={(event) => {

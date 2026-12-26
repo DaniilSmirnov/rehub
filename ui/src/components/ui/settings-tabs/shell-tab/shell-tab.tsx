@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
-import { Flex, IconButton, Input, Pagination, Placeholder, Search, Spacing } from '@vkontakte/vkui'
+import { Flex, IconButton, Input, Placeholder, Search, Spacing } from '@vkontakte/vkui'
 import { Icon20ChevronRightOutline, Icon20DeleteOutline, Icon20Play, Icon28InboxOutline } from '@vkontakte/icons'
 
+import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { BaseSelect } from '@/components/lib/base-select'
 import { TitledValue } from '@/components/lib/titled-value'
 import { ContentCard } from '@/components/lib/content-card'
@@ -61,6 +62,7 @@ export const ShellTab = observer(() => {
       <Spacing size='xl' />
       <Search
         className={styles.search}
+        clearLabel={t('Clear')}
         placeholder={t('Search')}
         value={shellSettingsService.globalFilter}
         onChange={(event) => shellSettingsService.setGlobalFilter(event.target.value)}
@@ -68,7 +70,7 @@ export const ShellTab = observer(() => {
       <Flex align='center' justify='space-between'>
         <Spacing />
         <Flex align='center' className={styles.pagination}>
-          <Pagination
+          <LocalizedPagination
             boundaryCount={1}
             currentPage={shellSettingsService.currentPage}
             navigationButtonsStyle='both'

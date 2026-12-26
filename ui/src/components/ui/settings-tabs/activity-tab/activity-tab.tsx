@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import cn from 'classnames'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Input, Pagination, Placeholder, Spinner } from '@vkontakte/vkui'
+import { Input, Placeholder, Spinner } from '@vkontakte/vkui'
 import { Icon20ListBulletOutline, Icon20StatisticsOutline, Icon28InboxOutline } from '@vkontakte/icons'
 
+import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { BaseSelect } from '@/components/lib/base-select'
 import { ContentCard } from '@/components/lib/content-card'
 import { ConditionalRender } from '@/components/lib/conditional-render'
@@ -87,10 +88,10 @@ const UsageCard = () => {
                     <div className={styles.details}>{device.serial}</div>
                   </td>
                   <td>{device.sessions}</td>
-                  <td>{formatDuration(device.busyMs)}</td>
+                  <td className={styles.nowrap}>{formatDuration(device.busyMs)}</td>
                   <td>{formatPercent(device.utilization)}</td>
                   <td>{device.users}</td>
-                  <td>{device.lastUsedAt ? formatTime(device.lastUsedAt) : t('Not used')}</td>
+                  <td className={styles.nowrap}>{device.lastUsedAt ? formatTime(device.lastUsedAt) : t('Not used')}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,7 +112,7 @@ const UsageCard = () => {
                 <tr key={user.email}>
                   <td>{user.email}</td>
                   <td>{user.sessions}</td>
-                  <td>{formatDuration(user.busyMs)}</td>
+                  <td className={styles.nowrap}>{formatDuration(user.busyMs)}</td>
                   <td>{user.devices}</td>
                 </tr>
               ))}
@@ -195,7 +196,7 @@ const AuditCard = () => {
             <tbody>
               {data?.entries.map((entry) => (
                 <tr key={entry.id} className={cn({ [styles.failed]: entry.success === false })}>
-                  <td>{formatTime(entry.timestamp)}</td>
+                  <td className={styles.nowrap}>{formatTime(entry.timestamp)}</td>
                   <td>{entry.actor?.email ?? '—'}</td>
                   <td>{entry.action}</td>
                   <td>{entry.deviceSerial ?? entry.target ?? ''}</td>
@@ -206,7 +207,7 @@ const AuditCard = () => {
           </table>
         </div>
         <div className={styles.pagination}>
-          <Pagination
+          <LocalizedPagination
             boundaryCount={1}
             currentPage={page}
             navigationButtonsStyle='both'

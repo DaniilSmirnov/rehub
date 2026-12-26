@@ -1,4 +1,3 @@
-import { Flex } from '@vkontakte/vkui'
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
@@ -17,7 +16,7 @@ export const DeviceStatistics = observer(() => {
   const { profileQueryResult } = useInjection(CONTAINER_IDS.currentUserProfileStore)
 
   return (
-    <Flex align='center' justify='space-between'>
+    <div className={styles.grid}>
       <StatisticCard
         className={styles.deviceStatistics}
         color='var(--vkui--color_accent_azure)'
@@ -46,6 +45,6 @@ export const DeviceStatistics = observer(() => {
         text={profileQueryResult.data?.name?.toUpperCase()}
         value={deviceListStore.usingDevicesCount}
       />
-    </Flex>
+    </div>
   )
 })

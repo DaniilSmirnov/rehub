@@ -11,3 +11,24 @@
     cursor: ew-resize;
   }
 }
+
+/* A phone has no room for two panes side by side: the screen goes on top of the controls */
+@media (width <= 767px) {
+  .split {
+    flex-direction: column;
+
+    > * {
+      /* react-split sets the widths of the panes inline */
+      width: 100% !important;
+    }
+
+    > :first-child {
+      flex: none;
+      height: calc(100dvh - var(--vkui_internal--panel_header_height));
+    }
+
+    :global(.gutter) {
+      display: none;
+    }
+  }
+}

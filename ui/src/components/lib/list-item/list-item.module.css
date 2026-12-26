@@ -3,3 +3,34 @@
   border: 1px solid var(--vkui--color_image_border_alpha);
   border-radius: var(--vkui--size_border_radius--regular);
 }
+
+/*
+ * On narrow screens the actions of an item move to a row under its title,
+ * otherwise they squeeze the title into a column one letter wide
+ */
+@media (width <= 900px) {
+  .listItem :global(.vkuiInternalRemovable__content) > :global(.vkuiInternalTappable):has(.title) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .listItem :global(.vkuiInternalRemovable__content) > :global(.vkuiInternalTappable) > :has(.title) {
+    flex: 1 1 calc(100% - 56px);
+    min-width: 0;
+  }
+
+  .listItem :global(.vkuiInternalRemovable__content) > :global(.vkuiInternalTappable) > :has(> .indicator),
+  .listItem :global(.vkuiInternalRemovable__content) > :global(.vkuiInternalTappable) > :has(> .after) {
+    order: 1;
+    max-width: none;
+    margin-inline-start: 0;
+    padding-block-end: 8px;
+  }
+
+  .indicator,
+  .after {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}

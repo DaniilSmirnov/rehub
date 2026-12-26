@@ -27,3 +27,18 @@
 .pagination {
   margin: 20px 0;
 }
+
+.toolbar {
+  gap: 8px;
+}
+
+@media (width <= 900px) {
+  .search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+}

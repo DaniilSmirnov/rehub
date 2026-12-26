@@ -2,17 +2,7 @@ import { useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
-import {
-  Button,
-  ButtonGroup,
-  Checkbox,
-  Flex,
-  Pagination,
-  Placeholder,
-  Search,
-  Skeleton,
-  Tooltip,
-} from '@vkontakte/vkui'
+import { Button, ButtonGroup, Checkbox, Flex, Placeholder, Search, Skeleton, Tooltip } from '@vkontakte/vkui'
 import {
   Icon16DeleteOutline,
   Icon16Lock,
@@ -21,6 +11,7 @@ import {
   Icon28InboxOutline,
 } from '@vkontakte/icons'
 
+import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { WarningModal } from '@/components/ui/modals'
 import { BaseSelect } from '@/components/lib/base-select'
 import { TitledValue } from '@/components/lib/titled-value'
@@ -100,14 +91,15 @@ export const ListHeader = observer(
         title={title}
         onAfterButtonClick={onAddItem}
       >
-        <Flex align='center' justify='space-between' noWrap>
+        <Flex align='center' className={styles.toolbar} justify='space-between'>
           <Search
             className={styles.search}
+            clearLabel={t('Clear')}
             placeholder={t('Search')}
             value={listService.globalFilter}
             onChange={(event) => listService.setGlobalFilter(event.target.value)}
           />
-          <ButtonGroup align='center' gap='s'>
+          <ButtonGroup align='center' className={styles.actions} gap='s'>
             {actions}
             <Tooltip appearance='accent' description={t('Enable Disable confirmation for items removing')}>
               <Button
@@ -145,7 +137,7 @@ export const ListHeader = observer(
             {t('Select all')}
           </Checkbox>
           <Flex align='center' className={styles.pagination}>
-            <Pagination
+            <LocalizedPagination
               boundaryCount={1}
               currentPage={listService.currentPage}
               navigationButtonsStyle='both'
