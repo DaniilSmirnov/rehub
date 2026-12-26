@@ -110,7 +110,7 @@ export const DEVICE_COLUMNS = [
   columnHelper.accessor((row) => getDeviceState(row), {
     header: () => <TextWithTranslation name='Status' />,
     id: DeviceTableColumnIds.STATE,
-    size: 150,
+    size: 180,
     meta: {
       columnName: 'Status',
       columnGroup: ColumnGroup.DEVICE_INFO,

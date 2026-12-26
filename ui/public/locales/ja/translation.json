@@ -627,5 +627,6 @@
   "{{hours}}h {{minutes}}m": "{{hours}}時間{{minutes}}分",
   "{{minutes}}m": "{{minutes}}分",
   "{{hours}}h": "{{hours}}時間",
-  "hours": "時間"
+  "hours": "時間",
+  "Device administration": "デバイスの管理"
 }

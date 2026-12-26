@@ -664,5 +664,6 @@
   "{{hours}}h {{minutes}}m": "{{hours}}小时{{minutes}}分钟",
   "{{minutes}}m": "{{minutes}}分钟",
   "{{hours}}h": "{{hours}}小时",
-  "hours": "小时"
+  "hours": "小时",
+  "Device administration": "设备管理"
 }
