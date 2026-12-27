@@ -67,6 +67,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@u4/adbkit": "^5.1.7",
     "appium-sdb": "^1.0.1-beta.1",
+    "appium-support": "file:vendor/appium-support-shim",
     "appium-webdriveragent": "^17.7.2",
     "basic-auth": "1.1.0",
     "bluebird": "2.11.0",
@@ -176,6 +177,9 @@
     "appium-support": {
       "bplist-parser": "0.3.2",
       "bplist-creator": "0.1.1"
+    },
+    "appium-sdb": {
+      "appium-support": "$appium-support"
     }
   },
   "engines": {

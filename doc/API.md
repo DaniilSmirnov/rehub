@@ -106,6 +106,23 @@ Using cURL:
 curl -H "Authorization: Bearer YOUR-TOKEN-HERE" https://stf.example.org/api/v1/devices
 ```
 
+Ask the server for the devices you need instead of filtering the whole list on the client.
+These query parameters narrow the list down; a device must match all of them:
+
+| Parameter | Value |
+|-----------|-------|
+| `serial`  | A comma separated list of serials |
+| `present` | `true` for connected devices, `false` for disconnected ones |
+| `ready`   | `true` for ready devices, `false` for the others |
+| `owner`   | An email, `me` for the devices you use, `none` for the devices nobody uses |
+| `group`   | A group id: devices of this group, by their current group or their origin group |
+
+```bash
+# Free devices you could take right now, serials only
+curl -H "Authorization: Bearer YOUR-TOKEN-HERE" \
+  "https://stf.example.org/api/v1/devices?present=true&ready=true&owner=none&fields=serial"
+```
+
 Using Node.js:
 
 ```js

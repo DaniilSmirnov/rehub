@@ -808,7 +808,7 @@ export interface paths {
         };
         /**
          * Device List
-         * @description The devices endpoint return list of all the STF devices including Disconnected and Offline
+         * @description The devices endpoint return list of all the STF devices including Disconnected and Offline. The serial, present, ready, owner and group query parameters narrow the list down; when several are given, a device must match all of them
          */
         get: operations["getDevices"];
         put?: never;
@@ -4782,6 +4782,21 @@ export interface operations {
                 target?: "bookable" | "standard" | "origin" | "standardizable" | "user";
                 /** @description Fields query parameter takes a comma seperated list of fields. Only listed field will be return in response */
                 fields?: string;
+                /** @description A comma separated list of serials; only these devices are returned */
+                serial?: string;
+                /** @description Only devices that are connected (true) or disconnected (false) */
+                present?: boolean;
+                /** @description Only devices that are ready (true) or not ready (false) */
+                ready?: boolean;
+                /**
+                 * @description Only devices used by this user:
+                 *      * an email - devices used by that user
+                 *      * me - devices used by you
+                 *      * none - devices nobody uses
+                 */
+                owner?: string;
+                /** @description Only devices of this group, by its current group or by its origin group */
+                group?: string;
             };
             header?: never;
             path?: never;
@@ -4800,6 +4815,7 @@ export interface operations {
             };
             /**
              * @description Unexpected Error:
+             *       * 400: Bad Request => invalid filter
              *       * 401: Unauthorized => bad credentials
              *       * 500: Internal Server Error
              */

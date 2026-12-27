@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -5,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 const srcDir = __dirname
 const localesDir = join(__dirname, '..', 'public', 'locales')
-const locales = readdirSync(localesDir)
+const locales: string[] = readdirSync(localesDir)
 
 const readLocale = (locale: string): Record<string, string> =>
   JSON.parse(readFileSync(join(localesDir, locale, 'translation.json'), 'utf-8'))
