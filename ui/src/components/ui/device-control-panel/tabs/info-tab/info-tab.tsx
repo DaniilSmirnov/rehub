@@ -158,7 +158,7 @@ export const InfoTab = observer(() => {
             <InfoBlock title={t('Product')}>{device?.name}</InfoBlock>
             <InfoBlock title={t('Model')}>{device?.model}</InfoBlock>
             <InfoBlock title={t('Serial')}>{device?.serial}</InfoBlock>
-            <InfoBlock title={t('Released')}>
+            <InfoBlock title={t('Release date')}>
               {device?.releasedAt && dateToFormattedString({ value: device.releasedAt, needTime: true })}
             </InfoBlock>
           </Group>
