@@ -7,6 +7,7 @@ import * as requtil from '../../util/requtil.js'
 import * as jwtutil from '../../util/jwtutil.js'
 import {reactFrontend} from '../../util/pathutil.js'
 import {ONE_DAY} from '../../util/apiutil.js'
+import {loginRateLimit} from '../ratelimit/login.js'
 import {type AuthStrategy, createAuthApp, startAuthServer, strategyRouter} from './common.js'
 import type {AuthWebOptions} from './types.js'
 
@@ -49,7 +50,7 @@ export function mockStrategy(options: MockAuthOptions): AuthStrategy {
         }
     }
     if (options.mock?.useBasicAuth) {
-        router.use(['/auth/mock', '/auth/api/v1/mock'], basicAuthMiddleware)
+        router.use(['/auth/mock', '/auth/api/v1/mock'], loginRateLimit, basicAuthMiddleware)
     }
     router.get('/auth/mock/*', (_req, res) => {
         res.sendFile(reactFrontend('dist/auth/auth-mock.html'))

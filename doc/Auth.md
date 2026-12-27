@@ -47,3 +47,15 @@ work and are the same as `stf auth --strategy <method>`.
 - The unit logs a warning at every start.
 - With `NODE_ENV=production` it refuses to start unless it is protected with `--use-basic-auth` (and `--basic-auth-username`, `--basic-auth-password`).
 - `stf auth --strategy mock` (alone or with other methods) runs the same checks.
+
+## OAuth 2.0
+
+`stf auth-oauth2` checks the OAuth 2.0 `state`: the login gets a random state, kept in an httpOnly cookie, and the callback must bring the same one back. Without it, someone could sign your browser in as their own account (login CSRF). Turn it off with `--no-oauth-state` only for a provider that does not return the state. Addresses the provider marks unverified (`email_verified: false`) are refused; `--oauth-domain` limits sign-in to one domain.
+
+## OpenID Connect
+
+`stf auth-openid` signs in only addresses the provider marks `email_verified`. Some corporate providers send no `email_verified` at all: their addresses are accepted only when `--openid-domain` limits sign-in to the company's domain (subdomains included).
+
+## Failed sign-ins
+
+LDAP and the basic auth in front of auth-mock allow 10 failed attempts per client and account in 15 minutes, then answer 429 until the window passes. Successful sign-ins are not counted.

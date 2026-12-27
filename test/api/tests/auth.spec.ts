@@ -119,3 +119,24 @@ test('service users need the right secret', async({admin, users}) => {
     }), 201)
     expect(created.serviceUserInfo).toMatchObject({email: user.email})
 })
+
+// The server signs with its own secret: none has to travel in the URL
+test('service users need no secret in the request', async({admin, users, clientFor}) => {
+    const user = users.random()
+    users.track(user.email)
+    const created = expectSuccess(await admin.POST('/users/service/{email}', {
+        params: {path: {email: user.email}, query: {name: user.name}},
+    }), 201)
+    expect(created.serviceUserInfo).toMatchObject({email: user.email})
+    const token = clientFor((created.serviceUserInfo as {token: string}).token)
+    expectSuccess(await token.GET('/user'), 200)
+})
+
+test('a wrong secret is refused', async({admin, users}) => {
+    const user = users.random()
+    const result = await admin.POST('/users/service/{email}', {
+        params: {path: {email: user.email}, query: {name: user.name, secret: 'not the server secret'}},
+    })
+    expectRejected(result, 400)
+    expect((result.error as {description?: string}).description).toBe('Bad Request (secret does not match the server secret)')
+})
