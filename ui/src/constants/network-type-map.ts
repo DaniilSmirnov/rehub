@@ -8,5 +8,6 @@ export const NETWORK_TYPE_MAP: Record<string, string> = {
   mobile_mms: 'Mobile MMS',
   mobile_supl: 'Mobile SUPL',
   mobile_wifi: 'WiFi',
+  wifi: 'Wi-Fi',
   wimax: 'WiMAX',
 }

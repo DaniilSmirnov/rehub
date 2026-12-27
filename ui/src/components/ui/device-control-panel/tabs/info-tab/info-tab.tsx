@@ -141,9 +141,12 @@ export const InfoTab = observer(() => {
             <InfoBlock title={t('Roaming')}>
               {isBooleanTypeGuard(device?.network?.roaming) && t(humanizedBool(device.network.roaming))}
             </InfoBlock>
-            <InfoBlock title={t('Type')}>{device?.network?.type && NETWORK_TYPE_MAP[device.network.type]}</InfoBlock>
+            <InfoBlock title={t('Type')}>
+              {device?.network?.type && (NETWORK_TYPE_MAP[device.network.type.toLowerCase()] ?? device.network.type)}
+            </InfoBlock>
             <InfoBlock title={t('Sub Type')}>
-              {device?.network?.subtype && NETWORK_SUB_TYPE_MAP[device.network.subtype]}
+              {device?.network?.subtype &&
+                (NETWORK_SUB_TYPE_MAP[device.network.subtype.toLowerCase()] ?? device.network.subtype)}
             </InfoBlock>
           </Group>
         </ContentCard>
