@@ -1,18 +1,29 @@
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: center;
+
+  @container (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
 }
 
 .row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-}
 
-.label {
-  min-width: 110px;
+  min-width: 0;
 }
 
 .input {
@@ -21,9 +32,11 @@
 }
 
 .hint {
+  grid-column: 1 / -1;
   color: var(--vkui--color_text_secondary);
 }
 
 .error {
+  grid-column: 1 / -1;
   color: var(--vkui--color_text_negative);
 }
