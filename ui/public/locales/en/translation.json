@@ -310,6 +310,7 @@
   "Copy link": "Copy link",
   "Run the following on your command line to debug the device from your IDE": "Run the following on your command line to debug the device from your IDE",
   "Open link or deeplink": "Open link or deeplink",
+  "No browsers installed": "No browsers installed",
   "Extend booking": "Extend booking",
   "Device booking": "Device booking",
   "Are you sure? Device will be cleaned": "Are you sure you want to release the device? The device will be cleared before returning to the device list",
