@@ -526,7 +526,7 @@
   "Device sessions, device commands and account changes, newest first": "Sesije uređaja, komande uređaja i promene naloga, najnovije prvo",
   "User email": "E-pošta korisnika",
   "Device serial": "Serijski broj uređaja",
-  "Action, e.g. shell.": "Radnja, npr. shell.",
+  "Action, e.g. shell": "Radnja, npr. shell",
   "Access scope": "Opseg pristupa",
   "Full access": "Pun pristup",
   "Devices only": "Samo uređaji",
