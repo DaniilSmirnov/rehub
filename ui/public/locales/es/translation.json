@@ -631,5 +631,7 @@
   "Dark theme": "Tema oscuro",
   "Do not keep activities": "No mantener actividades",
   "Shell hint": "↑ ↓ historial · Ctrl+C detener · Ctrl+L limpiar. La carpeta actual se conserva entre comandos.",
-  "Per page": "Por página"
+  "Per page": "Por página",
+  "This device is held by another user. Only that user or an administrator can release it": "Otro usuario está usando este dispositivo. Solo ese usuario o un administrador puede liberarlo",
+  "Could not release the device": "No se pudo liberar el dispositivo"
 }

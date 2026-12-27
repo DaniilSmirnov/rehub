@@ -642,5 +642,7 @@
   "Dark theme": "Қараңғы тақырып",
   "Do not keep activities": "Әрекеттерді сақтамау",
   "Shell hint": "↑ ↓ тарих · Ctrl+C тоқтату · Ctrl+L тазалау. Ағымдағы қалта командалар арасында сақталады.",
-  "Per page": "Бетте"
+  "Per page": "Бетте",
+  "This device is held by another user. Only that user or an administrator can release it": "Құрылғыны басқа пайдаланушы алып отыр. Оны тек сол пайдаланушы немесе әкімші босата алады",
+  "Could not release the device": "Құрылғыны босату мүмкін болмады"
 }

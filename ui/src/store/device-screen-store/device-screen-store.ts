@@ -27,6 +27,8 @@ export class DeviceScreenStore {
   private websocket: WebSocket | null = null
   private backoffPromise: Promise<void> | null = null
   private disposed = false
+  /* Set when the device refused the stream, so device updates do not reconnect in a loop */
+  private rejectedStreamKey: string | null = null
 
   private context: ImageBitmapRenderingContext | null = null
   private canvasWrapper: HTMLDivElement | null = null
@@ -100,6 +102,7 @@ export class DeviceScreenStore {
       return
     }
 
+    this.rejectedStreamKey = null
     this.context = canvas.getContext('bitmaprenderer')
     this.canvasWrapper = canvasWrapper
 
@@ -125,6 +128,10 @@ export class DeviceScreenStore {
       if (this.websocket && this.websocket.readyState === WebSocket.OPEN) return
 
       if (this.backoffPromise) return
+
+      // The device refused this stream (held by another user): every device update would
+      // reconnect at once and be refused again. Wait until the owner or the stream changes
+      if (this.rejectedStreamKey === this.streamKey()) return
 
       this.connectWithBackoff()
     })
@@ -400,6 +407,7 @@ export class DeviceScreenStore {
 
         runInAction(() => {
           if (err instanceof AuthError) {
+            this.rejectedStreamKey = this.streamKey()
             deviceErrorModalStore.setError(t('Unauthorized'))
           } else {
             deviceErrorModalStore.setError(t('Service is currently unavailable'))
@@ -413,7 +421,20 @@ export class DeviceScreenStore {
     return this.backoffPromise
   }
 
+  /* Identifies the stream a refusal applies to: the display url and who holds the device */
+  private streamKey(): string {
+    const device = this.deviceBySerialStore.deviceQueryResult().data
+
+    return `${device?.display?.url ?? ''}|${device?.owner?.email ?? ''}`
+  }
+
   private handleUnexpectedClose(event: CloseEvent): void {
+    // Record a refusal before dropping the socket: clearing it wakes the url autorun,
+    // which would otherwise open the next connection at once
+    if (event.code === 1008) {
+      this.rejectedStreamKey = this.streamKey()
+    }
+
     this.websocket = null
     this.closeH264Decoder()
 

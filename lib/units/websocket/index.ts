@@ -239,6 +239,9 @@ export default (async (options: Options) => {
     io.on('connection', async (socket) => {
         const req = socket.request
         if (!isAuthenticatedRequest(req)) {
+            // Say why: a user document of an unexpected shape otherwise loses its socket silently
+            const email = 'user' in req && isRecord(req.user) && typeof req.user.email === 'string' ? req.user.email : 'unknown'
+            log.warn('Disconnecting %s: the user document or the request does not have the expected shape', email)
             socket.disconnect(true)
             return
         }
@@ -799,9 +802,12 @@ export default (async (options: Options) => {
                     }
                 },
                 release: async (serial, rc, data) => {
+                    // Only the holder may release a device, except an admin, who can free a
+                    // device that another user is holding. The device must still be visible
+                    // to the admin: runTx checks visibleDevices and the subscribed groups
                     await runTx(serial, rc, UngroupMessage, {
                         requirements: wireutil.toDeviceRequirements(data.requirements)
-                    })
+                    }, {requireOwned: user.privilege !== apiutil.ADMIN})
                 }
             }, req.internalJwt)
 

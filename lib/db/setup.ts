@@ -120,6 +120,13 @@ export default async function setupDb(conn: Db): Promise<Db> {
     // An entry nobody relays (no api running) is stale after an hour: drop it
     await conn.collection('outbox').createIndex({createdAt: 1}, {expireAfterSeconds: 3600})
 
+    // Older versions added adbKeys only with a user's first key. Code now expects the array
+    // (the websocket unit dropped such users), so give every user one
+    const backfilled = await conn.collection('users').updateMany({adbKeys: {$exists: false}}, {$set: {adbKeys: []}})
+    if (backfilled.modifiedCount) {
+        log.info('Added an empty adbKeys list to %d users', backfilled.modifiedCount)
+    }
+
     await Promise.all(Object.entries(secondaryIndexes).flatMap(([table, indexes]) =>
         indexes.map(index => conn.collection(table).createIndex(index))
     ))

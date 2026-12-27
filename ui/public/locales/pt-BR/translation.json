@@ -684,5 +684,7 @@
   "Dark theme": "Tema escuro",
   "Do not keep activities": "Não manter atividades",
   "Shell hint": "↑ ↓ histórico · Ctrl+C parar · Ctrl+L limpar. A pasta atual é mantida entre os comandos.",
-  "Per page": "Por página"
+  "Per page": "Por página",
+  "This device is held by another user. Only that user or an administrator can release it": "Este dispositivo está sendo usado por outro usuário. Somente esse usuário ou um administrador pode liberá-lo",
+  "Could not release the device": "Não foi possível liberar o dispositivo"
 }

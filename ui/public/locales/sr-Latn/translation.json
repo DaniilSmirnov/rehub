@@ -699,5 +699,8 @@
   "Provider is stopping": "Provajder se zaustavlja",
   "Diagnostics are available for Android and iOS providers": "Dijagnostika je dostupna za Android i iOS provajdere",
   "{{count}} idle_few": "{{count}} neaktivna",
-  "{{count}} health checks failed_few": "{{count}} provere stanja nisu uspele"
+  "{{count}} health checks failed_few": "{{count}} provere stanja nisu uspele",
+  "No browsers installed": "Nema instaliranih pregledača",
+  "This device is held by another user. Only that user or an administrator can release it": "Uređaj koristi drugi korisnik. Može ga osloboditi samo taj korisnik ili administrator",
+  "Could not release the device": "Nije moguće osloboditi uređaj"
 }

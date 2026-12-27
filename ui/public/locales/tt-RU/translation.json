@@ -643,5 +643,7 @@
   "Dark theme": "Караңгы тема",
   "Do not keep activities": "Гамәлләрне сакламаска",
   "Shell hint": "↑ ↓ тарих · Ctrl+C туктату · Ctrl+L чистарту. Агымдагы папка командалар арасында саклана.",
-  "Per page": "Биттә"
+  "Per page": "Биттә",
+  "This device is held by another user. Only that user or an administrator can release it": "Җайланманы башка кулланучы алып тора. Аны шул кулланучы яки администратор гына бушата ала",
+  "Could not release the device": "Җайланманы бушатып булмады"
 }

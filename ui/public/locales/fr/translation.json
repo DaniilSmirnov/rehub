@@ -686,5 +686,7 @@
   "Dark theme": "Thème sombre",
   "Do not keep activities": "Ne pas conserver les activités",
   "Shell hint": "↑ ↓ historique · Ctrl+C arrêter · Ctrl+L effacer. Le dossier courant est conservé entre les commandes.",
-  "Per page": "Par page"
+  "Per page": "Par page",
+  "This device is held by another user. Only that user or an administrator can release it": "Cet appareil est utilisé par un autre utilisateur. Seul cet utilisateur ou un administrateur peut le libérer",
+  "Could not release the device": "Impossible de libérer l’appareil"
 }
