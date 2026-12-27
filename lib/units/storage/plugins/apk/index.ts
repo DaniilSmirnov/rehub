@@ -85,6 +85,11 @@ export default function(options: ApkPluginOptions): void {
     app.set('case sensitive routing', true)
     app.set('trust proxy', true)
 
+    // A device whose storage URL is this unit checks tokens here (see util/token-liveness)
+    route.get('/s/token', (req, res) => {
+        proxyRequest(url.resolve(options.storageUrl, '/s/token'), req.headers, res)
+    })
+
     route.get('/s/apk/:id/:name/manifest', async(req, res) => {
         const orig = util.format('/s/blob/%s/%s', req.params.id, req.params.name)
         const downloadUrl = url.resolve(options.storageUrl, orig)

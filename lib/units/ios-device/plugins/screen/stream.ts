@@ -7,6 +7,7 @@ import { Writable } from 'stream'
 import {WebSocket, WebSocketServer} from 'ws'
 import { NoGroupError } from '../../../../util/grouputil.js'
 import { decode } from '../../../../util/jwtutil.js'
+import {createTokenLiveness} from '../../../../util/token-liveness.js'
 import logger from '../../../../util/logger.js'
 import { screenRole } from '../../../../util/watchutil.js'
 import group from '../../../base-device/plugins/group.js'
@@ -37,13 +38,15 @@ export default syrup.serial()
         })}
         const url = iosutil.getUri(options.wdaHost, options.mjpegPort)
 
+        const tokenIsLive = createTokenLiveness(options.storageUrl)
         wss.on('connection', async(ws, req) => {
             // Extract token from WebSocket subprotocols
             const token = ws.protocol.substring('access_token.'.length)
             const user = !!token && decode(token, options.secret)
 
-            if (!token || !user) {
-                log.warn('WebSocket connection attempt without token from %s', req.socket.remoteAddress)
+            // A deleted (revoked) access token must not keep opening the screen
+            if (!token || !user || !await tokenIsLive(token, options.secret)) {
+                log.warn('WebSocket connection attempt without a valid token from %s', req.socket.remoteAddress)
                 ws.send(JSON.stringify({
                     type: 'auth_error',
                     message: 'Authentication token required'

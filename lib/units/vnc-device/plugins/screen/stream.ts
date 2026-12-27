@@ -4,6 +4,7 @@ import syrup from '@devicefarmer/stf-syrup'
 import {WebSocket, WebSocketServer} from 'ws'
 import { NoGroupError } from '../../../../util/grouputil.js'
 import { decode } from '../../../../util/jwtutil.js'
+import {createTokenLiveness} from '../../../../util/token-liveness.js'
 import lifecycle from '../../../../util/lifecycle.js'
 import loggerM from '../../../../util/logger.js'
 import wireutil from '../../../../wire/util.js'
@@ -83,6 +84,7 @@ export default syrup.serial()
             session.start()
         }
 
+        const tokenIsLive = createTokenLiveness(options.storageUrl)
         wss.on('connection', async ws => {
             let alive = true
             ws.on('pong', () => {
@@ -111,7 +113,7 @@ export default syrup.serial()
                 const prefix = 'access_token.'
                 const token = ws.protocol.startsWith(prefix) && ws.protocol.slice(prefix.length)
                 const user = typeof token === 'string' ? decode(token, options.secret) : null
-                if (!user?.email) {
+                if (!user?.email || !await tokenIsLive(String(token), options.secret)) {
                     throw new Error('Authentication token required')
                 }
                 let owner
