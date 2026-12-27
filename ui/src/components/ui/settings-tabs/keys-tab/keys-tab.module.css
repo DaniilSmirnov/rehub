@@ -1,9 +1,8 @@
 .keysTab {
-  overflow: hidden;
-}
-
-.controlCard {
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .listItem {
