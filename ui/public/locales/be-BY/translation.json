@@ -445,7 +445,7 @@
   "Really delete selected items": "Сапраўды выдаліць выбраныя элементы?",
   "Enable Disable confirmation for items removing": "Уключыць/адключыць пацверджанне для выдалення элементаў",
   "Any": "Любы",
-  "Execute adb shell command on all devices": "Выканаць каманду ADB Shell на ўсіх прыладах",
+  "Execute adb shell command on the devices you use": "Выканаць каманду ADB Shell на прыладах, якімі вы карыстаецеся",
   "User list": "Спіс карыстальнікаў",
   "Set filters for user removing": "Усталяваць фільтры для выдалення карыстальніка",
   "User group ownership state": "Стан валодання групай карыстальнікаў",

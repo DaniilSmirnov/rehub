@@ -446,7 +446,7 @@
   "Really delete selected items": "Сайланган элементларны чыннан да бетерергә?",
   "Enable Disable confirmation for items removing": "Элементларны бетерү өчен раслауны кабызу/сүндерү",
   "Any": "Теләсә кайсы",
-  "Execute adb shell command on all devices": "Барлык җайланмаларда ADB Shell командасын башкарырга",
+  "Execute adb shell command on the devices you use": "Сез кулланган җайланмаларда ADB Shell командасын башкарырга",
   "User list": "Кулланучылар исемлеге",
   "Set filters for user removing": "Кулланучыны бетерү өчен фильтрлар куярга",
   "User group ownership state": "Кулланучы төркеменә ия булу хәле",
