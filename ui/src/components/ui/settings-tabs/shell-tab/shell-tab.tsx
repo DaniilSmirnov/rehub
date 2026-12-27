@@ -37,12 +37,12 @@ export const ShellTab = observer(() => {
       afterButtonIcon={<Icon20DeleteOutline />}
       afterTooltipText={t('Clear')}
       before={<Icon20ChevronRightOutline />}
-      helpTooltipText={t('Execute adb shell command on all devices')}
+      helpTooltipText={t('Execute adb shell command on the devices you use')}
       isAfterButtonDisabled={shellSettingsService.isPaginatedItemsEmpty}
       title={t('Shell')}
       onAfterButtonClick={() => shellSettingsService.clear()}
     >
-      {/* The command first: it is what the tab is for; it runs on every device listed below */}
+      {/* The command first: it is what the tab is for; it runs on every device listed below, the ones the user holds */}
       <label className={styles.commandBar}>
         <span aria-hidden='true' className={styles.prompt}>
           $

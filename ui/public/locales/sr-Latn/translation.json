@@ -439,7 +439,7 @@
   "Really delete selected items": "Zaista izbrisati izabrane stavke?",
   "Enable Disable confirmation for items removing": "Uključi/isključi potvrdu za uklanjanje stavki",
   "Any": "Bilo koji",
-  "Execute adb shell command on all devices": "Izvrši adb shell komandu na svim uređajima",
+  "Execute adb shell command on the devices you use": "Izvrši adb shell komandu na uređajima koje koristiš",
   "User list": "Lista korisnika",
   "Set filters for user removing": "Postavi filtere za uklanjanje korisnika",
   "User group ownership state": "Stanje vlasništva korisnika nad grupom",
