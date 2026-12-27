@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { enGB, ru, es, fr, ja, ko, pl, ptBR, kk, zhCN, zhHK } from 'date-fns/locale'
+import { enGB, ru, es, fr, ja, ko, pl, ptBR, kk, srLatn, zhCN, zhHK } from 'date-fns/locale'
 
 import type { Locale } from 'date-fns'
 
@@ -15,6 +15,7 @@ const LOCALES: Record<string, Locale> = {
   ['tt-RU']: ru,
   ['be-BY']: ru,
   ['kk-KZ']: kk,
+  ['sr-Latn']: srLatn,
   ['zh-CN']: zhCN,
   ['zh-Hant']: zhHK,
 }
