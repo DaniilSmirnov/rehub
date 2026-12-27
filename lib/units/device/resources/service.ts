@@ -3,6 +3,7 @@ import { Adb } from '@u4/adbkit'
 import semver from 'semver'
 import util from 'util'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import { vendor } from '../../../util/pathutil.js'
 import * as streamutil from '../../../util/streamutil.js'
 import adb from '../support/adb.js'
@@ -83,8 +84,8 @@ export default syrup.serial()
         return install()
             .then(setPermission)
             .then(function(path: string) {
-                adb.getDevice(options.serial).shell('ime enable jp.co.cyberagent.stf/.ADBKeyBoardService')
-                adb.getDevice(options.serial).shell('ime set jp.co.cyberagent.stf/.ADBKeyBoardService')
+                background(log, 'ime setup', adb.getDevice(options.serial).shell('ime enable jp.co.cyberagent.stf/.ADBKeyBoardService'))
+                background(log, 'ime setup', adb.getDevice(options.serial).shell('ime set jp.co.cyberagent.stf/.ADBKeyBoardService'))
                 log.info('STFService up to date')
                 STFServiceResource.path = path
                 return STFServiceResource

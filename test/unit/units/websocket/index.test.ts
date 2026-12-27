@@ -5,10 +5,12 @@ const state = vi.hoisted(() => ({io: null as any, transport: null as any, run: v
     db: {connect: vi.fn(), loadDevices: vi.fn(), loadUserDevices: vi.fn(), loadDevice: vi.fn(), loadDeviceBySerial: vi.fn()},
     all: {setDeviceNote: vi.fn(), loadDevice: vi.fn(), getInstalledApplications: vi.fn()},
     users: {updateUserSettings: vi.fn(), getUserAdbKeys: vi.fn()},
-    recordAudit: vi.fn(async () => undefined)}))
+    recordAudit: vi.fn(async () => undefined), rooms: new Map<string, Set<{emit: (...args: any[]) => unknown}>>()}))
 vi.mock('socket.io', () => ({Server: class extends EventEmitter {
     constructor() {super(); state.io = this}
     use() {}
+    // Room broadcasts, as Socket.IO does them: one emit reaches every member
+    to(room: string) {return {emit: (...args: any[]) => state.rooms.get(room)?.forEach(client => client.emit(...args))}}
 }}))
 vi.mock('http', () => ({default: {createServer: () => ({listen: vi.fn()})}}))
 vi.mock('../../../../lib/db/index.js', () => ({default: {connect: state.db.connect}}))
@@ -46,7 +48,13 @@ class Client extends EventEmitter {
         this.anyListeners.forEach(fn => fn(event, ...args))
         await Promise.all(this.listeners(event).map(fn => fn(...args)))
     }
-    disconnect() {this.disconnected = true; super.emit('disconnect')}
+    join(room: string) {state.rooms.set(room, (state.rooms.get(room) ?? new Set()).add(this))}
+    leave(room: string) {state.rooms.get(room)?.delete(this)}
+    disconnect() {
+        this.disconnected = true
+        for (const members of state.rooms.values()) {members.delete(this)}
+        super.emit('disconnect')
+    }
     result(rc: string) {return this.sent.find(([event, channel]) => event === 'tx.done' && channel === rc)?.[2]}
 }
 const devices = [{serial: 's1', group: {id: 'g1'}, provider: {name: 'p'}}, {serial: 's2', group: {id: 'g2'}, provider: {name: 'p'}}]
@@ -58,6 +66,7 @@ async function connect(id: string, group = 'g1') {
 const broadcast = (type: any, body: any) => state.transport.emit('broadcast', wireutil.pack(type, type.create(body)))
 beforeEach(async () => {
     vi.clearAllMocks()
+    state.rooms.clear()
     state.db.loadDevices.mockImplementation(async (groups: string[]) => devices.filter(d => groups.includes(d.group.id)))
     state.db.loadUserDevices.mockResolvedValue([])
     state.db.loadDevice.mockImplementation(async (groups: string[], serial: string) => devices.find(d => d.serial === serial && groups.includes(d.group.id)))

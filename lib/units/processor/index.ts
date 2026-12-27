@@ -45,6 +45,8 @@ import {DeviceHealth} from './health.js'
 import {Notifier, type NotifyOptions} from '../../util/notify.js'
 import {DEFAULT_HEALTH_POLICY, type HealthPolicy} from '../../util/device-health.js'
 import _ from 'lodash'
+import {background} from '../../util/background.js'
+import {DropReporter} from '../../util/drop-reporter.js'
 import {storeAdbPublicKey} from './adb-public-key.js'
 import { AdbPublicKeyMessage, AirplaneModeEvent, BatteryEvent, CapabilitiesMessage, ConnectivityEvent, ConnectStartedMessage, ConnectStoppedMessage, DeleteDevice, DeviceAbsentMessage, DeviceBrowserMessage, DeviceGetIsInOrigin, DeviceGroupChangeMessage, DeviceHeartbeatMessage, DeviceIdentityMessage, DeviceIntroductionMessage, DeviceIosIntroductionMessage, DeviceLogcatEntryMessage, DeviceLogMessage, DevicePresentMessage, DeviceReadyMessage, DeviceRegisteredMessage, DeviceStatusMessage, DeviceTypeMessage, GetDeadDevices, GetPresentDevices, GetServicesAvailabilityMessage, GroupChangeMessage, GroupMessage, GroupUserChangeMessage, InitializeIosDeviceState, InstalledApplications, InstallResultMessage, JoinGroupByAdbFingerprintMessage, JoinGroupByVncAuthResponseMessage, JoinGroupMessage, LeaveGroupMessage, PhoneStateEvent, ResolveAdbPortRequest, ResolveAdbPortResponse, RotationEvent, SdkIosVersion, SizeIosDevice, TemporarilyUnavailableMessage, TransactionDoneMessage, TransactionProgressMessage, TransactionTreeMessage, UpdateIosDevice, UpdateRemoteConnectUrl, UserChangeMessage } from '../../wire/wire.js'
 
@@ -193,18 +195,19 @@ export default db.ensureConnectivity(async(options: Options) => {
     // serial, ...replyPath, envelope]. Processor-originated messages carry an
     // EMPTY reply-path (there is no app node waiting for a reply). The
     // (providerName, serial) are derived from the routing identity (deviceKey).
+    const undeliverable = new DropReporter(log, 'Undeliverable to')
     const sendToDevice = (identity: Buffer, envelope: Uint8Array) => {
         const {providerName, serial} = parseDeviceKey(identity, false)
         const frames = encodeDeviceFrame(providerName, serial, buf(envelope))
         deviceRouter.send([identity, ...frames]).catch((err) =>
-            log.warn('Undeliverable to device %s: %s', identity.toString(), err?.message))
+            undeliverable.drop(`device ${identity.toString()}`, err))
     }
 
     // Forward an event to the app side, wrapped as a broadcast (B). The proxy
     // fans it out to the registered broadcast receivers (websocket, log, ...).
     const sendToApp = (envelope: Uint8Array) => {
         proxyDealer.send(encodeBroadcast(buf(envelope)))
-            .catch((err) => log.warn('Broadcast to app failed: %s', err?.message))
+            .catch((err) => undeliverable.drop('the app side (broadcast)', err))
     }
 
     const silentDevices = new SilentDevices(options.heartbeatTimeout, sendToApp, undefined, (providerName, serial) => {
@@ -241,7 +244,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     presence.on('present', ({serial}) => {
         log.info('Device "%s" is present', serial)
         const now = Date.now()
-        dbapi.setDevicePresent(serial, now)
+        background(log, 'setDevicePresent', dbapi.setDevicePresent(serial, now))
         sendToApp(wireutil.pack(DevicePresentMessage, {serial, presenceChangedAt: now}))
     })
 
@@ -259,7 +262,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         notifier.notify({type: 'device.absent', serial: event.serial})
 
         const now = Date.now()
-        reserveOwner(event.serial).then(() => dbapi.setDeviceAbsent(event.serial, now))
+        background(log, 'setDeviceAbsent', reserveOwner(event.serial).then(() => dbapi.setDeviceAbsent(event.serial, now)))
         sendToApp(wireutil.pack(DeviceAbsentMessage, {serial: event.serial, presenceChangedAt: now}))
     })
 
@@ -419,7 +422,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         ctx.sendToDevice(wireutil.pack(DeviceRegisteredMessage, {serial: message.serial}))
     })
     on(InitializeIosDeviceState, (ctx, message) => {
-        dbapi.initializeIosDeviceState(options.publicIp, message)
+        background(log, 'initializeIosDeviceState', dbapi.initializeIosDeviceState(options.publicIp, message))
     })
     on(DevicePresentMessage, async (ctx, message) => {
         await dbapi.setDevicePresent(message.serial, message.presenceChangedAt ?? Date.now())
@@ -432,7 +435,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         sendToApp(ctx.data)
     })
     on(DeviceStatusMessage, (ctx, message) => {
-        dbapi.saveDeviceStatus(message.serial, message.status)
+        background(log, 'saveDeviceStatus', dbapi.saveDeviceStatus(message.serial, message.status))
         sendToApp(ctx.data)
     })
     on(DeviceReadyMessage, async (ctx, message) => {
@@ -551,53 +554,53 @@ export default db.ensureConnectivity(async(options: Options) => {
         ctx.sendToDevice(ctx.reply.okay('success', {isInOrigin}))
     })
     on(DeviceIdentityMessage, (ctx, message) => {
-        dbapi.saveDeviceIdentity(message.serial, message)
+        background(log, 'saveDeviceIdentity', dbapi.saveDeviceIdentity(message.serial, message))
         sendToApp(ctx.data)
     })
     on(AirplaneModeEvent, (ctx, message) => {
-        dbapi.setDeviceAirplaneMode(message.serial, message.enabled)
+        background(log, 'setDeviceAirplaneMode', dbapi.setDeviceAirplaneMode(message.serial, message.enabled))
         sendToApp(ctx.data)
     })
     on(BatteryEvent, (ctx, message) => {
-        dbapi.setDeviceBattery(message.serial, message)
-        void health.onBattery(message.serial, message)
+        background(log, 'setDeviceBattery', dbapi.setDeviceBattery(message.serial, message))
+        background(log, 'health.onBattery', health.onBattery(message.serial, message))
         sendToApp(ctx.data)
     })
     on(DeviceBrowserMessage, (ctx, message) => {
-        dbapi.setDeviceBrowser(message.serial, message)
+        background(log, 'setDeviceBrowser', dbapi.setDeviceBrowser(message.serial, message))
         sendToApp(ctx.data)
     })
     on(ConnectivityEvent, (ctx, message) => {
-        dbapi.setDeviceConnectivity(message.serial, message)
+        background(log, 'setDeviceConnectivity', dbapi.setDeviceConnectivity(message.serial, message))
         sendToApp(ctx.data)
     })
     on(PhoneStateEvent, (ctx, message) => {
-        dbapi.setDevicePhoneState(message.serial, message)
+        background(log, 'setDevicePhoneState', dbapi.setDevicePhoneState(message.serial, message))
         sendToApp(ctx.data)
     })
     on(RotationEvent, (ctx, message) => {
-        dbapi.setDeviceRotation(message)
+        background(log, 'setDeviceRotation', dbapi.setDeviceRotation(message))
         sendToApp(ctx.data)
     })
     on(CapabilitiesMessage, (ctx, message) => {
-        dbapi.setDeviceCapabilities(message)
+        background(log, 'setDeviceCapabilities', dbapi.setDeviceCapabilities(message))
         sendToApp(ctx.data)
     })
     on(UpdateIosDevice, (ctx, message) => {
-        dbapi.updateIosDevice(message)
+        background(log, 'updateIosDevice', dbapi.updateIosDevice(message))
     })
     on(SdkIosVersion, (ctx, message) => {
-        dbapi.setDeviceIosVersion(message)
+        background(log, 'setDeviceIosVersion', dbapi.setDeviceIosVersion(message))
     })
     on(SizeIosDevice, (ctx, message) => {
-        dbapi.sizeIosDevice(message.id, message.height, message.width, message.scale, message.url)
+        background(log, 'sizeIosDevice', dbapi.sizeIosDevice(message.id, message.height, message.width, message.scale, message.url))
         sendToApp(ctx.data)
     })
     on(DeviceTypeMessage, (ctx, message) => {
-        dbapi.setDeviceType(message.serial, message.type)
+        background(log, 'setDeviceType', dbapi.setDeviceType(message.serial, message.type))
     })
     on(GetServicesAvailabilityMessage, (ctx, message) => {
-        dbapi.setDeviceServicesAvailability(message.serial, message)
+        background(log, 'setDeviceServicesAvailability', dbapi.setDeviceServicesAvailability(message.serial, message))
         sendToApp(ctx.data)
     })
     on(GetPresentDevices, async (ctx) => {
@@ -610,7 +613,7 @@ export default db.ensureConnectivity(async(options: Options) => {
         ctx.sendToDevice(ctx.reply.okay('success', {deadDevices}))
     })
     on(DeleteDevice, async (ctx, message) => {
-        DeviceModel.deleteDevice(message.serial)
+        background(log, 'deleteDevice', DeviceModel.deleteDevice(message.serial))
     })
 
     // Dispatch one already-decoded device Envelope to the matching handler with
@@ -693,7 +696,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             for (const send of routing.routeFromDevice(frames)) {
                 if (send.via === 'dealer') {
                     proxyDealer.send(send.frames).catch((err) =>
-                        log.warn('Reply to app failed: %s', err?.message))
+                        undeliverable.drop('the app side (reply)', err))
                 }
                 else if (send.via === 'consume' && send.sender) {
                     consumeDeviceEvent(send.sender, send.frames[0])
@@ -748,7 +751,7 @@ export default db.ensureConnectivity(async(options: Options) => {
             for (const send of routing.routeFromProxy(frames)) {
                 if (send.via === 'router' && send.target) {
                     deviceRouter.send([send.target, ...send.frames]).catch((err) =>
-                        log.warn('Undeliverable to %s: %s', send.target!.toString(), err?.message))
+                        undeliverable.drop(send.target!.toString(), err))
                 }
                 else if (send.via === 'init') {
                     // [I, startedAt] — we are the elected processor for the
@@ -770,7 +773,7 @@ export default db.ensureConnectivity(async(options: Options) => {
 
     // Announce anything we already know (none at startup); from then on each
     // provider is announced once, when it is first learned.
-    announce()
+    void announce()
 
     // Identify ourselves as a processor. If we are the first one on this proxy,
     // it answers with an INIT and we take on the startup presence sweep.
@@ -781,7 +784,7 @@ export default db.ensureConnectivity(async(options: Options) => {
     // provider set and HELLO so the new proxy can elect an INIT recipient.
     proxyDealer.watchReconnect({includeInitial: true}).on('reconnect', () => {
         log.info('Reconnected to the proxy, replaying announcements')
-        announce()
+        void announce()
         hello()
     })
 
@@ -792,11 +795,12 @@ export default db.ensureConnectivity(async(options: Options) => {
 
     const shutdown = () => {
         clearInterval(controlRefresh)
+        undeliverable.close()
         silentDevices.close()
         presence.stop()
         ;[deviceRouter, proxyDealer].forEach((sock) => {
             try {
-                sock.close()
+                void sock.close()
             }
             catch (err: unknown) {
                 log.error('Error while closing socket "%s"', formatCaughtError(err))

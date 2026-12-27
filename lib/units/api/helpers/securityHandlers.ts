@@ -12,6 +12,17 @@ import {isOperationAllowed, scopeOf, userForScope, type TokenScope} from '../../
 const log = logger.createLogger('api:helpers:securityHandlers')
 let upsertQueue: Promise<unknown> | undefined
 
+// Every API request is authenticated twice: by the app-wide middleware, before the operation
+// is known, and per operation, for its scope. The second pass reuses what the first one loaded
+// for the same token instead of reading the token and the user from Mongo again.
+interface ResolvedCredentials {
+    tokenId: string
+    data: NonNullable<ReturnType<typeof jwtutil.decode>>
+    internalJwt: string
+    user: WithId<UserDocument> | null
+}
+const resolvedCredentials = new WeakMap<object, ResolvedCredentials>()
+
 const accessTokenExists = createAccessTokenCheck(id => dbapi.loadAccessTokenById(id).then(Boolean))
 
 // Specifications: https://tools.ietf.org/html/rfc6750#section-2.1
@@ -64,6 +75,29 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
             }
         }
 
+        const resolved = resolvedCredentials.get(req)
+        if (resolved && resolved.tokenId === tokenId) {
+            const scope = scopeOf(resolved.data)
+            if (checkScope && !isOperationAllowed(scope, {
+                method: req.method ?? 'GET',
+                path: String(req.path ?? '').replace(/^\/api\/v1/, ''),
+                tags: Array.isArray(operationTag) ? operationTag : []
+            })) {
+                throw {
+                    status: 403,
+                    message: `Forbidden: the token scope "${scope}" does not allow this operation`
+                }
+            }
+            if (resolved.user) {
+                if (isNotAllowed(resolved.user)) {
+                    throw forbidden
+                }
+                req.user = userForScope(resolved.user, scope)
+                req.internalJwt = resolved.internalJwt
+                return true
+            }
+        }
+
         let data
         let loaded = false
         let internalJwt = tokenId
@@ -108,6 +142,7 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
         const user = await dbapi.loadUser(email)
 
         if (user) {
+            resolvedCredentials.set(req, {tokenId, data, internalJwt, user})
             if (isNotAllowed(user)) {
                 throw forbidden
             }
@@ -118,7 +153,9 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
         else {
             // Solve the problem with asynchronous requests (db duplicate key)
             // when we get many requests that require upsert (updateOne -> not modified -> insert)
-            upsertQueue = (upsertQueue || Promise.resolve()).then(() => dbapi.saveUserAfterLogin({
+            // The queue itself never rejects: one failed upsert used to be awaited by every later
+            // request, so a single Mongo error locked everybody out until a restart
+            const upsert = (upsertQueue || Promise.resolve()).then(() => dbapi.saveUserAfterLogin({
                 name: data.name ?? email,
                 email,
                 ip: req.ip,
@@ -128,8 +165,9 @@ async function accessTokenAuth(req: { headers?: import('http').IncomingHttpHeade
                     throw err
                 }
             })
+            upsertQueue = upsert.catch(() => undefined)
 
-            await upsertQueue
+            await upsert
 
             const user = await dbapi.loadUser(data.email)
             if (isNotAllowed(user)) {

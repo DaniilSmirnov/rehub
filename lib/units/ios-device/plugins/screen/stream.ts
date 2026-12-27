@@ -9,6 +9,7 @@ import { NoGroupError } from '../../../../util/grouputil.js'
 import { decode } from '../../../../util/jwtutil.js'
 import {createTokenLiveness} from '../../../../util/token-liveness.js'
 import logger from '../../../../util/logger.js'
+import {background} from '../../../../util/background.js'
 import { screenRole } from '../../../../util/watchutil.js'
 import group from '../../../base-device/plugins/group.js'
 import solo from '../../../base-device/plugins/solo.js'
@@ -215,7 +216,7 @@ export default syrup.serial()
 
                 await WdaClient.rotation('PORTRAIT')
                 await new Promise(r => setTimeout(r, 2000))
-                stoppingSession()
+                background(log, 'stoppingSession', stoppingSession())
             })
             ws.on('error', async() => {
                 if (options.silent) {

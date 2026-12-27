@@ -193,7 +193,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
 
         // Initial poll. Not awaited, and scheduleNextPoll() clears any previous
         // handle, so this can't leave two chains running.
-        this.pollDevices()
+        void this.pollDevices()
 
         this.scheduleNextPoll()
         this.scheduleNextHealthCheck()
@@ -296,7 +296,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
         }
 
         // Pick the device up right away instead of waiting for the next poll
-        this.pollDevices()
+        void this.pollDevices()
 
         return serial
     }
@@ -774,7 +774,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
                 return
             }
 
-            this.attemptReconnect()
+            void this.attemptReconnect()
         })
 
         client.on('error', (err) => {
@@ -1082,7 +1082,7 @@ class ADBObserver extends EventEmitter<ADBEvents> {
         // deadline above guarantees the request cannot hang forever.
         if (!this.connection || this.connection.destroyed) {
             if (this.shouldContinuePolling && !this.isDestroyed) {
-                this.attemptReconnect()
+                void this.attemptReconnect()
             }
             return
         }

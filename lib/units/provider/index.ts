@@ -4,6 +4,7 @@ import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import { ChildProcess } from 'node:child_process'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
+import {background} from '../../util/background.js'
 import { ProcessManager,ResourcePool } from '../../util/ProcessManager.js'
 import srv from '../../util/srv.js'
 import ADBObserver,{ ADBDevice,isOnline } from './ADBObserver.js'
@@ -363,7 +364,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
         stats()
 
         if (device.type === 'device') {
-            startDeviceWork(device)
+            background(log, 'startDeviceWork', startDeviceWork(device))
             return
         }
 
@@ -378,7 +379,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
         const timer = setTimeout(serial => {
             const device = tracker.getDevice(serial)
             if (device && !isOnline(device?.type)) {
-                device.reconnect()
+                background(log, 'reconnect', device.reconnect())
             }
         }, 30_000, device.serial)
 
@@ -417,7 +418,7 @@ export default async (options: Options): Promise<Provider | undefined> => {
             // Immediately cancel device unreachable timeout
             processManager.clearTimer(device.serial)
 
-            startDeviceWork(device)
+            background(log, 'startDeviceWork', startDeviceWork(device))
         }
     }))
 

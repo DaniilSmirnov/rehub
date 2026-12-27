@@ -515,5 +515,5 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
                     })
             })
     }
-    run()
+    return run()
 }

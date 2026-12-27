@@ -138,7 +138,7 @@ export function registerSilentNamespace(
 
         const sendOwned: DeviceCommands['send'] = async (target, type, message) => {
             const silentCommand = check(target)
-            transport.sendCommand(provider, serial, Envelope.toBinary({message: Any.pack(message, type), silentCommand}))
+            void transport.sendCommand(provider, serial, Envelope.toBinary({message: Any.pack(message, type), silentCommand}))
         }
 
         const invite = async (target: string, rc: string) => {

@@ -124,14 +124,16 @@ export const getDeadDevice = function(time = 60_000) {
 
 // dbapi.generateIndexes = function() {
 export const generateIndexes = function() {
-    db.devices.createIndex({serial: -1}).then((result) => {
-        log.info('Created indexes with result - ' + result)
-    })
-    // Backs the presence-by-age queries (getDeadDevice, loadDevicesPresentBefore),
-    // which would otherwise be collection scans.
-    db.devices.createIndex({present: 1, presenceChangedAt: 1}).then((result) => {
-        log.info('Created presence indexes with result - ' + result)
-    })
+    return Promise.all([
+        db.devices.createIndex({serial: -1}).then((result) => {
+            log.info('Created indexes with result - ' + result)
+        }),
+        // Backs the presence-by-age queries (getDeadDevice, loadDevicesPresentBefore),
+        // which would otherwise be collection scans.
+        db.devices.createIndex({present: 1, presenceChangedAt: 1}).then((result) => {
+            log.info('Created presence indexes with result - ' + result)
+        }),
+    ])
 }
 
 /*

@@ -1011,12 +1011,13 @@ export const loadBookableDevicesWithFiltersLock = function(groups: string[], fil
     return db.devices.aggregate<DeviceDocument>(pipeline).toArray()
         .then(devices => {
             serials = devices.map(device => device.serial)
-            lockDevices(serials).then(() => {
+            // Returned, so that the caller waits for devicesFunc and sees its errors
+            return lockDevices(serials).then(() => {
                 return devicesFunc(devices)
             })
                 .finally(() => {
                     if (serials.length > 0) {
-                        unlockDevices(serials)
+                        return unlockDevices(serials)
                     }
                 })
         })
@@ -1236,7 +1237,7 @@ export const getFreeAdbPort = function() {
 
 // dbapi.generateIndexes = function() {
 export const generateIndexes = function() {
-    db.devices.createIndex({serial: -1}).then((result) => {
+    return db.devices.createIndex({serial: -1}).then((result) => {
         log.info(`Created indexes with result - ${result}`)
     })
 }

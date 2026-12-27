@@ -35,6 +35,9 @@ export default tseslint.config(
         },
         rules: {
             '@typescript-eslint/no-explicit-any': 'error',
+            // A rejected promise nobody handles ends the whole unit (Node's default), so every
+            // promise is awaited, returned, caught, or handed to util/background on purpose
+            '@typescript-eslint/no-floating-promises': ['error', {ignoreVoid: true}],
             '@typescript-eslint/ban-ts-comment': ['error', {'ts-ignore': true, 'ts-nocheck': true, 'ts-check': false, 'ts-expect-error': 'allow-with-description'}],
             // Possible errors
             'no-cond-assign': 2,

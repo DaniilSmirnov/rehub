@@ -2,6 +2,7 @@ import _ from 'lodash'
 import GroupModel from '../../../db/models/group/index.js'
 import type { GroupDocument } from '../../../db/documents.js'
 import db from '../../../db/index.js'
+import { MongoServerError, type ChangeStream, type ChangeStreamDocument } from 'mongodb'
 import { compactId } from '../../../util/id.js'
 import logger from '../../../util/logger.js'
 import timeutil from '../../../util/timeutil.js'
@@ -57,7 +58,7 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
     }
     const client = await db.connect()
     const devices = client.collection<WatchedDevice>('devices')
-    const changeStream = devices.watch([
+    const pipeline = [
             {
                 $project: {
                     'fullDocument.serial': 1,
@@ -109,8 +110,8 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
                     operationType: 1
                 }
             }
-        ], {fullDocument: 'whenAvailable', fullDocumentBeforeChange: 'whenAvailable'})
-    changeStream.on('change', async(change) => {
+        ]
+    const handleChange = async(change: ChangeStreamDocument<WatchedDevice>) => {
         try {
             const current = 'fullDocument' in change ? change.fullDocument ?? null : null
             const previous = 'fullDocumentBeforeChange' in change ? change.fullDocumentBeforeChange ?? null : null
@@ -153,6 +154,48 @@ export default async function(transport: AppTransport, txmanager: TransactionMan
                 if (!changedCurrent) {sendGroupChange(current.group.id, group, current)}
             }
         } catch (error) {log.error('Unable to process device change: %s', error)}
-    })
-    return changeStream
+    }
+
+    // The stream fails when Mongo goes away for longer than the driver retries (failover, a
+    // restart, a network cut). Unhandled, that 'error' event ended the unit; now the stream is
+    // opened again with a growing delay until Mongo is back.
+    // Resumes after the last change seen, so changes made while Mongo was away are not lost
+    let resumeToken: unknown
+    let retryDelay = 1000
+    let stopped = false
+    let current: ChangeStream<WatchedDevice> | undefined
+    const open = () => {
+        if (stopped) {return}
+        const stream = current = devices.watch<WatchedDevice>(pipeline, {
+            fullDocument: 'whenAvailable', fullDocumentBeforeChange: 'whenAvailable',
+            ...(resumeToken !== undefined && {startAfter: resumeToken}),
+        })
+        let reopening = false
+        const reopen = (reason: unknown) => {
+            if (reopening || stopped) {return}
+            reopening = true
+            log.warn('Device change stream lost (%s), reopening in %sms', reason, retryDelay)
+            void stream.close().catch(() => {})
+            setTimeout(open, retryDelay)
+            retryDelay = Math.min(retryDelay * 2, 30_000)
+        }
+        stream.on('change', (change) => {
+            retryDelay = 1000
+            resumeToken = change._id
+            void handleChange(change)
+        })
+        stream.on('error', (error) => {
+            // The oplog no longer holds the resume point: start from now rather than fail forever
+            if (error instanceof MongoServerError && (error.code === 286 || error.code === 280)) {resumeToken = undefined}
+            reopen(error)
+        })
+        stream.on('close', () => reopen('closed'))
+    }
+    open()
+    return {
+        close: () => {
+            stopped = true
+            return current?.close()
+        }
+    }
 }

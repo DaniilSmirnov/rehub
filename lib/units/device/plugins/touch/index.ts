@@ -9,6 +9,7 @@ import util from 'util'
 import FailCounter from '../../../../util/failcounter.js'
 import lifecycle from '../../../../util/lifecycle.js'
 import logger from '../../../../util/logger.js'
+import {background} from '../../../../util/background.js'
 import RiskyStream from '../../../../util/riskystream.js'
 import StateQueue from '../../../../util/statequeue.js'
 import SeqQueue from '../../../../wire/seqqueue.js'
@@ -187,7 +188,7 @@ class TouchConsumer extends EventEmitter {
             }
         } finally {
             this.ensureStateLock = false
-            this._ensureState()
+            background(log, '_ensureState', this._ensureState())
         }
     }
 
@@ -202,7 +203,7 @@ class TouchConsumer extends EventEmitter {
         await this._stop()
             .finally(() => {
                 this.ensureStateLock = false
-                this._ensureState()
+                background(log, '_ensureState', this._ensureState())
             })
     }
 
@@ -242,12 +243,12 @@ class TouchConsumer extends EventEmitter {
 
     start(): void {
         this.desiredState.push(STATE_STARTED)
-        this._ensureState()
+        background(log, '_ensureState', this._ensureState())
     }
 
     stop(): void {
         this.desiredState.push(STATE_STOPPED)
-        this._ensureState()
+        background(log, '_ensureState', this._ensureState())
     }
 
     async restart(): Promise<void> {
@@ -257,27 +258,27 @@ class TouchConsumer extends EventEmitter {
                 await this._stop()
                 this.desiredState.push(STATE_STOPPED)
                 this.desiredState.push(STATE_STARTED)
-                this._ensureState()
+                background(log, '_ensureState', this._ensureState())
                 break
         }
     }
 
     private _configChanged(): void {
-        this.restart()
+        background(log, 'restart', this.restart())
     }
 
     private _socketEnded(): void {
         this.failCounter.inc()
-        this.restart()
+        background(log, 'restart', this.restart())
     }
 
     private _outputEnded(): void {
         this.failCounter.inc()
-        this.restart()
+        background(log, 'restart', this.restart())
     }
 
     private _failLimitExceeded(limit: number, time: number): void {
-        this._stop()
+        background(log, '_stop', this._stop())
         this.failed = true
         this.emit('error', new Error(util.format('Failed more than %d times in %dms', limit, time)))
     }

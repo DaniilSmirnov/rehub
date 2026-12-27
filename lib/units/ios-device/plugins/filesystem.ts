@@ -62,7 +62,7 @@ export default syrup.serial()
                         return
                     }
 
-                    storage.store('blob', fs.createReadStream(storedFile), {
+                    void storage.store('blob', fs.createReadStream(storedFile), {
                         filename: path.basename(file),
                         contentType: 'application/octet-stream',
                         jwt: jwt
@@ -72,9 +72,13 @@ export default syrup.serial()
                             reply.okay('success', file)
                         ])
                         fs.unlink(storedFile, (err) => {
-                            log.error('Error while deleting file "%s"', file, err)
+                            if (err) {log.error('Error while deleting file "%s"', file, err)}
                         })
                     })
+                        .catch((err: unknown) => {
+                            log.error('Unable to store pulled file "%s": %s', file, String(err))
+                            transport.send([channel, reply.fail('Could not store file')])
+                        })
                 }
             )
         })

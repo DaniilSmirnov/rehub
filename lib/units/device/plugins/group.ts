@@ -1,6 +1,7 @@
 import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import syrup from '@devicefarmer/stf-syrup'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import * as grouputil from '../../../util/grouputil.js'
 import identity from './util/identity.js'
 import service from './service.js'
@@ -21,9 +22,9 @@ export default syrup.serial()
         )
 
         group.on('join', () => {
-            service.freezeRotation(0)
+            background(log, 'freezeRotation', service.freezeRotation(0))
             service.sendCommand('input keyevent 224') // KEYCODE_WAKEUP
-            service.acquireWakeLock()
+            background(log, 'acquireWakeLock', service.acquireWakeLock())
         })
 
         group.on('leave', async() => {
@@ -65,7 +66,7 @@ export default syrup.serial()
                 log.error('Clear device on group.leave failed: %s', formatCaughtError(err))
             }
             finally {
-                service.releaseWakeLock()
+                background(log, 'releaseWakeLock', service.releaseWakeLock())
             }
         })
 

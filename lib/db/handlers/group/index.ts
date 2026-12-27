@@ -1,6 +1,7 @@
 import {errorMessage as formatCaughtError} from '../../../util/validation.js'
 import apiutil from '../../../util/apiutil.js'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import timeutil from '../../../util/timeutil.js'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
@@ -218,7 +219,7 @@ class GroupChangeHandler {
             return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeleted')
         }
 
-        AllModel.updateDevicesCurrentGroupFromOrigin(group.devices)
+        background(this.log, 'updateDevicesCurrentGroupFromOrigin', AllModel.updateDevicesCurrentGroupFromOrigin(group.devices))
         return this.sendGroupUsersChange(group, group.users, [], false, 'GroupDeletedLater')
     }
 }

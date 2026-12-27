@@ -214,7 +214,16 @@ export class ProcessManager<TContext = unknown, TResources = unknown> {
                 }
             }
 
-            const handleError = async (err: Error) => {
+            // A callback that rejects must not take the provider down with every device it runs:
+            // the failure is logged and this start resolves as not running
+            const guarded = (what: string, work: () => Promise<void>) => () => {
+                work().catch((err: unknown) => {
+                    this.log.error('Process "%s": %s failed: %s', id, what, err instanceof Error ? formatCaughtError(err) : String(err))
+                    resolveOnce(false)
+                })
+            }
+
+            const handleErrorUnguarded = async (err: Error) => {
                 this.log.error('Process "%s" error: %s', id, err.message)
                 cleanup()
 
@@ -266,14 +275,16 @@ export class ProcessManager<TContext = unknown, TResources = unknown> {
                     }
 
                     this.log.info('Restarting process "%s"', id)
-                    this.start(id, true).then(resolveOnce)
+                    resolveOnce(await this.start(id, true))
                     return
                 }
 
                 resolveOnce(false)
             }
 
-            const handleReady = async () => {
+            const handleError = (err: Error) => guarded('error handling', () => handleErrorUnguarded(err))()
+
+            const handleReadyUnguarded = async () => {
                 const currentProcess = this.processes.get(id)
                 if (!currentProcess) {
                     resolveOnce(false)
@@ -294,6 +305,7 @@ export class ProcessManager<TContext = unknown, TResources = unknown> {
 
                 resolveOnce(true)
             }
+            const handleReady = guarded('ready handling', handleReadyUnguarded)
 
             try {
                 // Never leave a previous child running: whoever spawns last owns

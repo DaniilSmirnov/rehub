@@ -269,7 +269,7 @@ export default class WdaClient extends EventEmitter<WDAEvents> {
         this.orientation = orientation === 'PORTRAIT' || orientation === 'LANDSCAPE' ||
             orientation === 'UIA_DEVICE_ORIENTATION_LANDSCAPERIGHT' || orientation === 'UIA_DEVICE_ORIENTATION_PORTRAIT_UPSIDEDOWN'
             ? orientation : null
-        this.setSize()
+        await this.setSize()
     }
 
     async requestBatteryInfo() {

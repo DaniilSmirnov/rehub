@@ -8,6 +8,7 @@ import {errorMessage as formatCaughtError} from '../../util/validation.js'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
 import { RouterSocket } from '../../util/zmqsocket.js'
+import { DropReporter } from '../../util/drop-reporter.js'
 import { ProxyRouting } from './routing.js'
 
 interface Options {
@@ -26,16 +27,19 @@ export default async (options: Options) => {
     const routing = new ProxyRouting()
     const router = new RouterSocket()
 
+    // Undeliverable sends are counted per peer and reported once per interval
+    const dropped = new DropReporter(log, 'Undeliverable to')
+
     // Fire-and-forget: with mandatory=true the send is in-memory and nearly
     // instant, so awaiting each one buys nothing. EHOSTUNREACH for a gone peer
-    // is caught and logged per send.
+    // is caught per send.
     router.on('frames', (frames) => {
         try {
             const sends = routing.route(frames)
             for (const {target, frames: out} of sends) {
                 router.send([target, ...out]).catch((err) => {
                     if (err?.code === 'EHOSTUNREACH') {routing.unregisterBroadcastReceiver(target)}
-                    log.warn('Undeliverable to %s: %s', target.toString(), err?.message)
+                    dropped.drop(target.toString(), err)
                 })
             }
         }
@@ -47,7 +51,10 @@ export default async (options: Options) => {
     await router.bind(options.endpoints.router)
     log.info('proxy ROUTER listening on %s', options.endpoints.router)
 
-    lifecycle.observe(() => router.close())
+    lifecycle.observe(() => {
+        dropped.close()
+        return router.close()
+    })
 
     // Returned so callers/tests can drive teardown explicitly.
     return {router, routing}

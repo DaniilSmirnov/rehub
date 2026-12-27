@@ -4,6 +4,7 @@ import _ from 'lodash'
 import { ChildProcess } from 'node:child_process'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
+import {background} from '../../util/background.js'
 import { ProcessManager,ResourcePool } from '../../util/ProcessManager.js'
 import srv from '../../util/srv.js'
 import { createProviderControl } from '../provider/control.js'
@@ -261,7 +262,7 @@ export default async (options: Options): Promise<void> => {
             }
 
             stats()
-            startDeviceWork(udid)
+            background(log, 'startDeviceWork', startDeviceWork(udid))
         }
     )
 
@@ -272,7 +273,7 @@ export default async (options: Options): Promise<void> => {
             attempts.delete(udid)
             diagnostics.record(udid, 'disconnected', 'iOS device is no longer detected', 'ios_disconnected')
             processManager.clearTimer(udid)
-            removeDevice(udid)
+            background(log, 'removeDevice', removeDevice(udid))
         }
     )
 

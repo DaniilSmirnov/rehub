@@ -159,7 +159,7 @@ function freeDevices(req: ApiRequest, res: Response) {
         },
         options: req.options
     })
-    groups.deleteGroups(request, res)
+    return groups.deleteGroups(request, res)
 }
 
 function installOnDevice(req: ApiRequest, res: Response) {

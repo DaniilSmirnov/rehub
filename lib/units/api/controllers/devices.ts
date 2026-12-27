@@ -38,7 +38,6 @@ function filterGenericDevices(req: ApiRequest, res: Response, devices: WithId<im
     }
 }
 function getGenericDevices(req: ApiRequest, res: Response, loadDevices: (groups: string[], fields: Record<string, number> | null) => globalThis.Promise<WithId<import('../../../db/documents.js').DeviceDocument>[]>) {
-    log.info('getGenericDevices: %s', JSON.stringify(req.user))
     loadDevices(req.user.groups.subscribed, apiutil.prepareFieldsForMongoDb(req.query.fields)).then(function(devices) {
         let isGenerator = false // req.headers.is_generator === '1'
         if (isGenerator) {
@@ -50,7 +49,7 @@ function getGenericDevices(req: ApiRequest, res: Response, loadDevices: (groups:
                 }
                 let adbPort = device.adbPort
                 if (!adbPort) {
-                    dbapi.initiallySetAdbPort(device.serial)
+                    void dbapi.initiallySetAdbPort(device.serial)
                         .then(port => {
                             if (port) {
                                 log.info('Applied adb port %s for %s', port, device.serial)
@@ -62,6 +61,7 @@ function getGenericDevices(req: ApiRequest, res: Response, loadDevices: (groups:
                             count++
                             cb(devices[count])
                         })
+                        .catch((err: unknown) => apiutil.internalError(res, 'Failed to set adb port: ', caughtErrorStack(err)))
                 }
                 else {
                     count++
@@ -121,7 +121,7 @@ function extractStandardizableDevices(devices: import('../../../db/documents.js'
 }
 function getStandardizableDevices(req: ApiRequest, res: Response) {
     dbapi.loadDevicesByOrigin(req.user.groups.subscribed, apiutil.prepareFieldsForMongoDb(req.query.fields)).then(function(devices) {
-        extractStandardizableDevices(devices).then(function(devices) {
+        return extractStandardizableDevices(devices).then(function(devices) {
             filterGenericDevices(req, res, devices)
         })
     })
@@ -212,7 +212,7 @@ function removeDevice(serial: string, req: ApiRequest, res: Response) {
         })
     })
         .finally(function() {
-            lockutil.unlockDevice(lock)
+            void lockutil.unlockDevice(lock)
         })
 }
 
@@ -285,7 +285,7 @@ function getDeviceGroups(req: ApiRequest, res: Response) {
                 apiutil.respond(res, 404, 'Not Found (device)')
             }
             else {
-                getDeviceFilteredGroups(serial, fields, false)
+                return getDeviceFilteredGroups(serial, fields, false)
                     .then(function(groups) {
                         return apiutil.respond(res, 200, 'Groups Information', {groups: groups})
                     })
@@ -354,7 +354,7 @@ function getDeviceBookings(req: ApiRequest, res: Response) {
                 apiutil.respond(res, 404, 'Not Found (device)')
             }
             else {
-                getDeviceFilteredGroups(serial, fields, true)
+                return getDeviceFilteredGroups(serial, fields, true)
                     .then(function(bookings) {
                         apiutil.respond(res, 200, 'Bookings Information', {bookings: bookings})
                     })
@@ -405,7 +405,7 @@ function addOriginGroupDevices(req: ApiRequest, res: Response) {
                 })
         })
             .finally(function() {
-                lockutil.unlockDevice(lock)
+                void lockutil.unlockDevice(lock)
             })
     }
     function updateDevicesOriginGroup(group: WithId<GroupDocument>, serials: string[]) {
@@ -596,16 +596,12 @@ function updateStorageInfo(req: ApiRequest, res: Response) {
     dbapi.loadDeviceBySerial(serial)
         .then((data) => {
             if (data) {
-                if (storageId) {
-                    dbapi.setDeviceStorageId(serial, storageId)
-                }
-                if (place) {
-                    dbapi.setDevicePlace(serial, place)
-                }
-                if (adbPort) {
-                    dbapi.setAdbPort(serial, adbPort)
-                }
-                apiutil.respond(res, 200, 'Device info updated')
+                // Answer once the writes are done, so that a failed one is reported, not lost
+                return globalThis.Promise.all([
+                    storageId ? dbapi.setDeviceStorageId(serial, storageId) : undefined,
+                    place ? dbapi.setDevicePlace(serial, place) : undefined,
+                    adbPort ? dbapi.setAdbPort(serial, adbPort) : undefined,
+                ]).then(() => apiutil.respond(res, 200, 'Device info updated'))
             }
             else {
                 apiutil.respond(res, 400, 'Device is not exist')
@@ -631,6 +627,7 @@ function renewAdbPort(req: ApiRequest, res: Response) {
                 apiutil.respond(res, 200, 'Adb port update failed', {port: null})
             }
         })
+        .catch((err: unknown) => apiutil.internalError(res, 'Failed to renew adb port: ', caughtErrorStack(err)))
 }
 
 async function generateFakeDevice(req: ApiRequest, res: Response) {
