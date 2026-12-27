@@ -1,13 +1,9 @@
 /*
- * The app background: a soft, slowly shifting colour field behind the content layer, so the floating
- * glass has colour to pick up. Two oversized layers of soft radial colour drift on the compositor
- * (transform only), out of step with each other, so the mix never repeats in an obvious loop.
- * Content itself never sits on glass, and text sits on solid sections, so the motion never touches
- * readability. Motion stops under prefers-reduced-motion; prefers-contrast: more drops the colour.
+ * The app background: the grouped background of the content layer, with a faint ambient tint
+ * so the floating glass has some colour to pick up. Content itself never sits on glass.
  */
 
-/* Beats VKUI's `.vkui` on <html>, whose background is transparent in this theme */
-html:root {
+html {
   background-color: var(--ds-content-bg);
 }
 
@@ -16,73 +12,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-body::before,
-body::after {
+body::before {
   pointer-events: none;
-  will-change: transform;
   content: '';
 
   position: fixed;
   z-index: -1;
+  inset: 0;
 
-  /* Larger than the viewport, so the drift never shows an edge */
-  inset: -30vmax;
-}
-
-body::before {
   background:
-    radial-gradient(38vmax 32vmax at 30% 30%, var(--ds-ambient-a), transparent 70%),
-    radial-gradient(34vmax 30vmax at 72% 68%, var(--ds-ambient-b), transparent 70%),
-    radial-gradient(30vmax 26vmax at 70% 28%, var(--ds-ambient-c), transparent 70%);
-  animation: ds-backdrop-drift-a 48s ease-in-out infinite alternate;
-}
-
-body::after {
-  background:
-    radial-gradient(32vmax 28vmax at 34% 70%, var(--ds-ambient-d), transparent 70%),
-    radial-gradient(26vmax 24vmax at 52% 46%, var(--ds-ambient-e), transparent 70%);
-  animation: ds-backdrop-drift-b 64s ease-in-out infinite alternate;
-}
-
-@keyframes ds-backdrop-drift-a {
-  0% {
-    transform: translate3d(-6vmax, -4vmax, 0) rotate(0deg) scale(1);
-  }
-
-  50% {
-    transform: translate3d(5vmax, 3vmax, 0) rotate(18deg) scale(1.1);
-  }
-
-  100% {
-    transform: translate3d(-2vmax, 6vmax, 0) rotate(-10deg) scale(0.95);
-  }
-}
-
-@keyframes ds-backdrop-drift-b {
-  0% {
-    transform: translate3d(6vmax, 4vmax, 0) rotate(0deg) scale(1.05);
-  }
-
-  50% {
-    transform: translate3d(-5vmax, -2vmax, 0) rotate(-22deg) scale(0.95);
-  }
-
-  100% {
-    transform: translate3d(3vmax, -6vmax, 0) rotate(12deg) scale(1.1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  body::before,
-  body::after {
-    will-change: auto;
-    animation: none;
-  }
-}
-
-@media (prefers-contrast: more) {
-  body::before,
-  body::after {
-    display: none;
-  }
+    radial-gradient(50vmax 40vmax at 0% 0%, var(--ds-ambient-a), transparent 70%),
+    radial-gradient(45vmax 40vmax at 100% 100%, var(--ds-ambient-b), transparent 70%),
+    radial-gradient(40vmax 30vmax at 100% 0%, var(--ds-ambient-c), transparent 70%), var(--ds-content-bg);
 }

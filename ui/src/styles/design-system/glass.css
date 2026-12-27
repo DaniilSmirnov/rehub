@@ -81,9 +81,8 @@
     z-index: -1;
     inset: calc(-1 * var(--ds-edge-gap)) calc(-1 * var(--ds-edge-gap)) -18px;
 
-    /* Translucent, so the colour field behind the page carries on through the band */
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--ds-content-bg) 60%, transparent) 35%, transparent);
-    backdrop-filter: blur(16px);
+    background: linear-gradient(to bottom, var(--ds-content-bg) 35%, transparent);
+    backdrop-filter: blur(6px);
 
     mask-image: linear-gradient(to bottom, #000 55%, transparent);
   }

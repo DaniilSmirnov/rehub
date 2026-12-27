@@ -98,12 +98,17 @@
   --ds-section-shadow: 0 1px 2px rgb(0 0 0 / 4%);
   --ds-section-shadow-hover: 0 8px 28px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
 
-  /* The soft colour field behind everything (backdrop.css), for the glass to pick up colour from */
-  --ds-ambient-a: rgb(0 122 255 / 20%);
-  --ds-ambient-b: rgb(175 82 222 / 17%);
-  --ds-ambient-c: rgb(255 149 0 / 14%);
-  --ds-ambient-d: rgb(48 176 199 / 16%);
-  --ds-ambient-e: rgb(255 45 85 / 10%);
+  /* A faint ambient tint behind everything, for the glass to pick up colour from */
+  --ds-ambient-a: rgb(0 122 255 / 9%);
+  --ds-ambient-b: rgb(175 82 222 / 7%);
+  --ds-ambient-c: rgb(255 149 0 / 6%);
+
+  /* The animated colour field behind the sign-in sheet (views/auth) */
+  --ds-aurora-a: rgb(0 122 255 / 20%);
+  --ds-aurora-b: rgb(175 82 222 / 17%);
+  --ds-aurora-c: rgb(255 149 0 / 14%);
+  --ds-aurora-d: rgb(48 176 199 / 16%);
+  --ds-aurora-e: rgb(255 45 85 / 10%);
 
   /* Liquid Glass: regular blurs and adjusts luminosity, clear is for media backgrounds */
   --ds-glass-regular: rgb(255 255 255 / 62%);
@@ -154,11 +159,15 @@
   --ds-section-shadow: none;
   --ds-section-shadow-hover: 0 8px 28px rgb(0 0 0 / 50%);
 
-  --ds-ambient-a: rgb(10 132 255 / 38%);
-  --ds-ambient-b: rgb(191 90 242 / 32%);
-  --ds-ambient-c: rgb(255 159 10 / 16%);
-  --ds-ambient-d: rgb(64 200 224 / 22%);
-  --ds-ambient-e: rgb(255 55 95 / 16%);
+  --ds-ambient-a: rgb(10 132 255 / 14%);
+  --ds-ambient-b: rgb(191 90 242 / 10%);
+  --ds-ambient-c: rgb(255 159 10 / 6%);
+
+  --ds-aurora-a: rgb(10 132 255 / 38%);
+  --ds-aurora-b: rgb(191 90 242 / 32%);
+  --ds-aurora-c: rgb(255 159 10 / 16%);
+  --ds-aurora-d: rgb(64 200 224 / 22%);
+  --ds-aurora-e: rgb(255 55 95 / 16%);
 
   --ds-glass-regular: rgb(40 40 44 / 58%);
   --ds-glass-clear: rgb(40 40 44 / 18%);
