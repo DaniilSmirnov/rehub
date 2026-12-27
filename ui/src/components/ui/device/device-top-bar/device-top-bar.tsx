@@ -163,7 +163,11 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         onOk={async () => {
           if (!device?.serial) return
 
-          await deviceDisconnection.stopUsingDevice(device.serial)
+          if (!(await deviceDisconnection.stopUsingDevice(device.serial))) {
+            setIsConfirmationOpen(false)
+
+            return
+          }
 
           navigate(getMainRoute(), { replace: true })
         }}

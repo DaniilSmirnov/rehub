@@ -675,5 +675,7 @@
   "Dark theme": "深色主题",
   "Do not keep activities": "不保留活动",
   "Shell hint": "↑ ↓ 历史 · Ctrl+C 停止 · Ctrl+L 清屏。当前目录在命令之间保留。",
-  "Per page": "每页"
+  "Per page": "每页",
+  "This device is held by another user. Only that user or an administrator can release it": "该设备正被其他用户使用。只有该用户或管理员可以释放它",
+  "Could not release the device": "无法释放设备"
 }

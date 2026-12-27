@@ -638,5 +638,7 @@
   "Dark theme": "ダークテーマ",
   "Do not keep activities": "アクティビティを保持しない",
   "Shell hint": "↑ ↓ 履歴 · Ctrl+C 停止 · Ctrl+L クリア。作業フォルダーはコマンド間で保持されます。",
-  "Per page": "表示件数"
+  "Per page": "表示件数",
+  "This device is held by another user. Only that user or an administrator can release it": "この端末は別のユーザーが使用中です。解放できるのはそのユーザーか管理者のみです",
+  "Could not release the device": "端末を解放できませんでした"
 }

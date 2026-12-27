@@ -632,5 +632,7 @@
   "Dark theme": "Dark theme",
   "Do not keep activities": "Don't keep activities",
   "Shell hint": "↑ ↓ history · Ctrl+C stop · Ctrl+L clear. cd is kept between commands.",
-  "Per page": "Per page"
+  "Per page": "Per page",
+  "This device is held by another user. Only that user or an administrator can release it": "This device is held by another user. Only that user or an administrator can release it",
+  "Could not release the device": "Could not release the device"
 }

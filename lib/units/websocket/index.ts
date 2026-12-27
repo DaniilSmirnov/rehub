@@ -799,9 +799,12 @@ export default (async (options: Options) => {
                     }
                 },
                 release: async (serial, rc, data) => {
+                    // Only the holder may release a device, except an admin, who can free a
+                    // device that another user is holding. The device must still be visible
+                    // to the admin: runTx checks visibleDevices and the subscribed groups
                     await runTx(serial, rc, UngroupMessage, {
                         requirements: wireutil.toDeviceRequirements(data.requirements)
-                    })
+                    }, {requireOwned: user.privilege !== apiutil.ADMIN})
                 }
             }, req.internalJwt)
 

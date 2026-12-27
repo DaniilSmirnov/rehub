@@ -651,5 +651,7 @@
   "Dark theme": "다크 테마",
   "Do not keep activities": "활동 보관하지 않음",
   "Shell hint": "↑ ↓ 기록 · Ctrl+C 중지 · Ctrl+L 지우기. 현재 폴더는 명령 사이에 유지됩니다.",
-  "Per page": "페이지당"
+  "Per page": "페이지당",
+  "This device is held by another user. Only that user or an administrator can release it": "다른 사용자가 이 단말기를 사용 중입니다. 해당 사용자나 관리자만 해제할 수 있습니다",
+  "Could not release the device": "단말기를 해제하지 못했습니다"
 }

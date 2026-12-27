@@ -679,5 +679,7 @@
   "Dark theme": "Тёмная тема",
   "Do not keep activities": "Не сохранять действия",
   "Shell hint": "↑ ↓ история · Ctrl+C остановить · Ctrl+L очистить. Текущая папка сохраняется между командами.",
-  "Per page": "На странице"
+  "Per page": "На странице",
+  "This device is held by another user. Only that user or an administrator can release it": "Устройство занято другим пользователем. Освободить его может только он или администратор",
+  "Could not release the device": "Не удалось освободить устройство"
 }

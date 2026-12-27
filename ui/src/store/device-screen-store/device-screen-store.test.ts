@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { observable, runInAction } from 'mobx'
 
 vi.mock('@/store/device-by-serial-store', () => ({ ['DeviceBySerialStore']: class {} }))
-vi.mock('@/store/device-error-modal-store', () => ({ deviceErrorModalStore: {} }))
-vi.mock('@/store/auth-store', () => ({ authStore: {} }))
+vi.mock('@/store/device-error-modal-store', () => ({ deviceErrorModalStore: { setError: vi.fn() } }))
+vi.mock('@/store/auth-store', () => ({ authStore: { jwt: 'jwt' } }))
 vi.mock('@/config/inversify/decorators', () => ({ deviceConnectionRequired: () => () => {} }))
 
 import { DeviceScreenStore } from './device-screen-store'
+
+import type { DeviceBySerialStore } from '@/store/device-by-serial-store'
 
 // Exercise the renderer without starting device sessions or network connections.
 interface Renderer {
@@ -93,5 +96,61 @@ describe('screen rendering across PiP windows', () => {
     expect(cancel).toHaveBeenCalledWith(1)
     expect(frame.close).toHaveBeenCalledOnce()
     expect(store.pendingFrame).toBeNull()
+  })
+})
+
+describe('screen stream refused by the device', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('does not reconnect on every device update after a refusal, only once the holder changes', async () => {
+    const sockets: {
+      readyState: number
+      onopen: (() => void) | null
+      onclose: ((event: Partial<CloseEvent>) => void) | null
+    }[] = []
+
+    class FakeSocket {
+      readyState = 1
+      onopen: (() => void) | null = null
+      onclose: ((event: Partial<CloseEvent>) => void) | null = null
+      constructor() {
+        sockets.push(this)
+      }
+    }
+
+    vi.stubGlobal('WebSocket', Object.assign(FakeSocket, { ['OPEN']: 1 }))
+    const device = observable({ display: { url: 'ws://screen' }, owner: { email: 'other' }, battery: 50 })
+    const bySerial = {
+      session: { ready: true, silent: false },
+      deviceQueryResult: () => ({ data: device }),
+    } as unknown as DeviceBySerialStore
+    const store = new DeviceScreenStore(bySerial)
+    const canvas = { getContext: () => null } as unknown as HTMLCanvasElement
+
+    await store.startScreenStreaming(canvas, {} as HTMLDivElement)
+    await vi.waitFor(() => expect(sockets).toHaveLength(1))
+    sockets[0].onopen?.()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    sockets[0].readyState = 3
+    sockets[0].onclose?.({ code: 1008, wasClean: true })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    runInAction(() => {
+      device.battery = 40
+    })
+    runInAction(() => {
+      device.battery = 30
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(sockets).toHaveLength(1)
+
+    runInAction(() => {
+      device.owner.email = 'admin'
+    })
+    await vi.waitFor(() => expect(sockets).toHaveLength(2))
+    store.stopScreenStreaming()
   })
 })

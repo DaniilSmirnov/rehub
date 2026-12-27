@@ -106,6 +106,23 @@ describe('websocket client isolation and authorization', () => {
         expect(client.result('shell')?.data).toBe('not_owner')
         expect(state.run).not.toHaveBeenCalled()
     })
+    it('lets an admin release a visible device that another user holds', async () => {
+        const b = await connect('b'), admin = await connect('admin')
+        admin.request.user.privilege = 'admin'
+        broadcast(JoinGroupMessage, {serial: 's1', owner: {email: 'b', name: 'b', group: 'b'}})
+        await admin.receive('group.kick', 's1', 'release', {requirements: {}})
+        expect(admin.result('release')?.success).toBe(true)
+        expect(state.run).toHaveBeenCalledOnce()
+        expect(state.run.mock.calls[0][2].typeName).toBe('UngroupMessage')
+        expect(b.result('release')).toBeUndefined()
+    })
+    it('does not let an admin release a device outside their groups', async () => {
+        const admin = await connect('admin')
+        admin.request.user.privilege = 'admin'
+        await admin.receive('group.kick', 's2', 'release', {requirements: {}})
+        expect(admin.result('release')?.data).toBe('forbidden')
+        expect(state.run).not.toHaveBeenCalled()
+    })
     it('denies acquiring a device from an inaccessible group', async () => {
         const client = await connect('a')
         await client.receive('group.invite', 's2', 'acquire', {requirements: {}})

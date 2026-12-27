@@ -620,5 +620,7 @@
   "Dark theme": "深色主題",
   "Do not keep activities": "不保留活動",
   "Shell hint": "↑ ↓ 歷史 · Ctrl+C 停止 · Ctrl+L 清除。目前資料夾會在指令之間保留。",
-  "Per page": "每頁"
+  "Per page": "每頁",
+  "This device is held by another user. Only that user or an administrator can release it": "此裝置正由其他使用者使用。只有該使用者或管理員可以釋放它",
+  "Could not release the device": "無法釋放裝置"
 }
