@@ -6,6 +6,7 @@ import serveStatic from 'serve-static'
 import logger from '../../util/logger.js'
 import { reactFrontend,root } from '../../util/pathutil.js'
 import rateLimitConfig from '../ratelimit/index.js'
+import {securityHeaders} from './security-headers.js'
 
 export interface AppOptions {
     port: number
@@ -15,6 +16,8 @@ export interface AppOptions {
     websocketUrl?: string
     userProfileUrl?: string
     additionalUrl?: string
+    // Origins that may embed the app in a frame
+    frameAncestors?: string[]
 }
 
 export default async(options: AppOptions) => {
@@ -31,6 +34,7 @@ export default async(options: AppOptions) => {
         res.setHeader('X-devicehub-unit', 'app')
         next()
     })
+    app.use(securityHeaders({frameAncestors: options.frameAncestors}))
     const server = http.createServer(app)
     app.use('/static/wiki', markdownServe.middleware({
         rootDirectory: root('node_modules/@devicefarmer/stf-wiki'),

@@ -51,9 +51,11 @@ export const AuthMockPage = () => {
       authStore.login(authData.jwt)
 
       // NOTE: If the origins differ, localStorage will be isolated, so we need to transfer the token explicitly
-      const queryParams = window.location.origin === new URL(authData.redirect).origin ? '' : `?jwt=${authData.jwt}`
+      // In the fragment, which the browser never sends to a server: the token stays out of logs
+      const fragment =
+        window.location.origin === new URL(authData.redirect).origin ? '' : `#/?jwt=${encodeURIComponent(authData.jwt)}`
 
-      window.location.assign(`${authData.redirect}${queryParams}`)
+      window.location.assign(`${authData.redirect}${fragment}`)
     }
   }, [authData])
 
