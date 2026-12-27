@@ -505,7 +505,7 @@
   "Device sessions, device commands and account changes, newest first": "Җайланма сессияләре, җайланмаларга командалар һәм аккаунт үзгәрешләре, башта яңалары",
   "User email": "Кулланучы email",
   "Device serial": "Җайланманың серия номеры",
-  "Action, e.g. shell.": "Гамәл, мәсәлән shell.",
+  "Action, e.g. shell": "Гамәл, мәсәлән shell",
   "Access scope": "Керү хокуклары",
   "Full access": "Тулы керү",
   "Devices only": "Җайланмалар гына",

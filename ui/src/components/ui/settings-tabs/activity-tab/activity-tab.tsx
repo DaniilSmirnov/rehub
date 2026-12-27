@@ -73,7 +73,7 @@ const AuditCard = () => {
         />
         <Input
           className={styles.filter}
-          placeholder={t('Action, e.g. shell.')}
+          placeholder={t('Action, e.g. shell')}
           value={action}
           onChange={(event) => filter(setAction)(event.target.value)}
         />
