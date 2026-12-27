@@ -110,8 +110,9 @@ export const DEVICE_COLUMNS = [
   columnHelper.accessor((row) => getDeviceState(row), {
     header: () => <TextWithTranslation name='Status' />,
     id: DeviceTableColumnIds.STATE,
-    // Fits the longest status button with its diagnostics icon, as "Использовать" in Russian
-    size: 190,
+    // Fits the longest Russian action, "Освободить устройство", with the quarantine, diagnostics and admin icons.
+    // A longer label in another locale is cut with an ellipsis instead of running into the next column.
+    size: 300,
     meta: {
       columnName: 'Status',
       columnGroup: ColumnGroup.DEVICE_INFO,

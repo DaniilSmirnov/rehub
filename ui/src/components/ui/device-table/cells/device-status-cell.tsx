@@ -38,7 +38,7 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
   return (
     <span className={styles.statusCell}>
       <ConditionalRender conditions={[deviceState === DeviceState.AVAILABLE]}>
-        <Link to={getControlRoute(serial)}>
+        <Link className={styles.statusAction} to={getControlRoute(serial)}>
           <Button mode='primary' title={deviceState}>
             {t('Use')}
           </Button>
@@ -60,20 +60,27 @@ export const DeviceStatusCell = memo(({ serial, deviceState, platform, quarantin
         <StatusLabel tone='neutral'>{t('Busy')}</StatusLabel>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.AUTOMATED]}>
-        <Link to={getWatchRoute(serial)}>
+        <Link className={styles.statusAction} to={getWatchRoute(serial)}>
           <Button appearance='neutral' mode='outline' title={deviceState}>
             {t('Watch')}
           </Button>
         </Link>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.AUTOMATION]}>
-        <Button appearance='positive' mode='outline' title={deviceState} onClick={onStopUsing}>
+        <Button
+          appearance='positive'
+          className={styles.statusAction}
+          mode='outline'
+          title={deviceState}
+          onClick={onStopUsing}
+        >
           {t('Stop Automation')}
         </Button>
       </ConditionalRender>
       <ConditionalRender conditions={[deviceState === DeviceState.USING]}>
         <Button
           appearance='positive'
+          className={styles.statusAction}
           id={`stopUsing_${serial}`}
           mode='primary'
           title={deviceState}
