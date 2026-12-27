@@ -76,7 +76,7 @@ export default defineConfig({
     globalSetup: './test-global-setup.ts',
     coverage: {
       reporter: ['html'],
-      include: ['src/**/*'],
+      include: ['src/**/*.{ts,tsx}'],
       exclude: ['**/*.stories.*'],
     },
   },
