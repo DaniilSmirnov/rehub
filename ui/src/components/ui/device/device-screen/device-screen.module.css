@@ -4,13 +4,15 @@
   position: relative;
 
   overflow: hidden;
+  flex: 1;
 
-  width: 100%;
-  height: 100%;
+  /* A margin, not a padding: touches are mapped against this box, so it must hug the canvas area */
+  min-height: 0;
+  margin: var(--ds-space-s) var(--ds-space-m);
 
   text-align: center;
 
-  background: var(--vkui--color_background_content);
+  background: transparent;
 }
 
 .canvasWrapper {
@@ -39,6 +41,12 @@
   margin: auto;
 
   vertical-align: baseline;
+
+  /* The screen reads as a device: rounded like a phone's display, lifted off the stage */
+  border-radius: var(--ds-radius-sheet);
+  box-shadow:
+    0 0 0 1px var(--ds-separator),
+    0 12px 32px rgb(0 0 0 / 18%);
 
   transition: transform 250ms ease-in-out;
 }

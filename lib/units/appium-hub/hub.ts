@@ -1,6 +1,6 @@
 import {errorMessage as formatCaughtError, isRecord} from '../../util/validation.js'
 import http from 'node:http'
-import {randomUUID} from 'node:crypto'
+import {createHash, randomUUID, timingSafeEqual} from 'node:crypto'
 import express from 'express'
 import httpProxy from 'http-proxy'
 import type {Request, Response} from 'express'
@@ -44,6 +44,8 @@ export interface HubDeps {
 interface Session {
     id: string
     token: string
+    // The Authorization header the session was created with: every later command must bring it
+    bearer?: string
     lease: Lease
     systemPort: number
     idleTimeout: number
@@ -65,6 +67,12 @@ const isExpressResponse = (res: unknown): res is Response =>
 
 export function webdriverError(res: Response, error: string, message: string) {
     res.status(W3C_STATUS[error] ?? 500).json({value: {error, message, stacktrace: ''}})
+}
+
+const sameToken = (given: string, expected: string): boolean => {
+    const a = createHash('sha256').update(given).digest()
+    const b = createHash('sha256').update(expected).digest()
+    return timingSafeEqual(a, b)
 }
 
 const bearer = (req: Request): string | undefined => {
@@ -198,7 +206,7 @@ export function createHub(options: HubOptions, deps: HubDeps) {
                     value: {error: 'session not created', message: 'Appium did not start a session', stacktrace: ''},
                 })
             }
-            const session: Session = {id, token, lease, systemPort, idleTimeout: request.idleTimeout}
+            const session: Session = {id, token, bearer: bearer(req), lease, systemPort, idleTimeout: request.idleTimeout}
             sessions.set(id, session)
             touch(session)
             deps.log.info('Session %s runs on %s', id, lease.serial)
@@ -210,8 +218,27 @@ export function createHub(options: HubOptions, deps: HubDeps) {
         }
     }
 
-    const deleteSession = async(req: Request, res: Response) => {
+    /*
+     * The session of this request, if the request may drive it. A session created with an
+     * Authorization header takes commands only with the same header, and a command that names
+     * another token is refused, so a session id seen in a log is not enough to take over a
+     * device. Clients that passed the token as the rehub:token capability send no header.
+     */
+    const sessionFor = (req: Request): Session | undefined => {
         const session = sessions.get(req.params.id)
+        if (!session) {
+            return undefined
+        }
+        const given = bearer(req)
+        if ((session.bearer !== undefined || given !== undefined) && !sameToken(given ?? '', session.bearer ?? session.token)) {
+            deps.log.warn('Refused a command for session %s: its token does not match', session.id)
+            return undefined
+        }
+        return session
+    }
+
+    const deleteSession = async(req: Request, res: Response) => {
+        const session = sessionFor(req)
         if (!session) {
             return webdriverError(res, 'invalid session id', `No session ${req.params.id}`)
         }
@@ -223,7 +250,7 @@ export function createHub(options: HubOptions, deps: HubDeps) {
     }
 
     const command = (req: Request, res: Response) => {
-        const session = sessions.get(req.params.id)
+        const session = sessionFor(req)
         if (!session) {
             return webdriverError(res, 'invalid session id', `No session ${req.params.id}`)
         }

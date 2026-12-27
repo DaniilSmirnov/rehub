@@ -1,3 +1,7 @@
 .settingsPageWrapper {
-  padding: 10px 10px 0;
+  padding: var(--ds-space-s) 0 0;
+}
+
+.title.title {
+  margin: var(--ds-space-s) var(--ds-space-xs) var(--ds-space-l);
 }

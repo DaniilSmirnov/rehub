@@ -8,7 +8,7 @@
 
 .listItem {
   cursor: pointer;
-  border-radius: var(--vkui--size_border_radius--regular);
+  border-radius: var(--ds-radius-m);
 
   &:hover {
     background: var(--vkui--color_transparent--hover);

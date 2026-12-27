@@ -632,5 +632,15 @@
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} сәг",
   "hours": "сәгать",
-  "Device administration": "Җайланманы идарә итү"
+  "Table": "Таблица",
+  "Cards": "Карточкалар",
+  "View": "Күренеш",
+  "Device administration": "Җайланманы идарә итү",
+  "My devices": "Минем җайланмалар",
+  "Quick filters": "Тиз фильтрлар",
+  "Connections": "Тоташулар",
+  "Dark theme": "Караңгы тема",
+  "Do not keep activities": "Гамәлләрне сакламаска",
+  "Shell hint": "↑ ↓ тарих · Ctrl+C туктату · Ctrl+L чистарту. Агымдагы папка командалар арасында саклана.",
+  "Per page": "Биттә"
 }

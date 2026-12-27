@@ -1,6 +1,6 @@
-import { useRef } from 'react'
-import { Div, IconButton, Input } from '@vkontakte/vkui'
-import { Icon16Clear } from '@vkontakte/icons'
+import { useEffect, useRef } from 'react'
+import { IconButton, Input } from '@vkontakte/vkui'
+import { Icon16Clear, Icon20Search } from '@vkontakte/icons'
 import { useTranslation } from 'react-i18next'
 import { observer } from 'mobx-react-lite'
 
@@ -10,7 +10,7 @@ import { deviceTableState } from '@/store/device-table-state'
 
 import styles from './search-device.module.css'
 
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, KeyboardEvent } from 'react'
 
 export const SearchDevice = observer(() => {
   const textInput = useRef<HTMLInputElement>(null)
@@ -27,9 +27,36 @@ export const SearchDevice = observer(() => {
     deviceTableState.setGlobalFilter(event.target.value)
   }
 
+  // Escape clears the search and leaves the field
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape') return
+
+    deviceTableState.setGlobalFilter('')
+    textInput.current?.blur()
+  }
+
+  // "/" jumps to the search from anywhere on the page, as on most sites with a list to search
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const isTyping = !!target?.closest('input, textarea, select, [contenteditable="true"]')
+
+      if (event.key !== '/' || isTyping || event.metaKey || event.ctrlKey || event.altKey) return
+
+      event.preventDefault()
+      textInput.current?.focus()
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
-    <Div className={styles.searchDevice}>
+    <div className={styles.searchDevice}>
       <Input
+        aria-keyshortcuts='/'
+        before={<Icon20Search />}
         className={styles.search}
         getRef={textInput}
         list='columns-list'
@@ -41,9 +68,14 @@ export const SearchDevice = observer(() => {
             <IconButton hoverMode='opacity' label='Очистить поле' onClick={onClear}>
               <Icon16Clear />
             </IconButton>
-          ) : undefined
+          ) : (
+            <kbd aria-hidden='true' className={styles.shortcut}>
+              /
+            </kbd>
+          )
         }
         onChange={onSearchChange}
+        onKeyDown={onSearchKeyDown}
       />
       <datalist id='columns-list'>
         {DEVICE_COLUMNS.map((item) => (
@@ -52,6 +84,6 @@ export const SearchDevice = observer(() => {
           </option>
         ))}
       </datalist>
-    </Div>
+    </div>
   )
 })

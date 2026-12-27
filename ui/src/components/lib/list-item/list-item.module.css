@@ -1,7 +1,33 @@
+/*
+ * Rows of an inset grouped list: no box of their own, a hairline between them,
+ * and a tinted fill only while a row is open, to hold its details together
+ */
 .listItem {
-  background: var(--vkui--color_background_tertiary_alpha);
-  border: 1px solid var(--vkui--color_image_border_alpha);
-  border-radius: var(--vkui--size_border_radius--regular);
+  position: relative;
+  border-radius: var(--ds-radius-m);
+  transition: background-color var(--ds-duration-base) var(--ds-ease-out);
+
+  &:not(:first-child)::before {
+    content: '';
+
+    position: absolute;
+    top: -3px;
+    right: var(--ds-space-s);
+    left: var(--ds-space-s);
+
+    height: 1px;
+
+    background: var(--ds-separator);
+  }
+
+  &.open {
+    background: var(--ds-fill-quaternary);
+  }
+
+  &.open::before,
+  &.open + .listItem::before {
+    opacity: 0;
+  }
 }
 
 /*

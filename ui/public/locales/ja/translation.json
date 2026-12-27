@@ -628,5 +628,15 @@
   "{{minutes}}m": "{{minutes}}分",
   "{{hours}}h": "{{hours}}時間",
   "hours": "時間",
-  "Device administration": "デバイスの管理"
+  "Table": "テーブル",
+  "Cards": "カード",
+  "View": "表示",
+  "Device administration": "デバイスの管理",
+  "My devices": "自分のデバイス",
+  "Quick filters": "クイックフィルター",
+  "Connections": "接続",
+  "Dark theme": "ダークテーマ",
+  "Do not keep activities": "アクティビティを保持しない",
+  "Shell hint": "↑ ↓ 履歴 · Ctrl+C 停止 · Ctrl+L クリア。作業フォルダーはコマンド間で保持されます。",
+  "Per page": "表示件数"
 }

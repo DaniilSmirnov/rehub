@@ -143,9 +143,17 @@ Generate both secrets and write them into `scripts/variables.env`:
 ```bash
 sed -i "s/^STF_SECRET=.*/STF_SECRET=$(openssl rand -hex 32)/" scripts/variables.env
 echo "ZMQ_SECRET=$(openssl rand -hex 32)" >> scripts/variables.env
+sed -i "s/^MOCK_LOGIN_USERNAME=.*/MOCK_LOGIN_USERNAME=rehub/" scripts/variables.env
+sed -i "s/^MOCK_LOGIN_PASSWORD=.*/MOCK_LOGIN_PASSWORD=$(openssl rand -hex 16)/" scripts/variables.env
 ```
 
-Compose refuses to start without `ZMQ_SECRET`. Do not commit this file with real values: keep a
+The mock login lets anyone sign in as any user, so in this installation it sits behind a basic
+auth password (`MOCK_LOGIN_USERNAME`, `MOCK_LOGIN_PASSWORD`): the browser asks for it before the
+login page. Give it only to the people who try rehub, and switch to a real login method for
+everyone else.
+
+Compose refuses to start without `STF_SECRET`, `ZMQ_SECRET` and the mock password. The units
+also refuse a well-known or short `STF_SECRET` when `NODE_ENV=production`. Do not commit this file with real values: keep a
 copy outside the repository, for example `/etc/rehub/variables.env`, and pass that path to
 `--env-file`.
 
@@ -158,6 +166,7 @@ every unit gets them as environment variables.
 |---|---|---|
 | `STF_SECRET` | 64 hex characters | Signs login tokens. Same value on every host |
 | `ZMQ_SECRET` | 64 hex characters | Encrypts the bus. Same value on every host and provider |
+| `MOCK_LOGIN_USERNAME`, `MOCK_LOGIN_PASSWORD` | `rehub`, 32 hex characters | Basic auth in front of the mock login |
 | `STF_DOMAIN` | `farm.example.com` | What users type in the browser. Used in the login redirects and in the screen addresses, so `localhost` works only on this machine |
 | `STF_PORT` | `443` | HTTPS port users reach. If you change it, change the `443:443` mapping of `nginx` too |
 | `AUTH_URL` | `auth/mock/` | Login page the app sends users to: `auth/mock/`, `auth/ldap/`, `auth/oauth/`, `auth/openid/`, `auth/saml/`, or `auth/` with several methods |
@@ -201,8 +210,9 @@ curl -k -o /dev/null -w '%{http_code}\n' https://localhost/api/v1/devices # 401:
 ```
 
 Open `https://<STF_DOMAIN>/`. The certificate is self-signed, so the browser warns once: accept
-it, or [install your own](#your-own-certificate). With the mock login, sign in as
-`administrator@fakedomain.com` for administrator rights.
+it, or [install your own](#your-own-certificate). With the mock login, enter the basic
+auth password from `scripts/variables.env`, then sign in as `administrator@fakedomain.com` for
+administrator rights.
 
 ### 5. Connect devices
 

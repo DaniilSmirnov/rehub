@@ -1,11 +1,14 @@
+import cn from 'classnames'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
-import { View, Panel, Group, CustomScrollView, Header, Flex, Counter } from '@vkontakte/vkui'
+import { View, Panel, CustomScrollView } from '@vkontakte/vkui'
 
 import { DeviceTable } from '@/components/ui/device-table'
 import { SearchDevice } from '@/components/ui/search-device'
 import { DeviceStatistics } from '@/components/ui/device-statistics'
+import { DeviceViewSwitch } from '@/components/ui/device-view-switch'
 import { TableColumnVisibility } from '@/components/ui/table-column-visibility'
+import { glassClassName } from '@/components/lib/glass-surface'
 
 import { deviceTableState } from '@/store/device-table-state'
 
@@ -17,26 +20,26 @@ export const DevicesPage = observer(() => {
   return (
     <View activePanel='main'>
       <Panel className={styles.devicesPage} id='main'>
+        <header className={styles.pageHeader}>
+          <h1 className='dsLargeTitle'>{t('Devices')}</h1>
+          <span className={styles.counter} id='devicesListCounter'>
+            {deviceTableState.filteredDeviceCount}
+          </span>
+        </header>
         <DeviceStatistics />
-        <Group
-          header={
-            <Header
-              id='devicesListCounter'
-              indicator={<Counter size='s'>{deviceTableState.filteredDeviceCount}</Counter>}
-              size='s'
-            >
-              {t('Devices')}
-            </Header>
-          }
-        >
-          <Flex align='center'>
+        {/* The toolbar floats over the list as it scrolls: glass controls in the navigation layer */}
+        <div className={cn(styles.toolbar, 'dsScrollEdge')}>
+          <div className={cn(styles.search, glassClassName({ pill: true }))}>
             <SearchDevice />
+          </div>
+          <div className={styles.toolbarEnd}>
+            <DeviceViewSwitch />
             <TableColumnVisibility />
-          </Flex>
-          <CustomScrollView enableHorizontalScroll={true}>
-            <DeviceTable />
-          </CustomScrollView>
-        </Group>
+          </div>
+        </div>
+        <CustomScrollView enableHorizontalScroll={deviceTableState.view === 'table'}>
+          <DeviceTable />
+        </CustomScrollView>
       </Panel>
     </View>
   )

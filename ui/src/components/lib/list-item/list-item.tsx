@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import cn from 'classnames'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Button, Cell, Checkbox } from '@vkontakte/vkui'
@@ -63,7 +64,7 @@ export const ListItem = observer(
     }
 
     return (
-      <div className={styles.listItem}>
+      <div className={cn(styles.listItem, { [styles.open]: isOpen })}>
         <Cell
           activated={isOpen}
           after={after && <div className={styles.after}>{after}</div>}

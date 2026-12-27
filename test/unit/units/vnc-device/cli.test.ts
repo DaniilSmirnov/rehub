@@ -4,7 +4,8 @@ vi.mock('../../../../lib/units/vnc-device/index.js', () => ({default: vi.fn()}))
 const {builder, handler} = await import('../../../../lib/cli/vnc-device/index.js')
 const device = (await import('../../../../lib/units/vnc-device/index.js')).default
 const required = ['--serial', 'desktop', '--provider', 'lab', '--public-ip', 'hub',
-    '--screen-port', '7409', '--storage-url', 'http://hub:7100', '--connect-processor', 'tcp://hub:7160']
+    '--screen-port', '7409', '--storage-url', 'http://hub:7100', '--connect-processor', 'tcp://hub:7160',
+    '--secret', 'jwt']
 function parse(args: string[] = []) {
     return builder(yargs([...required, ...args]).exitProcess(false)).parseSync()
 }
@@ -13,8 +14,9 @@ describe('VNC command line', () => {
     it('uses standard VNC port and forwards host, authentication and tuning', () => {
         const defaults = parse()
         expect(defaults.vncPort).toBe(5900)
+        // --secret jwt comes with the required options
         const argv = parse(['--vnc-host', '::1', '--vnc-port', '5908', '--vnc-password', 'test',
-            '--secret', 'jwt', '--vnc-max-fps', '25'])
+            '--vnc-max-fps', '25'])
         handler(argv)
         expect(device).toHaveBeenLastCalledWith(expect.objectContaining({
             deviceUrl: '::1', vncPort: 5908, mjpegPort: 5908, devicePassword: 'test',

@@ -669,5 +669,15 @@
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} ч",
   "hours": "часы",
-  "Device administration": "Администрирование устройства"
+  "Table": "Таблица",
+  "Cards": "Карточки",
+  "View": "Вид",
+  "Device administration": "Администрирование устройства",
+  "My devices": "Мои устройства",
+  "Quick filters": "Быстрые фильтры",
+  "Connections": "Подключения",
+  "Dark theme": "Тёмная тема",
+  "Do not keep activities": "Не сохранять действия",
+  "Shell hint": "↑ ↓ история · Ctrl+C остановить · Ctrl+L очистить. Текущая папка сохраняется между командами.",
+  "Per page": "На странице"
 }

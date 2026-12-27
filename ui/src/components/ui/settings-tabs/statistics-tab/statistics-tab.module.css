@@ -39,7 +39,7 @@
 .tile {
   padding: 14px 16px;
   background: var(--vkui--color_background_secondary);
-  border-radius: var(--vkui--size_border_radius--regular);
+  border-radius: var(--ds-radius-m);
 }
 
 .tileTitle {

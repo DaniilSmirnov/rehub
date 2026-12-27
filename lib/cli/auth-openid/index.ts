@@ -17,6 +17,10 @@ export const builder = function(yargs: import("yargs").Argv) {
             default: process.env.OPENID_IDENTIFIER_URL,
             demandOption: true
         })
+        .option('openid-domain', {
+            describe: 'Only e-mail addresses of this domain (and its subdomains) may sign in.',
+            type: 'string'
+        })
         .option('scopes', {
             describe: 'Scopes to request the openid provider',
             type: 'string',
@@ -83,7 +87,8 @@ export const options = (argv: CommandArguments<typeof builder>) => ({
         clientId: argv.openidClientId,
         identifierUrl: argv.openidIdentifierUrl,
         clientSecret: argv.openidClientSecret,
-        scopes: argv.scopes
+        scopes: argv.scopes,
+        domain: argv.openidDomain
     }
 })
 

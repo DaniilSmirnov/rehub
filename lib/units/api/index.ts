@@ -48,6 +48,9 @@ export interface ApiOptions {
 export default (async function(options: ApiOptions) {
     const log = logger.createLogger('api')
     const app = express()
+    // Token scopes match operation paths exactly; a route that answered /User/FullAccessTokens
+    // as well would let a narrow token past them
+    app.set('case sensitive routing', true)
     app.use(function(req, res, next) {
         res.setHeader('X-devicehub-unit', 'api')
         next()

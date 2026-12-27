@@ -620,5 +620,15 @@
   "{{minutes}}m": "{{minutes}} min",
   "{{hours}}h": "{{hours}} h",
   "hours": "horas",
-  "Device administration": "Administración del dispositivo"
+  "Table": "Tabla",
+  "Cards": "Tarjetas",
+  "View": "Vista",
+  "Device administration": "Administración del dispositivo",
+  "My devices": "Mis dispositivos",
+  "Quick filters": "Filtros rápidos",
+  "Connections": "Conexiones",
+  "Dark theme": "Tema oscuro",
+  "Do not keep activities": "No mantener actividades",
+  "Shell hint": "↑ ↓ historial · Ctrl+C detener · Ctrl+L limpiar. La carpeta actual se conserva entre comandos.",
+  "Per page": "Por página"
 }

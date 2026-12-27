@@ -16,7 +16,10 @@ export type CreateServiceUserParams = {
    */
   admin?: boolean
   /**
-   * Secret for jwt
-   */
-  secret: string
+ * Deprecated, leave it out: the token is signed with the server's own secret.
+A secret in a URL ends up in logs. When given, it must still be the server's secret.
+
+ * @deprecated
+ */
+  secret?: string
 }

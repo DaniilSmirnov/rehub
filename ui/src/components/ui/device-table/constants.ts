@@ -2,6 +2,9 @@ import { DeviceTableColumnIds } from './types'
 
 export const ROW_HEIGHT = 80
 
+/** Where the table header sticks: under the floating toolbar of the devices page (its height plus the edge gap) */
+export const DEVICE_TABLE_STICKY_OFFSET = 62
+
 export const COLUMN_VISIBILITY_DEFAULT: Record<DeviceTableColumnIds, boolean> = {
   abi: false,
   batteryHealth: false,

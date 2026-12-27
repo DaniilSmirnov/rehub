@@ -631,5 +631,15 @@
   "{{minutes}}m": "{{minutes}} мин",
   "{{hours}}h": "{{hours}} сағ",
   "hours": "сағат",
-  "Device administration": "Құрылғыны әкімшілендіру"
+  "Table": "Кесте",
+  "Cards": "Карточкалар",
+  "View": "Көрініс",
+  "Device administration": "Құрылғыны әкімшілендіру",
+  "My devices": "Менің құрылғыларым",
+  "Quick filters": "Жылдам сүзгілер",
+  "Connections": "Қосылымдар",
+  "Dark theme": "Қараңғы тақырып",
+  "Do not keep activities": "Әрекеттерді сақтамау",
+  "Shell hint": "↑ ↓ тарих · Ctrl+C тоқтату · Ctrl+L тазалау. Ағымдағы қалта командалар арасында сақталады.",
+  "Per page": "Бетте"
 }

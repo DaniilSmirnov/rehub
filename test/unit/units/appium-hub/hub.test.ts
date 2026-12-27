@@ -122,6 +122,32 @@ describe('Appium hub', () => {
         expect(rehub.acquire.mock.calls[0][0]).toBe('header-token')
     })
 
+    // A session id seen in a log must not be enough to drive someone else's device
+    it('takes commands only with the token the session was created with', async() => {
+        await fetch(`${hubUrl}/session`, {
+            method: 'POST',
+            headers: {'content-type': 'application/json', authorization: 'Bearer header-token'},
+            body: JSON.stringify({capabilities: {alwaysMatch: {platformName: 'Android'}}}),
+        })
+        const send = (headers: Record<string, string>) => fetch(`${hubUrl}/session/sid1/element`, {
+            method: 'POST', headers: {'content-type': 'application/json', ...headers}, body: '{}'
+        })
+        expect((await send({})).status).toBe(404)
+        expect((await send({authorization: 'Bearer other-token'})).status).toBe(404)
+        expect((await fetch(`${hubUrl}/session/sid1`, {method: 'DELETE'})).status).toBe(404)
+        expect(appium.commands).toHaveLength(0)
+        expect((await send({authorization: 'Bearer header-token'})).status).toBe(200)
+    })
+
+    it('refuses a command with a token other than the capability one', async() => {
+        await newSession({'rehub:token': 'tok'})
+        const send = (headers: Record<string, string>) => fetch(`${hubUrl}/wd/hub/session/sid1/element`, {
+            method: 'POST', headers: {'content-type': 'application/json', ...headers}, body: '{}'
+        })
+        expect((await send({authorization: 'Bearer stolen'})).status).toBe(404)
+        expect((await send({authorization: 'Bearer tok'})).status).toBe(200)
+    })
+
     it('refuses a session without a token or with bad capabilities', async() => {
         const noToken = await newSession({platformName: 'Android'})
         expect(noToken.status).toBe(500)

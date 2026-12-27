@@ -1,21 +1,84 @@
 .deviceHeader {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  background-color: var(--vkui--color_background_content);
+  gap: var(--ds-space-s);
+
+  padding: var(--ds-space-s) var(--ds-space-s) 0;
+
+  background-color: transparent;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-xs) var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
 }
 
 .deviceName {
   overflow: hidden;
-  margin-left: 8px;
+  flex: 1 1 180px;
+  min-width: 0;
+  margin-left: var(--ds-space-2xs);
 
   .icon {
     flex-shrink: 0;
-    margin-right: 5px;
+    margin-right: var(--ds-space-xs);
+    color: var(--ds-color-accent);
   }
+}
+
+.titleText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  /* Long market names get two lines rather than an ellipsis after a few letters */
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  font: var(--ds-font-headline);
+  color: var(--ds-label);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
+}
+
+.endButton {
+  flex-shrink: 0;
+}
+
+/* When the button does not fit beside the name it moves under it; only a very narrow stage drops its label */
+@container (max-width: 220px) {
+  .endLabel {
+    display: none;
+  }
+}
+
+/* The screen tools: a glass capsule over the stage, centred above the screen */
+.tools {
+  flex-wrap: wrap;
+  align-self: center;
+  justify-content: center;
+
+  max-width: 100%;
+  padding: 2px var(--ds-space-xs);
 }
 
 .topButton {
   width: 40px;
   height: 40px;
+  border-radius: var(--ds-radius-pill);
 }
 
 .landscape {
