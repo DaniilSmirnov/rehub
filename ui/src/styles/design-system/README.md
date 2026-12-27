@@ -20,7 +20,7 @@ Glass never goes on content, glass never sits on glass, and it is used sparingly
 | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `tokens.css`     | Every value: type, radii, spacing, motion, system colours, labels, fills, grouped backgrounds, glass. Light and dark |
 | `vkui-theme.css` | VKUI's public tokens mapped onto ours, so every VKUI component follows the system                                    |
-| `backdrop.css`   | The grouped app background with a faint ambient tint                                                                 |
+| `backdrop.css`   | The app background: a soft colour field that drifts slowly (still under reduced motion)                              |
 | `content.css`    | The content layer: `dsSection`, `dsSectionInteractive`, `dsLargeTitle`, `dsSectionHeader`                            |
 | `glass.css`      | Liquid Glass: `dsGlass`, `dsGlassClear`, `dsGlassPill`, `dsGlassSelection`, `dsScrollEdge`, with fallbacks           |
 
