@@ -67,7 +67,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@u4/adbkit": "^5.1.7",
     "appium-sdb": "^1.0.1-beta.1",
-    "appium-webdriveragent": "^11.1.4",
+    "appium-webdriveragent": "^17.7.2",
     "basic-auth": "1.1.0",
     "bluebird": "2.11.0",
     "body-parser": "^1.20.9",
@@ -179,7 +179,7 @@
     }
   },
   "engines": {
-    "node": ">=22.18.0",
+    "node": ">=22.22.2",
     "npm": ">=8.5.2"
   },
   "preferGlobal": true

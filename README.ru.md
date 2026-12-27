@@ -36,7 +36,7 @@ docker compose -f docker-compose-allinone.yaml --env-file scripts/variables.env 
 Самый простой способ это:
 1) Добавьте эту строчку: `127.0.0.1 devicehub-mongo` в ваш файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` если вы на Windows)
 2) Убедиться что установлен питон и в нём установлен setuptools (нужен для одной из наших npm зависимостей)
-3) Установить Node.js 22.18 или новее (в CI и Dockerfile используется Node.js 22; рекомендуем nvm)
+3) Установить Node.js 22.22.2 или новее (в CI и Dockerfile используется Node.js 22; рекомендуем nvm)
 4) `npm ci` - скачать и установить зависимости
 5) `npm link --force` - Добавить исполняемый файл в текущий PATH
 6) Задайте локально тот же `ZMQ_SECRET`, что указан в `scripts/variables.env` (см. [защиту шины](doc/ZEROMQ_SECURITY.ru.md)), затем запустите:
