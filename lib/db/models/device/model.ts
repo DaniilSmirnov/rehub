@@ -3,6 +3,7 @@
  * */
 import logger from '../../../util/logger.js'
 import db from '../../index.js'
+import { withDeviceChanges } from '../../device-changes.js'
 
 const log = logger.createLogger('dbapi:device')
 
@@ -144,8 +145,9 @@ export const generateIndexes = function() {
 
 
 // dbapi.deleteDevice = function(serial) {
+// Publishes the removal and releases the device from its user (device-changes.ts)
 export const deleteDevice = function(serial: string) {
-    return db.devices.deleteOne({serial: serial})
+    return withDeviceChanges(serial, () => db.devices.deleteOne({serial: serial}))
 }
 
 /*

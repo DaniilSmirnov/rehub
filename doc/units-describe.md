@@ -3,7 +3,6 @@
 * [app](#app)
 * [auth](#auth)
 * [device](#device)
-* [groups-engine](#groups-engine)
 * [log](#log)
 * [poorxy](#poorxy)
 * [processor](#processor)
@@ -23,6 +22,13 @@ The API is organized into several main resource categories:
 - Devices Operations - Endpoints for device management and control
 - Groups Operations - Endpoints for managing device groups
 - Admin Operations - Privileged operations for administrators
+
+Group, user and device-group writes run in MongoDB transactions. The broadcasts they cause
+(GroupChange, DeviceChange, UserChange, ...) and the Ungroup of a device whose user lost access
+are queued in the `outbox` collection in the same transaction; one api replica at a time (the
+holder of the `outbox-relay` lease) sends them in order. The schedule of groups (activation,
+end of a window, end of a booking) lives in the `groupTasks` collection: every api replica runs
+due tasks, each one once. This replaced the groups-engine unit.
 
 ==============================
 ## app
@@ -59,15 +65,6 @@ It's responsible for:
 - Providing device information and status
 
 ==============================
-## groups-engine
-The **groups-engine** manages device groups, handling the lifecycle and relationships between users, devices, and groups.
-It's responsible for:
-- Managing the lifecycle of groups (creation, updates, deletion)
-- Handling group membership (users and devices)
-- Maintaining consistency between groups and devices
-- Broadcasting group-related events to other components
-
-  ==============================
 ## log
 The **log** unit works by subscribing to log events from connected devices and storing them in a database
 

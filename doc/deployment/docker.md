@@ -130,7 +130,6 @@ full installation and restore the backup into it. The database layout is the sam
 | `devicehub-app`, `-auth`, `-api`, `-websocket` | The web units |
 | `devicehub-storage-temp`, `-storage-plugin-apk`, `-storage-plugin-image` | Uploads |
 | `devicehub-proxy`, `devicehub-processor` | The bus |
-| `devicehub-api-groups-engine` | Bookings and groups |
 | `devicehub-provider`, `adbd` | The devices of this host |
 
 The units start in order: MongoDB, then the replica set, then the migration, then everything
@@ -458,11 +457,12 @@ For all-in-one the MongoDB container has no fixed name: use
 
 One host handles a few dozen devices without changes. If a unit becomes the bottleneck:
 
-- Can run several copies: `devicehub-processor`, `devicehub-storage-plugin-apk`,
-  `devicehub-storage-plugin-image`. Each service has a fixed `container_name`, which Compose
+- Can run several copies: `devicehub-api`, `devicehub-processor`, `devicehub-storage-plugin-apk`,
+  `devicehub-storage-plugin-image`. The api replicas share the group schedule and relay change
+  events one at a time (leases in MongoDB), so each booking transition happens once. Each service has a fixed `container_name`, which Compose
   does not allow with `--scale`: remove it in an override first, then
   `docker compose ... up -d --scale devicehub-processor=3`.
-- Keep a single copy: `devicehub-api-groups-engine`, `devicehub-proxy`, `devicehub-mongo`,
+- Keep a single copy: `devicehub-proxy`, `devicehub-mongo`,
   `devicehub-storage-temp`, `nginx`.
 - Providers do not scale on one host: each publishes the same port range. Add devices on more
   [provider hosts](#devices-on-other-hosts) instead.

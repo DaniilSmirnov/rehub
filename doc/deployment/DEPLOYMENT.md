@@ -42,7 +42,6 @@ flowchart LR
         storage[storage-temp<br/>+ apk / image plugins]
         proxy[proxy<br/>bus, app side :7110]
         processor[processor<br/>bus, device side :7160]
-        groups[groups-engine]
         mongo[(MongoDB<br/>replica set)]
     end
     subgraph host[Device host]
@@ -53,24 +52,23 @@ flowchart LR
     browser --> nginx
     nginx --> app & auth & api & ws & storage
     nginx -- "screens: /d/provider/port/" --> provider
-    api & ws & groups --> proxy
+    api & ws --> proxy
     processor --> proxy
     provider -- "ZeroMQ, CURVE" --> processor
     provider --> adb --> phones
-    app & auth & api & ws & processor & groups --> mongo
+    app & auth & api & ws & processor --> mongo
 ```
 
 | Unit | Command | What it does |
 |---|---|---|
 | app | `stf app` | Serves the web UI |
 | auth | `stf auth-mock`, `stf auth --strategy ...` | Login pages; signs the login token ([login methods](../Auth.md)) |
-| api | `stf api` | REST API under `/api/v1` |
+| api | `stf api` | REST API under `/api/v1`; runs bookings and device groups on schedule |
 | websocket | `stf websocket` | Live updates and device control for the UI |
 | storage-temp | `stf storage-temp` | Keeps uploaded files (APKs, images) |
 | storage-plugin-apk, storage-plugin-image | `stf storage-plugin-*` | Read APK manifests, resize images |
 | proxy | `stf proxy` | Bus for the server units (port 7110) |
 | processor | `stf processor` | Bus for the devices (port 7160); keeps device state in the database |
-| groups-engine | `stf groups-engine` | Bookings and device groups on a schedule |
 | migrate | `stf migrate` | Creates and updates the database; runs once at every start |
 | provider | `stf provider` or `rehub-agent` | Finds the devices on its host and starts a worker for each |
 | ADB server | `devicefarmer/adb` | Talks to the USB devices |

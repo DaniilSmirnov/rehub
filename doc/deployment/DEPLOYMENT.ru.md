@@ -42,7 +42,6 @@ flowchart LR
         storage[storage-temp<br/>+ плагины apk / image]
         proxy[proxy<br/>шина серверов :7110]
         processor[processor<br/>шина устройств :7160]
-        groups[groups-engine]
         mongo[(MongoDB<br/>replica set)]
     end
     subgraph host[Хост с устройствами]
@@ -53,24 +52,23 @@ flowchart LR
     browser --> nginx
     nginx --> app & auth & api & ws & storage
     nginx -- "экраны: /d/provider/port/" --> provider
-    api & ws & groups --> proxy
+    api & ws --> proxy
     processor --> proxy
     provider -- "ZeroMQ, CURVE" --> processor
     provider --> adb --> phones
-    app & auth & api & ws & processor & groups --> mongo
+    app & auth & api & ws & processor --> mongo
 ```
 
 | Юнит | Команда | Что делает |
 |---|---|---|
 | app | `stf app` | Отдаёт веб-интерфейс |
 | auth | `stf auth-mock`, `stf auth --strategy ...` | Страницы входа, подписывает токен входа ([способы входа](../Auth.md)) |
-| api | `stf api` | REST API под `/api/v1` |
+| api | `stf api` | REST API под `/api/v1`; бронирования и группы по расписанию |
 | websocket | `stf websocket` | Живые обновления и управление устройствами из интерфейса |
 | storage-temp | `stf storage-temp` | Хранит загруженные файлы (APK, картинки) |
 | storage-plugin-apk, storage-plugin-image | `stf storage-plugin-*` | Читают манифест APK, уменьшают картинки |
 | proxy | `stf proxy` | Шина для серверных юнитов (порт 7110) |
 | processor | `stf processor` | Шина для устройств (порт 7160), пишет состояние устройств в базу |
-| groups-engine | `stf groups-engine` | Бронирования и группы устройств по расписанию |
 | migrate | `stf migrate` | Создаёт и обновляет базу, запускается один раз при каждом старте |
 | provider | `stf provider` или `rehub-agent` | Находит устройства на своём хосте и запускает для каждого обработчик |
 | ADB-сервер | `devicefarmer/adb` | Общается с USB-устройствами |

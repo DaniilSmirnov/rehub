@@ -6,7 +6,9 @@ import { initialize as expressInitialize } from 'express-openapi'
 import { Express } from 'express-serve-static-core'
 import _ from 'lodash'
 import path from 'path'
+import GroupsScheduler from '../../db/handlers/group/scheduler.js'
 import db from '../../db/index.js'
+import { startOutboxRelay } from '../../db/outbox.js'
 import lifecycle from '../../util/lifecycle.js'
 import logger from '../../util/logger.js'
 import srv from '../../util/srv.js'
@@ -84,7 +86,13 @@ export default (async function(options: ApiOptions) {
     const transport = new AppTransport(dealer)
     const txmanager = new TransactionManager(transport)
 
-    await db.connect({transport, txmanager, groupsScheduler: true})
+    await db.connect()
+
+    // The api replicas relay what committed writes queued in the outbox (one of them at a time,
+    // in order) and run the group schedule (every replica, each due task once)
+    const relay = startOutboxRelay({transport, txmanager})
+    const scheduler = new GroupsScheduler()
+    await scheduler.start()
 
     app.use(bodyParser.json())
     app.use(rateLimitConfig)
@@ -137,7 +145,8 @@ export default (async function(options: ApiOptions) {
         }
     })
 
-    lifecycle.observe(function() {
+    lifecycle.observe(async function() {
+        await Promise.all([relay.stop(), scheduler.stop()]).catch(() => undefined)
         try {
             void transport.close()
         }

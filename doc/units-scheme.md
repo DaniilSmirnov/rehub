@@ -36,41 +36,6 @@ ttl -->|on.drop -> push/wire.DeviceAbsentMessage/| zmqPushRep
 zmqSubRep -->|drop,bump| ttl
 end
 
-%%==========groups-engine==========
-sched -->|timeout 1000 ms| sched
-sched -->|timeout 8 h| sched
-sched -->|dbapi: query/update| mn
-sched -->|dbapi.generateIndexes| mn
-mn -->|changeStream.change| wDev
-mn -->|changeStream.change| wUs
-mn -->|changeStream.change| wGr
-subgraph groups-engine
-    sched[Scheduler]
-    wDev[devices-watcher]
-    wUs[users-watcher]
-    wGr[groups-watcher]
-    chRGrEn{{channelRoute}}
-    zmqSubGrEn{{ZMQ_Sub_7150}}
-    zmqPushGrEn{{ZMQ_Push_7170}}
-    zmqSubDevGrEn{{ZMQ_Sub_Dev_7250}}
-    zmqPushDevGrEn{{ZMQ_Push_Dev_7270}}
-
-    zmqSubGrEn -->|channelRoute.emit| chRGrEn
-    zmqSubDevGrEn -->|channelRoute.emit| chRGrEn
-    wUs -->|send/wire.UserChangeMessage/| zmqPushDevGrEn
-    
-    chRGrEn -.->|wire.LeaveGroupMessage| wDev
-    wDev -->|send/wire.UngroupMessage/| zmqPushGrEn
-    wDev -->|send/wire.DeviceGroupChangeMessage\n,wire.DeviceChangeMessage/| zmqPushDevGrEn
-
-    chRGrEn -.->|wire.LeaveGroupMessage| wGr
-    wGr -->|send/wire.UngroupMessage,\nwire.DeviceOriginGroupMessage/| zmqPushGrEn
-    wGr -->|send/wire.GroupChangeMessage,\nwire.GroupUserChangeMessage/| zmqPushDevGrEn
-
-    zmqPushGrEn -.->|wire.UngroupMessage,\nwire.DeviceOriginGroupMessage| zmqPullApp
-    zmqPushDevGrEn -.->|wire.SomeTypeMessage| zmqPullDev
-end
-
 %%==========api==========
 zmqPushApi -.->|wire.SomeTypeMessage| zmqPullApp
 zmqPushDevApi -.->|wire.UpdateAccessTokenMessage\n wire.DeleteUserMessage| zmqPullDev

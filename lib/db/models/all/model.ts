@@ -3,6 +3,13 @@ import type { Collection } from 'mongodb'
 import { NamedError } from '../../../util/named-error.js'
 import type { DeviceDocument,GroupDocument } from '../../documents.js'
 import { withSnapshots } from '../../mutation-result.js'
+import { withDeviceChanges } from '../../device-changes.js'
+import { withTransaction } from '../../transaction.js'
+
+// A device write whose changes are published (device-changes.ts): run in a transaction that
+// compares the devices before and after it
+const tracked = <A extends unknown[], R>(write: (...args: A) => Promise<R>, serialsOf: (args: A) => string | readonly string[] | null | undefined) =>
+    (...args: A): Promise<R> => withDeviceChanges(serialsOf(args), () => write(...args))
 
 /* *
  * Copyright 2025 contains code contributed by V Kontakte LLC - Licensed under the Apache license 2.0
@@ -395,7 +402,7 @@ export const saveDeviceLog = function(serial: string, entry: { timestamp: string
     )
 }
 
-export const saveIosDeviceInitialState = function(publicIp: string, message: import('../../../wire/wire.js').DeviceIosIntroductionMessage) {
+export const saveIosDeviceInitialState = tracked(function(publicIp: string, message: import('../../../wire/wire.js').DeviceIosIntroductionMessage) {
     if (!message.provider) {throw new Error('Missing iOS provider')}
 
     const data: import('../../documents.js').DeviceDocument = {
@@ -460,10 +467,10 @@ export const saveIosDeviceInitialState = function(publicIp: string, message: imp
         .then(() => {
             return db.devices.findOne({serial: message.serial})
         })
-}
+}, ([, message]) => message.serial)
 
 // dbapi.saveDeviceInitialState = function(serial, device) {
-export const saveDeviceInitialState = function(serial: string, device: Partial<DeviceDocument>) {
+export const saveDeviceInitialState = tracked(function(serial: string, device: Partial<DeviceDocument>) {
     let data: import('../../documents.js').DeviceDocument = {
         serial,
         present: false,
@@ -515,7 +522,7 @@ export const saveDeviceInitialState = function(serial: string, device: Partial<D
         .then(() => {
             return db.devices.findOne({serial: serial})
         })
-}
+}, ([serial]) => serial)
 
 // dbapi.setDeviceConnectUrl = function(serial, url) {
 export const setDeviceConnectUrl = function(serial: string, url: string) {
@@ -757,7 +764,7 @@ export const setDeviceServicesAvailability = function(serial: string, service: {
 }
 
 // dbapi.setDeviceConnectivity = function(serial, connectivity) {
-export const setDeviceConnectivity = function(serial: string, connectivity: import('../../../wire/wire.js').ConnectivityEvent) {
+export const setDeviceConnectivity = tracked(function(serial: string, connectivity: import('../../../wire/wire.js').ConnectivityEvent) {
     const networkData = {
         connected: connectivity.connected,
         type: connectivity.type,
@@ -771,7 +778,7 @@ export const setDeviceConnectivity = function(serial: string, connectivity: impo
             $set: {network: networkData}
         }
     )
-}
+}, ([serial]) => serial)
 
 // dbapi.setDevicePhoneState = function(serial, state) {
 export const setDevicePhoneState = function(serial: string, state: import('../../../wire/wire.js').PhoneStateEvent) {
@@ -890,7 +897,7 @@ export const clearDeviceRestoreOwner = function(serial: string) {
 
 // dbapi.saveDeviceIdentity = function(serial, identity) {
 // RAM is a string from a device and a number from a generated fake device
-export const saveDeviceIdentity = function(serial: string, identity: Omit<import('../../../wire/wire.js').DeviceIdentityMessage, 'ram'> & {ram?: string | number}) {
+export const saveDeviceIdentity = tracked(function(serial: string, identity: Omit<import('../../../wire/wire.js').DeviceIdentityMessage, 'ram'> & {ram?: string | number}) {
     const identityData = {
         platform: identity.platform,
         manufacturer: identity.manufacturer,
@@ -915,7 +922,7 @@ export const saveDeviceIdentity = function(serial: string, identity: Omit<import
             $set: identityData
         }
     )
-}
+}, ([serial]) => serial)
 
 const findWithFields = function(collection: Collection<DeviceDocument>, condition: import('mongodb').Filter<DeviceDocument>, fields?: Record<string, number> | null) {
     return collection.find(condition).project<import("mongodb").WithId<DeviceDocument>>(fields || {}).toArray()
@@ -1259,7 +1266,7 @@ export const setDeviceSocketPorts = function(data: { serial: string; screenPort:
 }
 
 // dbapi.updateIosDevice = function(message) {
-export const updateIosDevice = function(message: import('../../../wire/wire.js').UpdateIosDevice) {
+export const updateIosDevice = tracked(function(message: import('../../../wire/wire.js').UpdateIosDevice) {
     return db.devices.updateOne(
         {
             serial: message.id
@@ -1277,10 +1284,10 @@ export const updateIosDevice = function(message: import('../../../wire/wire.js')
             }
         }
     )
-}
+}, ([message]) => message.id)
 
 // dbapi.setDeviceIosVersion = function(message) {
-export const setDeviceIosVersion = function(message: { sdkVersion: string; id: string }) {
+export const setDeviceIosVersion = tracked(function(message: { sdkVersion: string; id: string }) {
     const data = {
         version: message.sdkVersion
     }
@@ -1290,10 +1297,10 @@ export const setDeviceIosVersion = function(message: { sdkVersion: string; id: s
             $set: data
         }
     )
-}
+}, ([message]) => message.id)
 
 // dbapi.sizeIosDevice = function(serial, height, width, scale, url) {
-export const sizeIosDevice = function(serial: string, height: number, width: number, scale: number, url: string) {
+export const sizeIosDevice = tracked(function(serial: string, height: number, width: number, scale: number, url: string) {
     return db.devices.updateOne(
         {serial: serial},
         {
@@ -1305,7 +1312,7 @@ export const sizeIosDevice = function(serial: string, height: number, width: num
             }
         }
     )
-}
+}, ([serial]) => serial)
 
 // TODO Check usage. Probably dead code
 export const setAbsentDisconnectedDevices = function() {
@@ -1342,7 +1349,7 @@ export const setDeviceType = function(serial: string, type: string) {
 }
 
 // dbapi.initializeIosDeviceState = function(publicIp, message) {
-export const initializeIosDeviceState = function(publicIp: string, message: import('../../../wire/wire.js').InitializeIosDeviceState) {
+export const initializeIosDeviceState = tracked(function(publicIp: string, message: import('../../../wire/wire.js').InitializeIosDeviceState) {
     if (!message.ports || !message.options) {throw new Error('Missing iOS initialization options')}
 
     const data: import('../../documents.js').DeviceDocument = {
@@ -1404,9 +1411,9 @@ export const initializeIosDeviceState = function(publicIp: string, message: impo
         .then(() => {
             return db.devices.findOne({serial: message.serial})
         })
-}
+}, ([, message]) => message.serial)
 
-export const updateDeviceGroupName = async(serial: string, group: GroupDocument) => {
+export const updateDeviceGroupName = tracked(async(serial: string, group: GroupDocument) => {
     return db.devices.updateOne(
         {serial: serial}
         , [{
@@ -1448,9 +1455,9 @@ export const updateDeviceGroupName = async(serial: string, group: GroupDocument)
             }
         }]
     )
-}
+}, ([serial]) => serial)
 
-export const updateDevicesCurrentGroupFromOrigin = (serials: string[]) => {
+export const updateDevicesCurrentGroupFromOrigin = (serials: string[]) => withTransaction(() => {
     return Promise.all((Array.isArray(serials) ? serials : [serials]).map(async(serial) => {
         const device = await db.devices.findOne({serial: serial})
         const group = (
@@ -1460,9 +1467,9 @@ export const updateDevicesCurrentGroupFromOrigin = (serials: string[]) => {
 
         return updateDeviceCurrentGroup(serial, group)
     }))
-}
+})
 
-export const updateDeviceCurrentGroup = async(serial: string, group: GroupDocument) => {
+export const updateDeviceCurrentGroup = tracked(async(serial: string, group: GroupDocument) => {
     return db.devices.updateOne(
         {serial},
         {
@@ -1477,9 +1484,9 @@ export const updateDeviceCurrentGroup = async(serial: string, group: GroupDocume
             }
         }
     )
-}
+}, ([serial]) => serial)
 
-export const updateDevicesCurrentGroup = async(serials: string[], group: GroupDocument) => {
+export const updateDevicesCurrentGroup = tracked(async(serials: string[], group: GroupDocument) => {
     return db.devices.updateMany(
         {serial: {$in: serials}},
         {
@@ -1494,10 +1501,10 @@ export const updateDevicesCurrentGroup = async(serials: string[], group: GroupDo
             }
         }
     )
-}
+}, ([serials]) => serials)
 
-export const updateDevicesOriginGroup = async(serial: unknown, group: GroupDocument) => {
-    const updateDevice = async(deviceSerial: string) => {
+export const updateDevicesOriginGroup = (serial: unknown, group: GroupDocument) => withTransaction(async() => {
+    const updateDevice = (deviceSerial: string) => withDeviceChanges(deviceSerial, async() => {
         const device = await db.devices.findOne({serial: deviceSerial})
         if (!device) {
             return false
@@ -1530,7 +1537,7 @@ export const updateDevicesOriginGroup = async(serial: unknown, group: GroupDocum
         )
 
         return stats.modifiedCount || stats.matchedCount
-    }
+    })
 
     const results = await Promise.all((Array.isArray(serial) ? serial : [serial]).map(updateDevice))
     if (results.some(Boolean)) {
@@ -1550,9 +1557,9 @@ export const updateDevicesOriginGroup = async(serial: unknown, group: GroupDocum
         group.name
     )
     return false
-}
+})
 
-export const returnDevicesToRoot = async(serial: string | string[]) => {
+export const returnDevicesToRoot = tracked(async(serial: string | string[]) => {
     const root = await getRootGroup()
     const update = {
         $set: {
@@ -1570,6 +1577,6 @@ export const returnDevicesToRoot = async(serial: string | string[]) => {
     return Array.isArray(serial) ?
         db.devices.updateMany({serial: {$in: serial}}, update) :
         db.devices.updateOne({serial}, update)
-}
+}, ([serial]) => serial)
 
 export interface LinkedEntities { deviceSerial?: string | null; userEmail?: string | null; groupId?: string | null }
