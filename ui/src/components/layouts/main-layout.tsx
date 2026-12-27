@@ -1,7 +1,7 @@
 import { Outlet, useMatch } from 'react-router'
 import cn from 'classnames'
 import { observer } from 'mobx-react-lite'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 
 import { AppSidebar } from '@/components/ui/app-sidebar'
 import { AlertMarquee } from '@/components/ui/alert-marquee'
@@ -17,8 +17,12 @@ import type { SilentDevice } from '@/generated/types'
 const useHideHeader = (): boolean => {
   const match = useMatch('/silent-control/:provider/:serial/*')
   const { provider = '', serial = '' } = match?.params ?? {}
-  // Observes the query of the page's DeviceSession without fetching it
-  const { data, isError } = useQuery<SilentDevice>({ queryKey: silentDeviceQueryKey(provider, serial), enabled: false })
+  // Observes the query of the page's DeviceSession without fetching it. skipToken, unlike enabled: false,
+  // tells TanStack Query there is deliberately no queryFn here, so it does not log an error on every page
+  const { data, isError } = useQuery<SilentDevice>({
+    queryKey: silentDeviceQueryKey(provider, serial),
+    queryFn: skipToken,
+  })
 
   if (!match || isError) return false
 
