@@ -50,6 +50,13 @@ test.describe('Own devices @smoke', () => {
 
         const list = expectSuccess(await api.GET('/user/devices'), 200, 'Information about controlled devices')
         expect(list.devices.map(device => device.serial)).toContain(serial)
+        // GET /devices finds the held device by its owner, as the shell tab asks for it
+        const mine = expectSuccess(await api.GET('/devices', {params: {query: {owner: 'me', fields: 'serial,present,owner.email'}}}))
+        expect(mine.devices).toEqual([{serial, present: true, owner: {email: user.email}}])
+        const byEmail = expectSuccess(await other.api.GET('/devices', {params: {query: {owner: user.email, fields: 'serial'}}}))
+        expect(byEmail.devices).toEqual([{serial}])
+        const notMine = expectSuccess(await other.api.GET('/devices', {params: {query: {owner: 'me', fields: 'serial'}}}))
+        expect(notMine.devices).toEqual([])
         const one = expectSuccess(await api.GET('/user/devices/{serial}', {params: {path}}), 200, 'Controlled device information')
         expect(one.device).toMatchObject({serial, owner: {email: user.email}, using: true})
 

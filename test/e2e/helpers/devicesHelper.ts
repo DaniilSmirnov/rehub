@@ -17,7 +17,7 @@ export async function generateDevice(number: string) {
 
 export async function removeAllDevices() {
     const token = await generateAdminToken()
-    const devicesResp = await fetch(`${baseUrl}/api/v1/devices`, {
+    const devicesResp = await fetch(`${baseUrl}/api/v1/devices?fields=serial`, {
         method: 'GET',
         headers: {
             'Authorization': `Bearer ${token}`,

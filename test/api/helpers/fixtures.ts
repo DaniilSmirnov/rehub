@@ -186,7 +186,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     },
 
     devicesSerial: async({admin}, use) => {
-        const body = expectSuccess(await admin.GET('/devices'), 200, 'Devices Information')
+        const body = expectSuccess(await admin.GET('/devices', {params: {query: {fields: 'serial,model'}}}),
+            200, 'Devices Information')
         const serials = body.devices.filter(device => device.model === FAKE_MODEL).map(device => device.serial!)
         expect(serials).toHaveLength(FAKE_DEVICES)
         await use(serials.sort())
