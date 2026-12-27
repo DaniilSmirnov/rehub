@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
-import { IconButton, Image, Input, SegmentedControl, Tooltip } from '@vkontakte/vkui'
+import { Footnote, IconButton, Image, Input, SegmentedControl, Tooltip } from '@vkontakte/vkui'
 import { Icon20ClearDataOutline, Icon20GlobeOutline, Icon24OpenIn } from '@vkontakte/icons'
 
 import { ContentCard } from '@/components/lib/content-card'
@@ -25,6 +25,7 @@ export const LinkOpenerControl = observer(({ className }: { className?: string }
   const deviceBySerialStore = useInjection(CONTAINER_IDS.deviceBySerialStore)
 
   const { data: device } = deviceBySerialStore.deviceQueryResult()
+  const browsers = device?.browser?.apps ?? []
 
   const onPressEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -61,11 +62,11 @@ export const LinkOpenerControl = observer(({ className }: { className?: string }
         onChange={(event) => setUrl(event.target.value)}
         onKeyDown={onPressEnter}
       />
-      {device?.browser?.apps?.length && (
+      {browsers.length > 0 && (
         <SegmentedControl
           className={styles.browserList}
           value={linkOpenerStore.currentBrowserId}
-          options={device.browser.apps.map(({ id, type, name }) => ({
+          options={browsers.map(({ id, type, name }) => ({
             // The name beside the icon: two browsers of one family look the same otherwise
             label: (
               <span className={styles.browser}>
@@ -78,6 +79,9 @@ export const LinkOpenerControl = observer(({ className }: { className?: string }
           }))}
           onChange={onBrowserChange}
         />
+      )}
+      {device && browsers.length === 0 && (
+        <Footnote className={styles.noBrowsers}>{t('No browsers installed')}</Footnote>
       )}
     </ContentCard>
   )
