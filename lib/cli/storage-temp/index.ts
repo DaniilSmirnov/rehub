@@ -12,6 +12,13 @@ export const builder = function(yargs: import("yargs").Argv) {
             type: 'number',
             default: 1 * 1024 * 1024 * 1024
         })
+        .option('allow-private-downloads', {
+            describe: 'Let POST /s/download fetch from private networks (10/8, 172.16/12, ' +
+            '192.168/16, fc00::/7), e.g. an internal build server. Loopback and link-local ' +
+            'addresses (cloud metadata) stay blocked.',
+            type: 'boolean',
+            default: false
+        })
         .option('port', {
             alias: 'p',
             describe: 'The port to bind to.',
@@ -94,6 +101,7 @@ export const handler = async function(argv: CommandArguments<typeof builder>): g
         port: argv.port,
         saveDir: argv.saveDir,
         maxFileSize: argv.maxFileSize,
+        allowPrivateDownloads: argv.allowPrivateDownloads,
         publicIp: typeof argv.publicIp === 'string' ? argv.publicIp : undefined,
         bundletoolPath: argv.bundletoolPath,
         keystore: {

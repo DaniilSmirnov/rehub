@@ -10,7 +10,7 @@ import path from 'path'
 import util from 'util'
 import db from '../../db/index.js'
 import bundletool from '../../util/bundletool.js'
-import download from '../../util/download.js'
+import publicDownload, {ForbiddenAddressError} from '../../util/public-download.js'
 import logger from '../../util/logger.js'
 import * as requtil from '../../util/requtil.js'
 import Storage from '../../util/storage.js'
@@ -28,6 +28,8 @@ interface TempOptions {
     cacheDir?: string
     saveDir?: string
     maxFileSize: number
+    // POST /s/download may fetch from private networks
+    allowPrivateDownloads?: boolean
     bundletoolPath: string
     keystore: {
         ksPath: string
@@ -111,8 +113,10 @@ export default async function (options: TempOptions) {
         try {
             requtil.validateBody(req.body, {url: [requtil.notEmpty]})
 
-            const file = await download(req.body.url, {
-                dir: options.cacheDir
+            // The URL comes from the user: the server must not fetch its own network for them
+            const file = await publicDownload(String(req.body.url), {
+                dir: options.cacheDir,
+                allowPrivate: options.allowPrivateDownloads
             })
 
             const storedFile = {
@@ -143,6 +147,11 @@ export default async function (options: TempOptions) {
                     error: 'ValidationError',
                     validationErrors: err.errors
                 })
+                return
+            }
+            if (err instanceof ForbiddenAddressError) {
+                log.warn('Refused to download %s: %s', String(req.body?.url), err.message)
+                res.status(403).json({success: false, error: 'ForbiddenAddress'})
                 return
             }
 
@@ -242,7 +251,10 @@ export default async function (options: TempOptions) {
             if (typeof req.query.download !== 'undefined') {
                 res.set('Content-Disposition', 'attachment; filename="' + path.basename(file.name ?? 'download') + '"')
             }
+            // The type is whatever the uploader claimed: never let a browser run it as a page
             res.set('Content-Type', file.type ?? 'application/octet-stream')
+            res.set('X-Content-Type-Options', 'nosniff')
+            res.set('Content-Security-Policy', "default-src 'none'; sandbox")
             res.sendFile(file.path)
         } else {
             res.sendStatus(404)
