@@ -96,6 +96,8 @@
 
 /* Rows are concentric with the sidebar: its radius minus the padding around them */
 .item {
+  /* stretched VKUI buttons get flex-basis: 0, which pins a wrapped label to one line of height */
+  flex: none;
   justify-content: flex-start;
   border-radius: calc(var(--ds-radius-sheet) - var(--ds-space-s));
   transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
@@ -111,9 +113,16 @@
 }
 
 .label {
+  /* VKUI cuts button text with an ellipsis; long translations such as "Поддержка фермы" wrap instead */
+  display: block;
+
+  margin-block: 6px;
+
   font: var(--ds-font-headline);
   font-weight: 500;
   color: var(--ds-label);
+  text-align: start;
+  white-space: normal;
 }
 
 .itemActive .label {
