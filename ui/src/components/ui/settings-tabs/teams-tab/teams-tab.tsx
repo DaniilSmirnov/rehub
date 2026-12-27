@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
-import { Icon20UsersOutline } from '@vkontakte/icons'
+import { Icon20Users3Outline } from '@vkontakte/icons'
 
 import { ListHeader } from '@/components/lib/list-header'
 
@@ -16,7 +16,7 @@ export const TeamsTab = observer(() => {
 
   return (
     <ListHeader
-      beforeIcon={<Icon20UsersOutline />}
+      beforeIcon={<Icon20Users3Outline />}
       containerId={CONTAINER_IDS.teamSettingsService}
       skeletonHeight={74}
       title={t('Team list')}

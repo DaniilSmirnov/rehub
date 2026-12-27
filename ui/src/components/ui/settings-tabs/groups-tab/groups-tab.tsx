@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
 import { Button, Tooltip } from '@vkontakte/vkui'
-import { Icon16MailOutline, Icon20UsersOutline } from '@vkontakte/icons'
+import { Icon16MailOutline, Icon24BriefcaseOutline } from '@vkontakte/icons'
 
 import { ListHeader } from '@/components/lib/list-header'
 import { ConditionalRender } from '@/components/lib/conditional-render'
@@ -47,7 +47,7 @@ export const GroupsTab = observer(() => {
 
   return (
     <ListHeader
-      beforeIcon={<Icon20UsersOutline />}
+      beforeIcon={<Icon24BriefcaseOutline height={20} width={20} />}
       containerId={CONTAINER_IDS.groupSettingsService}
       isAddButtonDisabled={!groupSettingsService.isCanCreateGroup}
       isAddButtonLoading={isCreateGroupPending}

@@ -3,7 +3,7 @@ import cn from 'classnames'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Input, Placeholder, Spinner } from '@vkontakte/vkui'
-import { Icon20ListBulletOutline, Icon28InboxOutline } from '@vkontakte/icons'
+import { Icon20HistoryBackwardOutline, Icon28InboxOutline } from '@vkontakte/icons'
 
 import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { ContentCard } from '@/components/lib/content-card'
@@ -53,7 +53,7 @@ const AuditCard = () => {
 
   return (
     <ContentCard
-      before={<Icon20ListBulletOutline />}
+      before={<Icon20HistoryBackwardOutline />}
       helpTooltipText={t('Device sessions, device commands and account changes, newest first')}
       title={t('Audit log')}
       separator
