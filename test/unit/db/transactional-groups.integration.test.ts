@@ -91,6 +91,19 @@ describe.skipIf(!enabled)('transactional group model (real MongoDB)', () => {
             expect(await col('outbox').countDocuments()).toBe(0)
         })
 
+        // Model code runs operations of one transaction concurrently. With driver 7 each of them
+        // started the transaction, and the server refused all but one
+        it('runs concurrent operations as the first ones of a transaction', async() => {
+            await tx.withTransaction(async() => {
+                await Promise.all([
+                    db.groups.updateOne({id: root.id}, {$set: {name: 'concurrent'}}),
+                    db.users.updateOne({email: 'owner@x'}, {$set: {name: 'Owner'}}),
+                    db.devices.find({}).toArray(),
+                ])
+            })
+            expect((await col('groups').findOne({id: root.id})).name).toBe('concurrent')
+        })
+
         it('waits for an outbox entry queued without an await', async() => {
             await tx.withTransaction(async() => {
                 void outbox.broadcast(new Uint8Array([7]))

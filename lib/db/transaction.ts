@@ -1,5 +1,5 @@
 import {AsyncLocalStorage} from 'node:async_hooks'
-import type {ClientSession, MongoClient, TransactionOptions} from 'mongodb'
+import type {ClientSession, Db, MongoClient, TransactionOptions} from 'mongodb'
 
 // Group, user and device-group writes run in MongoDB transactions. The session travels with the
 // async call chain, so model code keeps calling `db.groups.updateOne(...)`: the collections
@@ -16,7 +16,7 @@ interface TransactionContext {
 }
 
 const storage = new AsyncLocalStorage<TransactionContext>()
-let getClient: (() => Promise<MongoClient>) | undefined
+let getDb: (() => Promise<Db>) | undefined
 
 const options: TransactionOptions = {
     readPreference: 'primary',
@@ -24,9 +24,9 @@ const options: TransactionOptions = {
     writeConcern: {w: 'majority'},
 }
 
-/** Called once by db/index.ts: transactions start sessions on its client. */
-export const bindClient = (provider: () => Promise<MongoClient>) => {
-    getClient = provider
+/** Called once by db/index.ts: transactions start sessions on the client of its database. */
+export const bindDb = (provider: () => Promise<Db>) => {
+    getDb = provider
 }
 
 const activeContext = () => {
@@ -49,17 +49,23 @@ export const withTransaction = async<T>(work: () => Promise<T>): Promise<T> => {
     if (activeContext()) {
         return work()
     }
-    if (!getClient) {
-        throw new Error('Database client is not bound')
+    if (!getDb) {
+        throw new Error('Database is not bound')
     }
 
-    const session = (await getClient()).startSession()
+    const db = await getDb()
+    // A Db keeps its client, though the driver's types do not say so
+    const session = (db as Db & {client: MongoClient}).client.startSession()
     const context: TransactionContext = {session, pending: [], afterCommit: []}
     try {
         let result: T | undefined
         await session.withTransaction(async() => {
             context.pending = []
             context.afterCommit = []
+            // The first operation of a transaction starts it on the server. Model code runs
+            // operations concurrently (Promise.all), and driver 7 then sends startTransaction
+            // with each of them, which the server refuses: start it with one read first
+            await db.collection<{_id: string}>('leases').findOne({_id: '__transaction'}, {session})
             result = await storage.run(context, async() => {
                 const value = await work()
                 // A pending write can queue another one: drain until nothing is left

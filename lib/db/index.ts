@@ -3,7 +3,7 @@ import logger from '../util/logger.js'
 import srv from '../util/srv.js'
 import type { Collections } from './documents.js'
 import _setup from './setup.js'
-import { bindClient, currentSession } from './transaction.js'
+import { bindDb, currentSession } from './transaction.js'
 
 const log = logger.createLogger('db')
 
@@ -136,5 +136,4 @@ export default class DbClient {
     static getRange = () => '20000-29999'
 }
 
-// A Db keeps its client, though the driver's types do not say so
-bindClient(async() => (await DbClient.connect() as mongo.Db & {client: mongo.MongoClient}).client)
+bindDb(() => DbClient.connect())
