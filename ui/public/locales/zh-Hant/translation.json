@@ -292,6 +292,7 @@
   "Copy link": "複製連結",
   "Run the following on your command line to debug the device from your IDE": "在命令列上執行以下命令以從 IDE 偵錯設備",
   "Open link or deeplink": "打開鏈接或深層鏈接",
+  "No browsers installed": "未安裝瀏覽器",
   "Executes remote shell commands": "執行遠端 shell 命令",
   "Extend booking": "延長預訂",
   "Device booking": "設備預訂",
