@@ -6,6 +6,7 @@ import { ListItem } from '@/components/lib/list-item'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
+import { joinLabeledValues } from '@/lib/utils/join-labeled-values.util'
 
 import styles from './shell-item.module.css'
 
@@ -26,10 +27,16 @@ export const ShellItem = observer(({ device }: ShellItemProps) => {
   return (
     <div className={styles.shellItem}>
       <ListItem
-        extraSubtitle={`${t('Serial')}: ${device.serial} · ${t('OS')}: ${device.version} · SDK: ${device.sdk} · ${t('Location')}: ${device.provider?.name} · ${t('Group Origin')}: ${device.group?.originName}`}
         isOpenable={false}
         subtitle={`${t('Storage Id')}: ${device.storageId || t('No value')} · ${t('Place')}: ${device.place || t('No value')}`}
         title={`${device.manufacturer || t('Unknown')} ${device.model || t('Unknown')} (${device.marketName || t('Unknown')})`}
+        extraSubtitle={joinLabeledValues([
+          [t('Serial'), device.serial],
+          [t('OS'), device.version],
+          ['SDK', device.sdk],
+          [t('Location'), device.provider?.name],
+          [t('Group Origin'), device.group?.originName],
+        ])}
       />
       <ConditionalRender conditions={[!!result]}>
         <pre className={styles.shellResult}>{result}</pre>
