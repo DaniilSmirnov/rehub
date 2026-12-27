@@ -21,6 +21,7 @@ const OPTION_NAMES: Record<SupportedLanguages, string> = {
   ['be-BY']: 'Беларуская',
   ['tt-RU']: 'Татар',
   ['kk-KZ']: 'Қазақ',
+  ['sr-Latn']: 'Srpski (latinica)',
   ['zh-CN']: '简体中文',
   ['zh-Hant']: '繁體中文',
 }

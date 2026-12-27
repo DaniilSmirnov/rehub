@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@vkontakte/vkui'
-import { Icon24Volume, Icon24VolumeOutline } from '@vkontakte/icons'
+import { Icon24MuteOutline, Icon24VolumeOutline } from '@vkontakte/icons'
 import { useTranslation } from 'react-i18next'
 
 import { DeviceAudio } from '@/services/device-audio/device-audio'
@@ -9,7 +9,13 @@ import { authStore } from '@/store/auth-store'
 
 import type { AudioStatus } from '@/services/device-audio/device-audio'
 
-export const DeviceAudioControl = ({ url, enabled }: { url?: string; enabled: boolean }) => {
+interface DeviceAudioControlProps {
+  url?: string
+  enabled: boolean
+  className?: string
+}
+
+export const DeviceAudioControl = ({ url, enabled, className }: DeviceAudioControlProps) => {
   const { t } = useTranslation()
   const [status, setStatus] = useState<AudioStatus>('off')
   const audio = useMemo(() => new DeviceAudio(setStatus), [])
@@ -35,7 +41,8 @@ export const DeviceAudioControl = ({ url, enabled }: { url?: string; enabled: bo
       appearance='neutral'
       aria-label={label}
       aria-pressed={active}
-      before={active ? <Icon24Volume /> : <Icon24VolumeOutline />}
+      before={active ? <Icon24VolumeOutline /> : <Icon24MuteOutline />}
+      className={className}
       disabled={!url || !enabled}
       loading={status === 'connecting'}
       mode='tertiary'

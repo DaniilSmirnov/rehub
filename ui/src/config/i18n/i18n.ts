@@ -15,6 +15,7 @@ export const SUPPORTED_LANGUAGES = [
   'be-BY',
   'tt-RU',
   'kk-KZ',
+  'sr-Latn',
   'zh-CN',
   'zh-Hant',
 ] as const

@@ -128,7 +128,24 @@
 }
 
 .statusCell {
-  display: inline-flex;
+  display: flex;
   gap: 6px;
   align-items: center;
+
+  min-width: 0;
+  max-width: 100%;
+
+  /* Icons keep their size; only the action button gives way, its label ending in an ellipsis */
+  & > * {
+    flex-shrink: 0;
+  }
+
+  & > .statusAction {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  & > a.statusAction > * {
+    max-width: 100%;
+  }
 }
