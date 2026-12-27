@@ -149,7 +149,11 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         />
         <ConditionalRender conditions={[device?.platform === 'Android']}>
           <ScreenQualitySelector useNativeSlider={Boolean(onReturnToTab)} />
-          <DeviceAudioControl enabled={deviceBySerialStore.session.ready} url={device?.display?.url} />
+          <DeviceAudioControl
+            className={styles.topButton}
+            enabled={deviceBySerialStore.session.ready}
+            url={device?.display?.url}
+          />
         </ConditionalRender>
         <ConditionalRender conditions={[!onReturnToTab]}>
           <DeviceAdminLink className={styles.topButton} serial={device?.serial || ''} inTopBar />
