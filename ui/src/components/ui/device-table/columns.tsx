@@ -437,7 +437,7 @@ export const DEVICE_COLUMNS = [
     (row) => row.createdAt && dateToFormattedString({ value: row.createdAt }),
     textColumnDef({
       columnId: DeviceTableColumnIds.RELEASED,
-      columnName: 'Released',
+      columnName: 'Release date',
       columnGroup: ColumnGroup.GROUP_USER_DETAILS,
       size: 120,
     })
