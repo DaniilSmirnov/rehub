@@ -8,7 +8,7 @@
   color: var(--vkui--color_icon_secondary);
 
   background-color: var(--vkui--color_field_background);
-  border-radius: var(--vkui--size_border_radius--regular);
+  border-radius: var(--ds-radius-m);
 }
 
 .flexContainer {

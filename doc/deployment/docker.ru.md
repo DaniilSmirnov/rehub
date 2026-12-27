@@ -143,9 +143,16 @@ git checkout v1.6.0   # или оставайтесь на develop ради св
 ```bash
 sed -i "s/^STF_SECRET=.*/STF_SECRET=$(openssl rand -hex 32)/" scripts/variables.env
 echo "ZMQ_SECRET=$(openssl rand -hex 32)" >> scripts/variables.env
+sed -i "s/^MOCK_LOGIN_USERNAME=.*/MOCK_LOGIN_USERNAME=rehub/" scripts/variables.env
+sed -i "s/^MOCK_LOGIN_PASSWORD=.*/MOCK_LOGIN_PASSWORD=$(openssl rand -hex 16)/" scripts/variables.env
 ```
 
-Без `ZMQ_SECRET` Compose не запустится. Не коммитьте этот файл с настоящими значениями: держите
+Mock-вход пускает любого под любым пользователем, поэтому в этой установке он закрыт паролем
+basic auth (`MOCK_LOGIN_USERNAME`, `MOCK_LOGIN_PASSWORD`): браузер спросит его до страницы входа.
+Давайте его только тем, кто пробует rehub, а для остальных включите настоящий способ входа.
+
+Без `STF_SECRET`, `ZMQ_SECRET` и пароля mock-входа Compose не запустится. При
+`NODE_ENV=production` юниты не запустятся и с известным или коротким `STF_SECRET`. Не коммитьте этот файл с настоящими значениями: держите
 копию вне репозитория, например `/etc/rehub/variables.env`, и передавайте этот путь в
 `--env-file`.
 
@@ -158,6 +165,7 @@ echo "ZMQ_SECRET=$(openssl rand -hex 32)" >> scripts/variables.env
 |---|---|---|
 | `STF_SECRET` | 64 hex-символа | Подписывает токены входа. Одинаковый на всех хостах |
 | `ZMQ_SECRET` | 64 hex-символа | Шифрует шину. Одинаковый на всех хостах и провайдерах |
+| `MOCK_LOGIN_USERNAME`, `MOCK_LOGIN_PASSWORD` | `rehub`, 32 hex-символа | Basic auth перед mock-входом |
 | `STF_DOMAIN` | `farm.example.com` | То, что пользователи набирают в браузере. Используется в редиректах входа и в адресах экранов, поэтому `localhost` работает только на этой машине |
 | `STF_PORT` | `443` | HTTPS-порт для пользователей. Если меняете его, поменяйте и проброс `443:443` у `nginx` |
 | `AUTH_URL` | `auth/mock/` | Страница входа, на которую отправляет app: `auth/mock/`, `auth/ldap/`, `auth/oauth/`, `auth/openid/`, `auth/saml/` или `auth/`, если способов несколько |
@@ -201,8 +209,9 @@ curl -k -o /dev/null -w '%{http_code}\n' https://localhost/api/v1/devices # 401:
 ```
 
 Откройте `https://<STF_DOMAIN>/`. Сертификат самоподписанный, поэтому браузер один раз
-предупредит: примите его или [поставьте свой](#свой-сертификат). С mock-входом войдите как
-`administrator@fakedomain.com`, чтобы получить права администратора.
+предупредит: примите его или [поставьте свой](#свой-сертификат). С mock-входом введите пароль
+basic auth из `scripts/variables.env`, затем войдите как `administrator@fakedomain.com`, чтобы
+получить права администратора.
 
 ### 5. Подключение устройств
 

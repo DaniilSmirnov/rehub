@@ -626,8 +626,7 @@
         "email": "api-tests-email"
       },
       "query": {
-        "name": "api-tests",
-        "secret": "api-tests"
+        "name": "api-tests"
       }
     }
   },

@@ -1,8 +1,10 @@
+import cn from 'classnames'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon20UserOutline, Icon20KeyOutline } from '@vkontakte/icons'
-import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Group, Input, Panel, Spacing, View } from '@vkontakte/vkui'
+import { Button, Div, FormItem, FormLayoutGroup, FormStatus, Input, Panel, Spacing, View } from '@vkontakte/vkui'
 
+import { sectionClassName } from '@/components/lib/glass-surface'
 import { DynamicLogo } from '@/components/lib/dynamic-logo'
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
@@ -79,58 +81,56 @@ export const AuthLdapPage = () => {
   return (
     <View activePanel='main'>
       <Panel id='main' centered>
-        <Group className={styles.authPage} separator='hide'>
-          <div>
-            <form autoComplete='on' className={styles.form} onSubmit={onFormSubmit}>
-              <DynamicLogo className={styles.logo} height={55} width={225} />
-              <FormLayoutGroup>
-                <FormItem bottom={usernameError} status={usernameError ? 'error' : undefined} top={t('Username')}>
-                  <Input
-                    autoComplete='username'
-                    before={<Icon20UserOutline />}
-                    name='username'
-                    placeholder={t('Please enter your login')}
-                    value={username}
-                    onChange={onUsernameChange}
-                  />
-                </FormItem>
-                <FormItem bottom={passwordError} status={passwordError ? 'error' : undefined} top={t('Password')}>
-                  <Input
-                    autoComplete='current-password'
-                    before={<Icon20KeyOutline />}
-                    name='password'
-                    placeholder={t('Please enter your password')}
-                    type='password'
-                    value={password}
-                    onChange={onPasswordChange}
-                  />
-                </FormItem>
-                <ConditionalRender conditions={[!!formError]}>
-                  <Div>
-                    <FormStatus mode='error'>{formError}</FormStatus>
-                  </Div>
-                </ConditionalRender>
-                <Spacing size='xl' />
-                <FormItem>
-                  <Button
-                    disabled={!username || !password || !!usernameError || !!passwordError || isPending}
-                    loading={isPending}
-                    size='l'
-                    type='submit'
-                    stretched
-                  >
-                    {t('Log In')}
-                  </Button>
-                </FormItem>
-              </FormLayoutGroup>
-              <ConditionalRender conditions={[!!authContact, authContact != 'example.com']}>
-                <Button className={styles.contactButton} href={authContact} mode='link'>
-                  {t('Contact Support')}
-                </Button>
+        <main className={styles.authPage}>
+          <form autoComplete='on' className={cn(styles.form, sectionClassName())} onSubmit={onFormSubmit}>
+            <DynamicLogo className={styles.logo} height={55} width={225} />
+            <FormLayoutGroup>
+              <FormItem bottom={usernameError} status={usernameError ? 'error' : undefined} top={t('Username')}>
+                <Input
+                  autoComplete='username'
+                  before={<Icon20UserOutline />}
+                  name='username'
+                  placeholder={t('Please enter your login')}
+                  value={username}
+                  onChange={onUsernameChange}
+                />
+              </FormItem>
+              <FormItem bottom={passwordError} status={passwordError ? 'error' : undefined} top={t('Password')}>
+                <Input
+                  autoComplete='current-password'
+                  before={<Icon20KeyOutline />}
+                  name='password'
+                  placeholder={t('Please enter your password')}
+                  type='password'
+                  value={password}
+                  onChange={onPasswordChange}
+                />
+              </FormItem>
+              <ConditionalRender conditions={[!!formError]}>
+                <Div>
+                  <FormStatus mode='error'>{formError}</FormStatus>
+                </Div>
               </ConditionalRender>
-            </form>
-          </div>
-        </Group>
+              <Spacing size='xl' />
+              <FormItem>
+                <Button
+                  disabled={!username || !password || !!usernameError || !!passwordError || isPending}
+                  loading={isPending}
+                  size='l'
+                  type='submit'
+                  stretched
+                >
+                  {t('Log In')}
+                </Button>
+              </FormItem>
+            </FormLayoutGroup>
+            <ConditionalRender conditions={[!!authContact, authContact != 'example.com']}>
+              <Button className={styles.contactButton} href={authContact} mode='link'>
+                {t('Contact Support')}
+              </Button>
+            </ConditionalRender>
+          </form>
+        </main>
       </Panel>
     </View>
   )

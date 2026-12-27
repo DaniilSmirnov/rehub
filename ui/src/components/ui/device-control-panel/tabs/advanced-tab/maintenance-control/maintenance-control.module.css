@@ -1,3 +1,15 @@
-.restartButton {
-  max-width: 300px;
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-s);
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 var(--ds-space-s) var(--ds-space-s);
+}
+
+.description {
+  flex: 1 1 200px;
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
 }

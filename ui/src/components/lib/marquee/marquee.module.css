@@ -1,16 +1,13 @@
+/* An announcement banner at the top of the content: a tinted section, not glass */
 .marquee {
-  position: absolute;
-  top: var(--vkui_internal--panel_header_height);
-  left: 50%;
-  transform: none;
-
-  overflow-x: hidden;
+  overflow: hidden;
   display: flex;
   flex-direction: row;
 
-  width: 100vw;
   height: var(--marquee-height);
-  margin-left: -50vw;
+  margin-bottom: var(--ds-space-m);
+
+  border-radius: var(--ds-radius-section);
 }
 
 .text {
@@ -22,6 +19,9 @@
   align-items: center;
 
   min-width: 100%;
+  padding-inline: var(--ds-space-l);
+
+  font: var(--ds-font-headline);
 
   animation: scroll 20s linear 0s infinite;
   animation-delay: 0.3s;
@@ -38,17 +38,22 @@
 }
 
 .information {
-  background: #5bc0df;
+  color: var(--ds-color-info);
+  background: color-mix(in srgb, var(--ds-color-info) 14%, var(--ds-section-bg));
 }
 
 .critical {
-  background: #ff4b2b;
+  color: var(--ds-color-negative);
+  background: color-mix(in srgb, var(--ds-color-negative) 14%, var(--ds-section-bg));
 }
 
 .warning {
-  background: #f0ad4f;
+  color: var(--ds-color-warning);
+  background: color-mix(in srgb, var(--ds-color-warning) 16%, var(--ds-section-bg));
 }
 
-.lightColor {
-  color: #fff;
+@media (prefers-reduced-motion: reduce) {
+  .text {
+    animation: none;
+  }
 }

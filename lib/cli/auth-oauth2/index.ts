@@ -54,9 +54,10 @@ export const builder = function(yargs: import("yargs").Argv) {
             demandOption: true
         })
         .option('oauth-state', {
-            describe: 'Whether to enable OAuth 2.0 state token support.',
+            describe: 'Check the OAuth 2.0 state, which stops login CSRF. Turn it off with ' +
+            '--no-oauth-state only for a provider that does not return the state.',
             type: 'boolean',
-            default: false
+            default: true
         })
         .option('oauth-domain', {
             describe: 'Optional email domain to allow authentication for, ' +

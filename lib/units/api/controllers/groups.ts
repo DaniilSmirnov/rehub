@@ -170,7 +170,6 @@ function addGroupDevices(req: ApiRequest, res: Response) {
         filters = {abi: abi, model: model, version: version, sdk: sdk, type: type}
     }
     const id = req.params.id
-    let email: string | null = null
 
     function _addGroupDevices(group: WithId<GroupDocument>, serials: string[]) {
         return GroupModel.addGroupDevices(group, serials)
@@ -240,9 +239,10 @@ function addGroupDevices(req: ApiRequest, res: Response) {
             return
         }
 
+        // A plain member must not add devices: re-running the request as the group owner
+        // used to let any member act with the owner's rights and quotas
         if (!apiutil.hasGroupEditPermission(group, req.user)) {
-            // apiutil.respond(res, 403, 'Forbidden (unauthorized)')
-            email = group.owner.email
+            apiutil.respond(res, 403, 'Forbidden (unauthorized)')
             return
         }
 
@@ -308,11 +308,6 @@ function addGroupDevices(req: ApiRequest, res: Response) {
     })
         .catch(function(err) {
             apiutil.internalError(res, `Failed to add group ${target}: `, err.stack)
-        })
-        .finally(() => {
-            if (email) {
-                groupApiWrapper(email, addGroupDevices, req, res)
-            }
         })
 }
 function addGroupDevice(req: ApiRequest, res: Response) {

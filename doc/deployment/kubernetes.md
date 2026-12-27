@@ -113,18 +113,23 @@ For a first look without a domain, use `http://localhost:8080` and `ws://localho
 
 ## 3. Secrets
 
-Create the namespace and the Secret `rehub-secrets` with two keys. Each is generated once; give
+Create the namespace and the Secret `rehub-secrets` with these keys. Each is generated once; give
 the same `ZMQ_SECRET` to any provider outside the cluster.
 
 ```bash
 kubectl apply -f namespace.yaml
 kubectl -n rehub create secret generic rehub-secrets \
     --from-literal=STF_SECRET="$(openssl rand -hex 32)" \
-    --from-literal=ZMQ_SECRET="$(openssl rand -hex 32)"
+    --from-literal=ZMQ_SECRET="$(openssl rand -hex 32)" \
+    --from-literal=BASIC_AUTH_USERNAME=rehub \
+    --from-literal=BASIC_AUTH_PASSWORD="$(openssl rand -hex 16)"
 ```
 
 - `STF_SECRET` signs login tokens. Anyone who knows it can sign in as anyone.
 - `ZMQ_SECRET` encrypts the bus between units and providers (CURVE).
+- `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD` guard the default mock login, which signs anyone
+  in as any user. The browser asks for them before the login page. Not needed once `rehub-auth`
+  runs a real login method.
 
 Keep a copy somewhere safe (a password manager, Vault, SOPS). If you manage secrets with
 External Secrets or Sealed Secrets, create a Secret with the same name and keys.

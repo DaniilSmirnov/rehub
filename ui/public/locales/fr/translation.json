@@ -675,5 +675,15 @@
   "{{minutes}}m": "{{minutes}} min",
   "{{hours}}h": "{{hours}} h",
   "hours": "heures",
-  "Device administration": "Administration de l'appareil"
+  "Table": "Tableau",
+  "Cards": "Cartes",
+  "View": "Affichage",
+  "Device administration": "Administration de l'appareil",
+  "My devices": "Mes appareils",
+  "Quick filters": "Filtres rapides",
+  "Connections": "Connexions",
+  "Dark theme": "Thème sombre",
+  "Do not keep activities": "Ne pas conserver les activités",
+  "Shell hint": "↑ ↓ historique · Ctrl+C arrêter · Ctrl+L effacer. Le dossier courant est conservé entre les commandes.",
+  "Per page": "Par page"
 }

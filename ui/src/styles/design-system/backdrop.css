@@ -1,0 +1,27 @@
+/*
+ * The app background: the grouped background of the content layer, with a faint ambient tint
+ * so the floating glass has some colour to pick up. Content itself never sits on glass.
+ */
+
+html {
+  background-color: var(--ds-content-bg);
+}
+
+body {
+  font-family: var(--ds-font-family);
+  -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  pointer-events: none;
+  content: '';
+
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+
+  background:
+    radial-gradient(50vmax 40vmax at 0% 0%, var(--ds-ambient-a), transparent 70%),
+    radial-gradient(45vmax 40vmax at 100% 100%, var(--ds-ambient-b), transparent 70%),
+    radial-gradient(40vmax 30vmax at 100% 0%, var(--ds-ambient-c), transparent 70%), var(--ds-content-bg);
+}

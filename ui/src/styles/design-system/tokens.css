@@ -1,0 +1,175 @@
+/*
+ * reHub design system tokens, after Apple's Liquid Glass guidelines (HIG: Materials, Adopting Liquid Glass).
+ *
+ * Two layers:
+ *   - the content layer (lists, tables, cards, forms) sits on solid grouped backgrounds;
+ *   - the navigation layer (sidebar, tab bar, toolbars, menus, popovers, sheets) is Liquid Glass and floats above it.
+ *
+ * Every value a component needs comes from here: never hard-code a colour, a radius or a blur in a component.
+ * Theme-dependent tokens are declared on VKUI's theme classes too, because VKUI repeats those classes
+ * on its portals (modals, popovers): a token set only on :root would not follow the theme there.
+ */
+
+:root {
+  /* Type: the system font where there is one */
+  --ds-font-family:
+    -apple-system, blinkmacsystemfont, 'SF Pro Text', 'Inter', 'Segoe UI', roboto, 'Helvetica Neue', sans-serif;
+  --ds-font-family-display:
+    -apple-system, blinkmacsystemfont, 'SF Pro Display', 'Inter', 'Segoe UI', roboto, 'Helvetica Neue', sans-serif;
+  --ds-font-large-title: 700 34px/41px var(--ds-font-family-display);
+  --ds-font-title: 700 22px/28px var(--ds-font-family-display);
+  --ds-font-headline: 600 17px/22px var(--ds-font-family);
+  --ds-font-body: 400 15px/20px var(--ds-font-family);
+  --ds-font-footnote: 400 13px/18px var(--ds-font-family);
+
+  /*
+   * Radii. Nested shapes are concentric: an inner radius is the outer one minus the padding between them,
+   * as in calc(var(--ds-radius-section) - var(--ds-space-s)).
+   */
+  --ds-radius-xs: 8px;
+  --ds-radius-s: 12px;
+  --ds-radius-m: 16px;
+  --ds-radius-section: 22px;
+  --ds-radius-sheet: 28px;
+  --ds-radius-pill: 999px;
+
+  /* Controls (buttons, fields, segments): at their heights of 36 to 44px this radius reads as a capsule */
+  --ds-radius-control: 18px;
+
+  /* Spacing */
+  --ds-space-2xs: 4px;
+  --ds-space-xs: 6px;
+  --ds-space-s: 10px;
+  --ds-space-m: 16px;
+  --ds-space-l: 24px;
+  --ds-space-xl: 32px;
+
+  /* Liquid Glass */
+  --ds-glass-blur: 16px;
+  --ds-glass-saturate: 190%;
+
+  /* Motion */
+  --ds-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ds-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-duration-fast: 160ms;
+  --ds-duration-base: 280ms;
+
+  /* Layout of the navigation layer */
+  --ds-edge-gap: 10px;
+  --ds-sidebar-width: 232px;
+  --ds-rail-width: 68px;
+  --ds-tab-bar-height: 64px;
+  --ds-toolbar-height: 52px;
+
+  /* Brand */
+  --ds-color-brand: #ff8a00;
+}
+
+:root,
+.vkui--vkCom--light {
+  /* System colours */
+  --ds-color-accent: #007aff;
+  --ds-color-accent-hover: #006ae0;
+  --ds-color-accent-tint: rgb(0 122 255 / 12%);
+  --ds-color-positive: #34c759;
+  --ds-color-negative: #ff3b30;
+  --ds-color-warning: #ff9500;
+  --ds-color-info: #00c0e8;
+  --ds-color-purple: #af52de;
+  --ds-color-indigo: #5856d6;
+
+  /* Labels */
+  --ds-label: #000;
+  --ds-label-secondary: rgb(60 60 67 / 60%);
+  --ds-label-tertiary: rgb(60 60 67 / 30%);
+  --ds-label-on-accent: #fff;
+
+  /* Fills for controls in the content layer */
+  --ds-fill: rgb(120 120 128 / 20%);
+  --ds-fill-secondary: rgb(120 120 128 / 16%);
+  --ds-fill-tertiary: rgb(118 118 128 / 12%);
+  --ds-fill-quaternary: rgb(116 116 128 / 8%);
+  --ds-separator: rgb(60 60 67 / 16%);
+
+  /* Content layer: grouped backgrounds */
+  --ds-content-bg: #f2f2f7;
+  --ds-section-bg: #fff;
+  --ds-section-bg-raised: #fff;
+  --ds-section-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  --ds-section-shadow-hover: 0 8px 28px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 6%);
+
+  /* A faint ambient tint behind everything, for the glass to pick up colour from */
+  --ds-ambient-a: rgb(0 122 255 / 9%);
+  --ds-ambient-b: rgb(175 82 222 / 7%);
+  --ds-ambient-c: rgb(255 149 0 / 6%);
+
+  /* Liquid Glass: regular blurs and adjusts luminosity, clear is for media backgrounds */
+  --ds-glass-regular: rgb(255 255 255 / 62%);
+  --ds-glass-clear: rgb(255 255 255 / 18%);
+  --ds-glass-dimming: rgb(0 0 0 / 0%);
+  --ds-glass-brightness: 1.06;
+  --ds-glass-rim-light: rgb(255 255 255 / 100%);
+  --ds-glass-rim-mid: rgb(255 255 255 / 30%);
+  --ds-glass-rim-dark: rgb(255 255 255 / 6%);
+  --ds-glass-hairline: rgb(0 0 0 / 6%);
+  --ds-glass-specular:
+    inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 95%), inset -1.5px -1.5px 1px -1px rgb(255 255 255 / 55%),
+    inset 0 0 16px rgb(255 255 255 / 25%);
+  --ds-glass-shadow: 0 8px 32px rgb(0 0 0 / 10%), 0 1px 4px rgb(0 0 0 / 6%);
+
+  /* The selected item on glass: a lens of brighter glass */
+  --ds-glass-selection: rgb(255 255 255 / 72%);
+  --ds-glass-selection-shadow: 0 2px 10px rgb(0 0 0 / 10%), inset 0 1px 0 rgb(255 255 255 / 100%);
+
+  color-scheme: light;
+}
+
+.vkui--vkCom--dark {
+  --ds-color-accent: #0a84ff;
+  --ds-color-accent-hover: #409cff;
+  --ds-color-accent-tint: rgb(10 132 255 / 20%);
+  --ds-color-positive: #30d158;
+  --ds-color-negative: #ff453a;
+  --ds-color-warning: #ff9f0a;
+  --ds-color-info: #64d2ff;
+  --ds-color-purple: #bf5af2;
+  --ds-color-indigo: #5e5ce6;
+
+  --ds-label: #fff;
+  --ds-label-secondary: rgb(235 235 245 / 60%);
+  --ds-label-tertiary: rgb(235 235 245 / 30%);
+  --ds-label-on-accent: #fff;
+
+  --ds-fill: rgb(120 120 128 / 36%);
+  --ds-fill-secondary: rgb(120 120 128 / 32%);
+  --ds-fill-tertiary: rgb(118 118 128 / 24%);
+  --ds-fill-quaternary: rgb(118 118 128 / 18%);
+  --ds-separator: rgb(84 84 88 / 50%);
+
+  --ds-content-bg: #000;
+  --ds-section-bg: #1c1c1e;
+  --ds-section-bg-raised: #2c2c2e;
+  --ds-section-shadow: none;
+  --ds-section-shadow-hover: 0 8px 28px rgb(0 0 0 / 50%);
+
+  --ds-ambient-a: rgb(10 132 255 / 14%);
+  --ds-ambient-b: rgb(191 90 242 / 10%);
+  --ds-ambient-c: rgb(255 159 10 / 6%);
+
+  --ds-glass-regular: rgb(40 40 44 / 58%);
+  --ds-glass-clear: rgb(40 40 44 / 18%);
+  --ds-glass-brightness: 0.9;
+  --ds-glass-rim-light: rgb(255 255 255 / 40%);
+  --ds-glass-rim-mid: rgb(255 255 255 / 10%);
+  --ds-glass-rim-dark: rgb(255 255 255 / 3%);
+  --ds-glass-hairline: rgb(0 0 0 / 50%);
+  --ds-glass-specular:
+    inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 35%), inset -1.5px -1.5px 1px -1px rgb(255 255 255 / 15%),
+    inset 0 0 16px rgb(255 255 255 / 4%);
+  --ds-glass-shadow: 0 8px 32px rgb(0 0 0 / 45%), 0 1px 4px rgb(0 0 0 / 30%);
+
+  --ds-glass-selection: rgb(255 255 255 / 14%);
+  --ds-glass-selection-shadow: 0 2px 10px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 18%);
+
+  color-scheme: dark;
+}

@@ -84,12 +84,12 @@ export const GroupItem = observer(({ group }: GroupItemProps) => {
 
   return (
     <ListItem
-      extraSubtitle={`ID: ${group.id} - ${t('Owner')}: ${group.owner?.name}`}
+      extraSubtitle={`ID: ${group.id} · ${t('Owner')}: ${group.owner?.name}`}
       isNeedConfirmRemove={groupSettingsService.needConfirm}
       isRemoveDisabled={isRootGroup(group.privilege)}
       isSelected={groupSettingsService.isItemSelected(group.id)}
       modalDescription={t('Really delete this group')}
-      subtitle={`${t('Class')}: ${group.class} - ${t('Devices')}: ${group.devices?.length || 0} - ${t('Users')}: ${group.users?.length || 0}`}
+      subtitle={`${t('Class')}: ${group.class} · ${t('Devices')}: ${group.devices?.length || 0} · ${t('Users')}: ${group.users?.length || 0}`}
       title={<GroupName groupId={group.id} name={group.name} />}
       indicator={
         <ConditionalRender conditions={[group.state === 'pending']}>

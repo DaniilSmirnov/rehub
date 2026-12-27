@@ -66,7 +66,13 @@ export const LinkOpenerControl = observer(({ className }: { className?: string }
           className={styles.browserList}
           value={linkOpenerStore.currentBrowserId}
           options={device.browser.apps.map(({ id, type, name }) => ({
-            label: <Image alt={name} size={20} src={type && BROWSER_ICON_MAP[type]} title={type} noBorder />,
+            // The name beside the icon: two browsers of one family look the same otherwise
+            label: (
+              <span className={styles.browser}>
+                <Image alt='' size={20} src={type && BROWSER_ICON_MAP[type]} noBorder />
+                <span className={styles.browserName}>{name}</span>
+              </span>
+            ),
             value: id,
             ['aria-label']: name,
           }))}

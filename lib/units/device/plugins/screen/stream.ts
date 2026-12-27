@@ -13,6 +13,7 @@ import { settle } from '../../../../util/bluebird-v2.js'
 import FailCounter from '../../../../util/failcounter.js'
 import { NoGroupError } from '../../../../util/grouputil.js'
 import * as jwtutil from '../../../../util/jwtutil.js'
+import {createTokenLiveness} from '../../../../util/token-liveness.js'
 import lifecycle from '../../../../util/lifecycle.js'
 import logger from '../../../../util/logger.js'
 import RiskyStream from '../../../../util/riskystream.js'
@@ -639,6 +640,7 @@ export default syrup.serial()
                         }
                     })
                 }
+                const tokenIsLive = createTokenLiveness(options.storageUrl)
                 wss.on('connection', async function(ws, req) {
                     let id = uuidv4()
                     let pingTimer: string|number|NodeJS.Timeout|undefined
@@ -647,8 +649,9 @@ export default syrup.serial()
                     const token = ws.protocol.substring('access_token.'.length)
                     const user = !!token && jwtutil.decode(token, options.secret)
 
-                    if (!token || !user) {
-                        log.warn('WebSocket connection attempt without token from %s', req.socket.remoteAddress)
+                    // A deleted (revoked) access token must not keep opening the screen
+                    if (!token || !user || !await tokenIsLive(token, options.secret)) {
+                        log.warn('WebSocket connection attempt without a valid token from %s', req.socket.remoteAddress)
                         ws.send(JSON.stringify({
                             type: 'auth_error',
                             message: 'Authentication token required'

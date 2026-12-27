@@ -1,6 +1,5 @@
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
-import cn from 'classnames'
 
 import { ConditionalRender } from '@/components/lib/conditional-render'
 
@@ -23,17 +22,22 @@ export const DashboardTab = observer(() => {
 
   return (
     <div className={styles.dashboardTabContainer}>
-      <div className={cn(styles.dashboardTab, { [styles.silent]: deviceBySerialStore.session.silent })}>
-        <DeviceButtonsControl className={styles.deviceButtons} />
-        <RemoteDebugControl className={styles.remoteDebug} />
-        <AppUploadControl className={styles.appUpload} />
-        <LinkOpenerControl className={styles.linkOpener} />
-        <ConditionalRender conditions={[device?.platform == 'Android']}>
-          <ShellControl className={styles.shell} />
-        </ConditionalRender>
-        <ClipboardControl className={styles.clipboard} />
-        {/* https://developer.apple.com/forums/thread/706761?answerId=714896022#714896022 */}
-        {!deviceBySerialStore.session.silent && <DeviceBookingControl className={styles.deviceBooking} />}
+      <div className={styles.dashboardTab}>
+        {/* Two columns that each keep their own height, so one tall card leaves no hole beside it */}
+        <div className={styles.column}>
+          <DeviceButtonsControl className={styles.deviceButtons} />
+          <AppUploadControl className={styles.appUpload} />
+          <ClipboardControl className={styles.clipboard} />
+        </div>
+        <div className={styles.column}>
+          {/* https://developer.apple.com/forums/thread/706761?answerId=714896022#714896022 */}
+          {!deviceBySerialStore.session.silent && <DeviceBookingControl className={styles.deviceBooking} />}
+          <RemoteDebugControl className={styles.remoteDebug} />
+          <LinkOpenerControl className={styles.linkOpener} />
+          <ConditionalRender conditions={[device?.platform == 'Android']}>
+            <ShellControl className={styles.shell} />
+          </ConditionalRender>
+        </div>
       </div>
     </div>
   )

@@ -1,10 +1,52 @@
-.split {
-  overflow: hidden auto;
-  display: flex;
-  height: 100%;
+/*
+ * On a wide screen the control page is a window of its own: it fills the viewport under the banner,
+ * the stage stays put and only the controls beside it scroll
+ */
+@media (width > 767px) {
+  :global(.pageWrapper):has(> .split) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100dvh;
+  }
 
+  .split {
+    flex: 1;
+    min-height: 0;
+
+    > * {
+      height: 100%;
+    }
+
+    > :last-child {
+      overflow: auto;
+    }
+  }
+}
+
+.split {
+  overflow: hidden;
+  display: flex;
+
+  /* The resize handle: a small pill between the two panes instead of a full-height line */
   :global(.gutter) {
-    background: var(--vkui--color_separator_primary);
+    position: relative;
+    background: transparent;
+
+    &::after {
+      content: '';
+
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      translate: -50% -50%;
+
+      width: 4px;
+      height: 44px;
+
+      background: var(--vkui--color_icon_tertiary);
+      border-radius: var(--ds-radius-pill);
+    }
   }
 
   :global(.gutter-horizontal) {
@@ -15,6 +57,7 @@
 /* A phone has no room for two panes side by side: the screen goes on top of the controls */
 @media (width <= 767px) {
   .split {
+    overflow: visible;
     flex-direction: column;
 
     > * {
@@ -24,7 +67,9 @@
 
     > :first-child {
       flex: none;
-      height: calc(100dvh - var(--vkui_internal--panel_header_height));
+
+      /* Room left for the banner and the tab bar, so the system buttons are never under the bar */
+      height: calc(100dvh - var(--ds-tab-bar-height) - 4 * var(--ds-edge-gap) - 56px);
     }
 
     :global(.gutter) {

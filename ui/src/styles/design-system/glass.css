@@ -1,0 +1,119 @@
+/*
+ * Liquid Glass: the material of the navigation layer only (sidebar, tab bar, toolbars, menus, popovers, sheets).
+ * Global utility classes, because VKUI components take a className, not a CSS module.
+ * The React wrapper is components/lib/glass-surface, which composes these same classes.
+ *
+ *   dsGlass             the regular variant: blurs and lifts what is behind it, for anything with text
+ *   dsGlassClear        the clear variant: only over media, such as a device screen
+ *   dsGlassPill         fully rounded ends: tab bar, toolbar groups
+ *   dsGlassSelection    the selected item on glass: a brighter lens under it
+ *   dsScrollEdge        the scroll edge effect under a sticky bar: content fades and blurs beneath it
+ *
+ * Rules: never on content, never glass on glass, sparingly.
+ */
+
+:where(.dsGlass, .dsGlassClear) {
+  isolation: isolate;
+  position: relative;
+  border-radius: var(--ds-radius-sheet);
+}
+
+.dsGlass,
+.dsGlassClear {
+  background: var(--ds-glass-regular);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate)) brightness(var(--ds-glass-brightness));
+  box-shadow:
+    var(--ds-glass-specular),
+    0 0 0 0.5px var(--ds-glass-hairline),
+    var(--ds-glass-shadow);
+}
+
+.dsGlassClear {
+  background: var(--ds-glass-clear);
+  backdrop-filter: blur(6px) saturate(var(--ds-glass-saturate));
+}
+
+/* The rim: light catches the edge of the sheet at the top left and bottom right */
+.dsGlass::after,
+.dsGlassClear::after {
+  pointer-events: none;
+  content: '';
+
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+
+  padding: 1px;
+
+  background: linear-gradient(
+    135deg,
+    var(--ds-glass-rim-light) 0%,
+    var(--ds-glass-rim-mid) 22%,
+    var(--ds-glass-rim-dark) 50%,
+    var(--ds-glass-rim-mid) 78%,
+    var(--ds-glass-rim-light) 100%
+  );
+  border-radius: inherit;
+
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dsGlassPill {
+  border-radius: var(--ds-radius-pill);
+}
+
+.dsGlassSelection {
+  background: var(--ds-glass-selection);
+  box-shadow: var(--ds-glass-selection-shadow);
+}
+
+/* Pairs with a sticky bar: a band above the content that fades it out as it scrolls under the bar */
+.dsScrollEdge {
+  position: relative;
+
+  &::before {
+    pointer-events: none;
+    content: '';
+
+    position: absolute;
+    z-index: -1;
+    inset: calc(-1 * var(--ds-edge-gap)) calc(-1 * var(--ds-edge-gap)) -18px;
+
+    background: linear-gradient(to bottom, var(--ds-content-bg) 35%, transparent);
+    backdrop-filter: blur(6px);
+
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  }
+}
+
+/* Without backdrop-filter, or for a person who asked for less transparency or more contrast: solid bars */
+@supports not (backdrop-filter: blur(1px)) {
+  .dsGlass,
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dsGlass,
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
+    backdrop-filter: none;
+  }
+
+  .dsScrollEdge::before {
+    background: var(--ds-content-bg);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .dsGlass,
+  .dsGlassClear {
+    background: var(--ds-section-bg-raised);
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--ds-label-secondary);
+  }
+}

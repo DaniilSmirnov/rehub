@@ -112,6 +112,9 @@ spec:
         args:
         - stf
         - auth-mock
+        # Anyone past this basic auth (BASIC_AUTH_USERNAME / BASIC_AUTH_PASSWORD in
+        # rehub-secrets) signs in as any user: see doc/deployment/kubernetes.md
+        - --use-basic-auth
         - --port
         - '3000'
         - --app-url

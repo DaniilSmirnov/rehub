@@ -102,7 +102,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf app --port 3000 --auth-url https://${STF_DOMAIN}:${STF_PORT}/${AUTH_URL} --websocket-url https://${STF_DOMAIN}:${STF_PORT}/ --secret=${STF_SECRET}
+        command: stf app --port 3000 --auth-url https://${STF_DOMAIN}:${STF_PORT}/${AUTH_URL} --websocket-url https://${STF_DOMAIN}:${STF_PORT}/ --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -117,9 +117,13 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        # auth-mock signs in anyone with any e-mail: fine to try rehub, not for real users.
-        # Replace it with auth-oauth2, auth-openid, auth-saml2 or auth-ldap (see doc/Auth.md).
-        command: stf auth-mock --port 3000 --app-url https://${STF_DOMAIN}:${STF_PORT} --secret=${STF_SECRET}
+            # auth-mock lets whoever passes this basic auth sign in as any user, admins included
+            BASIC_AUTH_USERNAME: ${MOCK_LOGIN_USERNAME:?Set MOCK_LOGIN_USERNAME in scripts/variables.env}
+            BASIC_AUTH_PASSWORD: ${MOCK_LOGIN_PASSWORD:?Set MOCK_LOGIN_PASSWORD in scripts/variables.env}
+        # auth-mock signs in anyone with any e-mail: fine to try rehub, not for real users, so here
+        # it sits behind a basic auth password. Replace it with auth-oauth2, auth-openid,
+        # auth-saml2 or auth-ldap (see doc/Auth.md).
+        command: stf auth-mock --use-basic-auth --port 3000 --app-url https://${STF_DOMAIN}:${STF_PORT} --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -151,7 +155,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf storage-plugin-apk --port 3000 --storage-url http://devicehub-storage-temp:3000/ --secret=${STF_SECRET}
+        command: stf storage-plugin-apk --port 3000 --storage-url http://devicehub-storage-temp:3000/ --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -166,7 +170,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf storage-plugin-image --port 3000 --storage-url http://devicehub-storage-temp:3000/ --secret=${STF_SECRET}
+        command: stf storage-plugin-image --port 3000 --storage-url http://devicehub-storage-temp:3000/ --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -181,7 +185,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf storage-temp --port 3000 --save-dir /tmp --secret=${STF_SECRET}
+        command: stf storage-temp --port 3000 --save-dir /tmp --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -213,7 +217,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf websocket --port 3000 --storage-url http://devicehub-storage-temp:3000/ --connect-proxy tcp://devicehub-proxy:7110 --secret=${STF_SECRET}
+        command: stf websocket --port 3000 --storage-url http://devicehub-storage-temp:3000/ --connect-proxy tcp://devicehub-proxy:7110 --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -228,7 +232,7 @@ services:
             - scripts/variables.env
         environment:
             ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET in scripts/variables.env}
-        command: stf api --port 3000 --connect-proxy tcp://devicehub-proxy:7110 --secret=${STF_SECRET}
+        command: stf api --port 3000 --connect-proxy tcp://devicehub-proxy:7110 --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         depends_on:
             devicehub-migrate:
                 condition: service_completed_successfully
@@ -251,7 +255,7 @@ services:
             adbd:
                 condition: service_healthy
         restart: unless-stopped
-        command: stf provider --name devicehub-provider --adb-host adbd --no-cleanup --connect-processor tcp://devicehub-processor:7160 --storage-url http://devicehub-storage-plugin-apk:3000/ --public-ip ${STF_DOMAIN} --min-port=12010 --max-port=12100 --heartbeat-interval 10000 --screen-ws-url-pattern "wss://${STF_DOMAIN}:${STF_PORT}/d/devicehub-provider/<%= publicPort %>/" --secret=${STF_SECRET}
+        command: stf provider --name devicehub-provider --adb-host adbd --no-cleanup --connect-processor tcp://devicehub-processor:7160 --storage-url http://devicehub-storage-plugin-apk:3000/ --public-ip ${STF_DOMAIN} --min-port=12010 --max-port=12100 --heartbeat-interval 10000 --screen-ws-url-pattern "wss://${STF_DOMAIN}:${STF_PORT}/d/devicehub-provider/<%= publicPort %>/" --secret=${STF_SECRET:?Set STF_SECRET in scripts/variables.env}
         networks:
             devicehub:
     devicehub-ssl:

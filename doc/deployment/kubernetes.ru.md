@@ -113,18 +113,23 @@ sed -i 's/newTag: develop/newTag: v1.6.0/' kustomization.yaml
 
 ## 3. Секреты
 
-Создайте namespace и Secret `rehub-secrets` с двумя ключами. Каждый генерируется один раз; тот же
+Создайте namespace и Secret `rehub-secrets` с этими ключами. Каждый генерируется один раз; тот же
 `ZMQ_SECRET` нужно отдать провайдерам вне кластера.
 
 ```bash
 kubectl apply -f namespace.yaml
 kubectl -n rehub create secret generic rehub-secrets \
     --from-literal=STF_SECRET="$(openssl rand -hex 32)" \
-    --from-literal=ZMQ_SECRET="$(openssl rand -hex 32)"
+    --from-literal=ZMQ_SECRET="$(openssl rand -hex 32)" \
+    --from-literal=BASIC_AUTH_USERNAME=rehub \
+    --from-literal=BASIC_AUTH_PASSWORD="$(openssl rand -hex 16)"
 ```
 
 - `STF_SECRET` подписывает токены входа. Кто его знает, может войти под любым пользователем.
 - `ZMQ_SECRET` шифрует шину между юнитами и провайдерами (CURVE).
+- `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD` закрывают mock-вход по умолчанию, который пускает
+  любого под любым пользователем. Браузер спросит их до страницы входа. Не нужны, когда
+  `rehub-auth` работает с настоящим способом входа.
 
 Сохраните копию в надёжном месте (менеджер паролей, Vault, SOPS). Если секреты у вас управляются
 через External Secrets или Sealed Secrets, создайте Secret с тем же именем и ключами.
