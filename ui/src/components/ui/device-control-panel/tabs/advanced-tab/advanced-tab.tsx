@@ -1,4 +1,3 @@
-import { Flex } from '@vkontakte/vkui'
 import { useInjection } from 'inversify-react'
 import { observer } from 'mobx-react-lite'
 
@@ -16,11 +15,11 @@ export const AdvancedTab = observer(() => {
   const { data: device } = deviceBySerialStore.deviceQueryResult()
 
   return (
-    <Flex align='start' className={styles.advancedTab} gap='l' justify='space-between'>
-      <MaintenanceControl className={styles.controlCard} />
+    <div className={styles.advancedTab}>
+      <MaintenanceControl />
       <ConditionalRender conditions={[device?.platform === 'Android']}>
-        <EnvironmentControl className={styles.controlCard} />
+        <EnvironmentControl />
       </ConditionalRender>
-    </Flex>
+    </div>
   )
 })
