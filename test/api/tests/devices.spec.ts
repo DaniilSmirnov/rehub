@@ -53,6 +53,47 @@ test.describe('GET /devices @smoke', () => {
     })
 })
 
+test.describe('GET /devices filters @smoke', () => {
+    const serialsOf = (body: {devices: {serial?: string}[]}) => body.devices.map(device => device.serial).sort()
+
+    test('returns only the asked serials', async({admin, devicesSerial}) => {
+        const [first, second] = devicesSerial
+        const one = expectSuccess(await admin.GET('/devices', {params: {query: {serial: first, fields: 'serial'}}}),
+            200, 'Devices Information')
+        expect(serialsOf(one)).toEqual([first])
+        const two = expectSuccess(await admin.GET('/devices', {params: {query: {serial: `${first},${second},unknown`}}}))
+        expect(serialsOf(two)).toEqual([first, second].sort())
+        two.devices.forEach(expectFakeDevice)
+    })
+
+    test('filters by presence, readiness and owner', async({admin, devicesSerial}) => {
+        // The fake devices are present, ready and free
+        const query = {serial: devicesSerial.join(','), fields: 'serial'}
+        const free = expectSuccess(await admin.GET('/devices', {params: {query: {...query, present: true, ready: true, owner: 'none'}}}))
+        expect(serialsOf(free)).toEqual(devicesSerial)
+        for (const filter of [{present: false}, {ready: false}, {owner: 'me'}, {owner: 'nobody@example.com'}]) {
+            const body = expectSuccess(await admin.GET('/devices', {params: {query: {...query, ...filter}}}))
+            expect(body.devices, JSON.stringify(filter)).toEqual([])
+        }
+    })
+
+    test('filters by group, within each target', async({admin, devicesSerial, commonGroupId}) => {
+        for (const target of TARGETS) {
+            const body = expectSuccess(await admin.GET('/devices', {params: {query: {target, group: commonGroupId, fields: 'serial'}}}))
+            expect(serialsOf(body), String(target)).toEqual(expect.arrayContaining(devicesSerial))
+        }
+        const none = expectSuccess(await admin.GET('/devices', {params: {query: {group: 'no-such-group', fields: 'serial'}}}))
+        expect(none.devices).toEqual([])
+    })
+
+    test('refuses a bad filter @regression', async({admin}) => {
+        expectFailure(await admin.GET('/devices', {params: {query: {serial: ','}}}), 400, 'Invalid serial')
+        expectFailure(await admin.GET('/devices', {params: {query: {owner: ' '}}}), 400, 'Invalid owner')
+        expectValidationError(await admin.GET('/devices', {params: {query: {group: ''}}}),
+            'group', 'must NOT have fewer than 1 characters')
+    })
+})
+
 test.describe('GET /devices/{serial} @smoke', () => {
     test('returns a device', async({admin, firstDeviceSerial}) => {
         const body = expectSuccess(await admin.GET('/devices/{serial}', {params: {path: {serial: firstDeviceSerial}}}),

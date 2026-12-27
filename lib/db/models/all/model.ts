@@ -940,30 +940,34 @@ function findDevice(condition: import('mongodb').Filter<DeviceDocument>, fields?
 }
 
 // dbapi.loadDevices = function(groups) {
-export const loadDevices = function(groups?: string[], fields?: Record<string, number> | null) {
+/** ANDs the optional filter of a device list request into the condition of a loader. */
+const withFilter = (condition: import('mongodb').Filter<DeviceDocument>, filter?: import('mongodb').Filter<DeviceDocument> | null) =>
+    filter && Object.keys(filter).length ? {$and: [condition, filter]} : condition
+
+export const loadDevices = function(groups?: string[], fields?: Record<string, number> | null, filter?: import('mongodb').Filter<DeviceDocument> | null) {
     if (groups && groups.length > 0) {
-        return findDevice({'group.id': {$in: groups}}, fields)
+        return findDevice(withFilter({'group.id': {$in: groups}}, filter), fields)
     }
     else {
-        return findDevice({}, fields)
+        return findDevice(withFilter({}, filter), fields)
     }
 }
 
 // dbapi.loadDevicesByOrigin = function(groups) {
-export const loadDevicesByOrigin = function(groups: string[], fields?: Record<string, number> | null) {
-    return findDevice({'group.origin': {$in: groups}}, fields)
+export const loadDevicesByOrigin = function(groups: string[], fields?: Record<string, number> | null, filter?: import('mongodb').Filter<DeviceDocument> | null) {
+    return findDevice(withFilter({'group.origin': {$in: groups}}, filter), fields)
 }
 
 // dbapi.loadBookableDevices = function(groups) {
-export const loadBookableDevices = function(groups: string[], fields?: Record<string, number> | null) {
-    return findDevice({
+export const loadBookableDevices = function(groups: string[], fields?: Record<string, number> | null, filter?: import('mongodb').Filter<DeviceDocument> | null) {
+    return findDevice(withFilter({
         $and: [
             {'group.origin': {$in: groups}},
             {present: {$eq: true}},
             {ready: {$eq: true}},
             {owner: {$eq: null}}
         ]
-    }, fields)
+    }, filter), fields)
 }
 
 /** The $match of free bookable devices in the given origin groups that pass the filters. */
@@ -1031,11 +1035,11 @@ export const loadBookableDevicesWithFiltersLock = function(groups: string[], fil
 }
 
 // dbapi.loadStandardDevices = function(groups) {
-export const loadStandardDevices = function(groups: string[], fields?: Record<string, number> | null) {
-    return findDevice({
+export const loadStandardDevices = function(groups: string[], fields?: Record<string, number> | null, filter?: import('mongodb').Filter<DeviceDocument> | null) {
+    return findDevice(withFilter({
         'group.class': apiutil.STANDARD,
         'group.id': {$in: groups}
-    }, fields)
+    }, filter), fields)
 }
 
 // dbapi.loadDevice = function(groups, serial) {

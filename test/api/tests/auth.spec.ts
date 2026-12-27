@@ -95,7 +95,7 @@ test.describe('Token scopes', () => {
             params: {query: {title: randomString(), scope: 'devices'}},
         }), 201)
         const devices = clientFor(created.token!.jwt!)
-        expectSuccess(await devices.GET('/devices'), 200, 'Devices Information')
+        expectSuccess(await devices.GET('/devices', {params: {query: {fields: 'serial'}}}), 200, 'Devices Information')
         expectSuccess(await devices.GET('/user'))
         expectRejected(await devices.GET('/users'), 403,
             'Forbidden: the token scope "devices" does not allow this operation')
