@@ -18,7 +18,7 @@ RUN npm ci --python="/usr/bin/python3" --loglevel http && \
 
 # -------- GO AGENT --------
 # rehub-agent, the Go provider (doc/go-agent.md); ZeroMQ CURVE needs libzmq (cgo)
-FROM --platform=linux/amd64 golang:1.26-bookworm AS go-builder
+FROM --platform=linux/amd64 golang:1.27-bookworm AS go-builder
 
 RUN apt-get update && apt-get install -y libzmq3-dev && rm -rf /var/lib/apt/lists/*
 
