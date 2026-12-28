@@ -2,7 +2,7 @@
 
 ## Overview
 
-The rehub API is a REST API (`/api/v1`) to find, take and release devices, run autotests, manage groups, teams and users, and read usage statistics and the audit log. It is described by an OpenAPI (Swagger) spec, [`lib/units/api/swagger/api_v1.yaml`](../lib/units/api/swagger/api_v1.yaml), which every instance also serves at `/api/v1/swagger.json`; any OpenAPI generator can make a client from it in your language.
+The rehub API is a REST API (`/api/v1`) to find, take and release devices, run autotests, manage groups, teams and users, and read usage statistics and the audit log. It is described by an OpenAPI (Swagger) spec, [`lib/units/api/swagger/api_v1.yaml`](../lib/units/api/swagger/api_v1.yaml), which every instance also serves at `/api/v1/swagger.json`. Ready-made Python (`rehub-client`) and TypeScript (`@daniilsmirnov/rehub-client`) clients are generated from it and published with every release: see [clients/README.md](../clients/README.md). For other languages any OpenAPI generator makes a client from the spec.
 
 ## Swagger documentation
 

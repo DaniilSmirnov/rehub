@@ -109,7 +109,7 @@ Linux-хосте в [ios-linux.md](doc/ios-docs/ios-linux.md) (оба на ан�
 ### Автоматизация
 - **API автотестов**: CI-прогон захватывает устройства и освобождает их в конце; с `wait` он встаёт в очередь за свободными устройствами вместо ошибки ([HowToUseForAutotests.ru.md](doc/howto/HowToUseForAutotests.ru.md)).
 - **Appium hub**: WebDriver-эндпоинт, который подбирает устройство по capabilities и освобождает его в конце сессии ([APPIUM_HUB.md](doc/APPIUM_HUB.md)).
-- **REST API** со спецификацией OpenAPI ([API.md](doc/API.md)) и токены доступа с правами.
+- **REST API** со спецификацией OpenAPI ([API.md](doc/API.md)), токены доступа с правами и готовые [клиенты для Python и TypeScript](clients/README.md).
 
 ### Администрирование
 - **Журнал аудита**: кто что сделал: захват и освобождение устройства, shell, установка, файлы, сеть, админские действия ([AUDIT.md](doc/AUDIT.md)).
