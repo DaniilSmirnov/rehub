@@ -1,120 +1,103 @@
-# Использование DeviceHub API для запуска автотестов
+# API rehub для автотестов
 
-DeviceHub предоставляет специализированное API для автотестов, которое позволяет захватывать устройства для тестовых прогонов и освобождать их после завершения .
+В rehub есть API для автотестов: прогон захватывает устройства, работает с ними и освобождает их
+в конце. Для Appium-тестов есть ещё [Appium hub](../APPIUM_HUB.md), он сам захватывает и
+освобождает устройства.
 
-## Основные API endpoints для автотестов
+## Авторизация
 
-### 1. Захват устройств для автотестов
+Каждому запросу нужен токен доступа. Создайте его в интерфейсе в разделе **Настройки → Ключи**.
+Для прогонов хватает права **Только устройства**, с правом **Только чтение** захватить
+устройства нельзя. Токен передаётся в заголовке `Authorization`:
 
-Используйте endpoint `GET /api/v1/autotests` для создания группы устройств для тестового прогона:
+```bash
+curl -H "Authorization: Bearer $REHUB_TOKEN" "https://rehub.example.com/api/v1/user"
+```
 
-**Параметры запроса:**
-- `amount` - количество устройств (обязательный)
-- `timeout` - таймаут в секундах (обязательный, максимум 3 часа)
-- `run` - идентификатор тестового прогона (обязательный)
-- `need_amount` - строгое соответствие количества устройств
-- `wait` - если свободных устройств не хватает, ждать их до стольких секунд (максимум 3600), а не
-  сразу отвечать `409`. Ожидающие прогоны обслуживаются по очереди прихода; прогон, под фильтры
-  которого нет ни одного свободного устройства, не задерживает следующих. Очередь видно в
-  `GET /api/v1/autotests/queue`. Пока прогон ждёт, соединение остаётся открытым, поэтому таймаут
+## 1. Захват устройств
+
+`GET /api/v1/autotests` создаёт группу для прогона и кладёт в неё свободные устройства.
+
+**Параметры:**
+- `amount`: сколько устройств нужно (обязательный)
+- `timeout`: сколько живёт группа, в секундах (обязательный, не больше 3 часов)
+- `run`: имя прогона (обязательный), его видно в интерфейсе и в журнале аудита
+- `need_amount`: `true`, чтобы получить ошибку, если свободно меньше `amount` устройств
+- `runUrl`: ссылка на CI-джобу, её видно рядом с прогоном
+- `wait`: если свободных устройств не хватает, ждать до стольких секунд (не больше 3600), а не
+  сразу получать `409`. Ожидающие прогоны обслуживаются по очереди; прогон, под фильтры которого
+  нет свободных устройств, не задерживает следующие. Кто ждёт, показывает
+  `GET /api/v1/autotests/queue`. Соединение висит открытым, пока прогон ждёт, поэтому таймаут
   HTTP-клиента должен быть больше `wait`.
 
 **Фильтры устройств:**
-- `abi` - архитектура процессора
-- `model` - модель устройства
-- `type` - тип устройства
-- `sdk` - уровень SDK
-- `version` - версия Android
+- `abi`: архитектура процессора
+- `model`: модель
+- `type`: `android` или `ios`
+- `sdk`: уровень Android SDK
+- `version`: версия ОС
 
-### 2. Освобождение устройств
-
-Используйте endpoint `DELETE /api/v1/autotests?group=<id группы>` для освобождения группы устройств после завершения тестов. ID группы возвращается в ответе на запрос захвата.
-
-## Пример использования Python клиента
-
-### Создание группы автотестов
-
-```python  
-from devicehub_client.api.autotests import capture_devices  
-  
-response = capture_devices.sync_detailed(  
-    client=api_client,  
-    timeout=600,  
-    amount=2,  
-    need_amount=True,  
-    abi='armeabi-v7a',  
-    run='Test-run-example',  
-    sdk=UNSET,   
-    model=UNSET,  
-    type=UNSET,  
-    version=UNSET  
-)  
+```bash
+curl -H "Authorization: Bearer $REHUB_TOKEN" \
+  "https://rehub.example.com/api/v1/autotests?amount=2&timeout=600&run=nightly-123&need_amount=true&type=android&wait=300"
 ```
 
-### Извлечение данных из ответа
+В ответе приходит группа:
 
-После успешного создания группы вы получите объект `AutoTestResponse` с полями:
+- `success`, `description`: результат запроса
+- `group.id`: группа прогона, она нужна, чтобы освободить устройства
+- `group.devices`: захваченные устройства
 
-- `success` - статус операции
-- `description` - описание результата
-- `group` - объект группы с устройствами
-- `group.id` - идентификатор группы
-- `group.devices` - список захваченных устройств
+У Android-устройства `remoteConnectUrl` это адрес для `adb connect`, у iOS это URL
+WebDriverAgent для Appium.
 
-В случае с android самое нужное поле - `remoteConnectUrl`, которое содержит адрес для подключения по adb
-Также, это поле для iOS содержит ссылку для подключения к Appium WDA
+## 2. Освобождение устройств
 
-### Освобождение устройств
+`DELETE /api/v1/autotests?group=<id группы>` освобождает устройства в конце прогона. Если прогон
+упал, группа всё равно закончится через `timeout`.
 
-```python  
-from devicehub_client.api.autotests import free_devices  
-  
-response = free_devices.sync_detailed(  
-    client=api_client,   
-    group=autotests_group_id  
-)  
+```bash
+curl -X DELETE -H "Authorization: Bearer $REHUB_TOKEN" \
+  "https://rehub.example.com/api/v1/autotests?group=$GROUP_ID"
 ```
 
-## Генерация клиента из Swagger схемы
+## Пример на Python
 
-DeviceHub использует OpenAPI/Swagger для документирования API. Swagger документация доступна по адресу `/api/v1/swagger.json`.
+```python
+import requests
 
-### Автоматическая генерация клиента
+BASE = "https://rehub.example.com/api/v1"
+session = requests.Session()
+session.headers["Authorization"] = f"Bearer {token}"
 
-Вы можете сгенерировать клиент для любого языка программирования используя Swagger Codegen :
-
-```bash  
-# Для Python  [header-1](#header-1)
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l python -o ./devicehub-client  
-  
-# Для Java  [header-2](#header-2)
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l java -o ./devicehub-client  
-  
-# Для JavaScript  [header-3](#header-3)
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l javascript -o ./devicehub-client  
-```  
-
-### Использование готового Python клиента
-
-В репозитории уже есть готовый Python клиент:
-
-```python  
-from devicehub_client import AuthenticatedClient  
-  
-client = AuthenticatedClient(  
-    base_url="https://your-devicehub.com/api/v1",   
-    token="your-access-token"  
-)  
+run = session.get(f"{BASE}/autotests", params={
+    "amount": 2, "timeout": 600, "run": "nightly-123",
+    "need_amount": "true", "abi": "arm64-v8a", "wait": 300,
+}, timeout=330).json()
+group_id = run["group"]["id"]
+try:
+    for device in run["group"]["devices"]:
+        print(device["serial"], device["remoteConnectUrl"])
+        # adb connect <remoteConnectUrl>, запуск тестов ...
+finally:
+    session.delete(f"{BASE}/autotests", params={"group": group_id})
 ```
 
-## Аутентификация
+## Генерация клиента
 
-Для использования API необходим access token, который можно сгенерировать в UI DeviceHub в разделе Settings → Keys. Токен передается в заголовке Authorization:
+API описано спецификацией OpenAPI: она отдаётся по `/api/v1/swagger.json` и лежит в репозитории
+в `lib/units/api/swagger/api_v1.yaml`. Клиент на любом языке делает любой OpenAPI-генератор,
+например:
 
-```bash  
-curl -H "Authorization: Bearer YOUR-TOKEN-HERE" "https://devicehub.example.com/api/v1/autotests?amount=2&timeout=600&run=my-run&need_amount=true"
+```bash
+npx @openapitools/openapi-generator-cli generate \
+  -i https://rehub.example.com/api/v1/swagger.json -g python -o ./rehub-client
 ```
+
+TypeScript-клиент, на котором написаны API-тесты репозитория, лежит в `test/api/generated`.
+Полный список эндпоинтов в [API.md](../API.md).
 
 ## Ограничения
 
-Система автотестов в DeviceHub построена поверх обычной системы групп устройств, но предоставляет упрощенный API специально для CI/CD пайплайнов. Для обычных пользователей действует ограничение в 2 устройства одновременно.
+API автотестов работает поверх обычных групп устройств. Обычный пользователь захватывает не
+больше 2 устройств за прогон, у администраторов такого ограничения нет.
