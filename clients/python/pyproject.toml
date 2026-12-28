@@ -19,6 +19,10 @@ dependencies = [
 Homepage = "https://github.com/DaniilSmirnov/rehub"
 Documentation = "https://github.com/DaniilSmirnov/rehub/blob/develop/doc/API.md"
 
+# rehub_client/ is generated and git-ignored: build it anyway
+[tool.hatch.build]
+ignore-vcs = true
+
 [tool.hatch.build.targets.wheel]
 packages = ["rehub_client"]
 
