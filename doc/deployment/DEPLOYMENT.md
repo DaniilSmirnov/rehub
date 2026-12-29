@@ -7,8 +7,8 @@ guides are:
 
 - [Docker Compose](docker.md): one host, or one central host plus device hosts.
 - [Kubernetes](kubernetes.md): a cluster, with the devices plugged into some of its nodes.
-- [systemd units](systemd.md): the old way, kept for existing installations only
-  ([moving from systemd to Compose](systemd-to-docker.md)).
+- [Moving from systemd units](systemd-to-docker.md): the old openSTF units no longer work with
+  rehub; this maps each of them to its Compose service.
 
 ## Which way to choose
 

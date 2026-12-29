@@ -1,4 +1,4 @@
-# Adding an iOS device to DeviceHub
+# Adding an iOS device to rehub
 
 Use ios-provider unit to add a provider that will track and manage port forwarding to the device.
 
@@ -15,18 +15,21 @@ For an example of running a single iOS device worker by hand, see [lib/cli/ios-d
 
 ## Usage
 
-First start [WebDriverAgent](./../WebDriverAgent/)
-Then run
+Then run, with the rest of rehub already up (`stf local` or Docker Compose):
 
 ```bash
 stf ios-provider \
-    --connect-sub tcp://127.0.0.1:7114 \
-    --connect-push tcp://127.0.0.1:7116 \
+    --provider localworker \
+    --connect-processor tcp://127.0.0.1:7160 \
     --screen-ws-url-pattern 'ws://localhost:<%= publicPort %>' \
     --public-ip localhost \
-    --provider localworker \
     --storage-url http://localhost:7100/
 ```
+
+Use the same `ZMQ_SECRET` as the rest of the installation. On Linux, or to drive iPhones without
+Xcode, add `--ios-backend go-ios`: see [ios-linux.md](ios-linux.md). The Go `rehub-agent ios`
+takes the same flags ([go-agent.md](../go-agent.md)).
+
 Also you can use ESP32 Implementation described in [this document](esp32.md)
 
 ## Determine the device name:
@@ -39,5 +42,5 @@ A [fork](https://github.com/irdkwmnsb/node-usbmux) of node-usbmux is used to for
 
 ## Simulator E2E tests (macOS)
 
-Run `npm run test:e2e:ios` from the repository root to build ReHub and test it
+Run `npm run test:e2e:ios` from the repository root to build rehub and test it
 against a dedicated iOS Simulator. See [prerequisites, scenarios and configuration](../../test/e2e/ios/README.md).
