@@ -137,7 +137,7 @@ How the units connect is described in [doc/units.md](doc/units.md), what each on
 
 ## Development
 
-You need Node.js 22.18 or newer (CI and the Dockerfile use Node.js 22) with npm 10, Python with
+You need Node.js 22.22.2 or newer (CI and the Dockerfile use Node.js 22) with npm 10, Python with
 setuptools (for a native npm dependency) and, for the Go agent, Go.
 
 ```bash

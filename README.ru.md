@@ -137,7 +137,7 @@ SSRF, Content Security Policy и усилил авторизацию. Мы ра�
 
 ## Разработка
 
-Нужны Node.js 22.18 или новее (в CI и Dockerfile используется Node.js 22) с npm 10, Python с
+Нужны Node.js 22.22.2 или новее (в CI и Dockerfile используется Node.js 22) с npm 10, Python с
 setuptools (нужен одной из npm-зависимостей) и Go для Go-агента.
 
 ```bash
