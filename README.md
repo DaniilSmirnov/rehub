@@ -109,7 +109,7 @@ Building, every flag, running next to `stf local` and what is not ported yet: [d
 ### Automation
 - **Autotest API**: a CI run captures devices and releases them when it is done; with `wait` it queues for free devices instead of failing ([HowToUseForAutotests.md](doc/howto/HowToUseForAutotests.md)).
 - **Appium hub**: a WebDriver endpoint that picks a device by capabilities and releases it when the session ends ([APPIUM_HUB.md](doc/APPIUM_HUB.md)).
-- **REST API** with an OpenAPI spec ([API.md](doc/API.md)), and access tokens with scopes.
+- **REST API** with an OpenAPI spec ([API.md](doc/API.md)), access tokens with scopes, and ready-made [Python and TypeScript clients](clients/README.md).
 
 ### Administration
 - **Audit log** of who did what: taking and releasing devices, shell, installs, files, network, admin actions ([AUDIT.md](doc/AUDIT.md)).

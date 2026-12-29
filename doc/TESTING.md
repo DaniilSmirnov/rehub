@@ -10,6 +10,7 @@ rehub has unit tests, API tests and end-to-end tests.
 | Type check and lint of the backend | `npm run typecheck`, `npm run lint` |
 | UI (`ui/src`) | `npm run test:unit` and `npm run lint:check` in `ui/` |
 | Go agent (`go/`) | `go test ./...` in `go/` |
+| API clients (`clients/`) | see [clients/README.md](../clients/README.md#building-locally) |
 
 `ui/src/locales.test.ts` fails when a translation key used in the code is missing from any of
 the locales in `ui/public/locales`, so add new keys to all of them.

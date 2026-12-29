@@ -83,19 +83,41 @@ finally:
     session.delete(f"{BASE}/autotests", params={"group": group_id})
 ```
 
-## Generating a client
+## Ready-made clients
 
-The API is described by an OpenAPI spec, served at `/api/v1/swagger.json` and kept in the repo
-at `lib/units/api/swagger/api_v1.yaml`. Any OpenAPI generator makes a client from it, for
-example:
+rehub publishes a Python and a TypeScript client generated from the spec with every release
+([how to install them](../../clients/README.md)):
+
+```python
+from rehub_client import AuthenticatedClient
+from rehub_client.api.autotests import capture_devices, free_devices
+
+client = AuthenticatedClient(base_url="https://rehub.example.com/api/v1", token=token)
+with client:
+    run = capture_devices.sync(client=client, amount=2, timeout=600, run="nightly-123", wait=300)
+    try:
+        for device in run.group.devices:
+            print(device.serial, device.remote_connect_url)
+    finally:
+        free_devices.sync(client=client, group=run.group.id)
+```
+
+```ts
+import {createRehubClient} from '@daniilsmirnov/rehub-client'
+
+const rehub = createRehubClient({url: 'https://rehub.example.com', token})
+const {data: run} = await rehub.GET('/autotests', {params: {query: {amount: 2, timeout: 600, run: 'nightly-123'}}})
+```
+
+For another language, any OpenAPI generator makes a client from the spec, served at
+`/api/v1/swagger.json` and kept in the repo at `lib/units/api/swagger/api_v1.yaml`:
 
 ```bash
 npx @openapitools/openapi-generator-cli generate \
-  -i https://rehub.example.com/api/v1/swagger.json -g python -o ./rehub-client
+  -i https://rehub.example.com/api/v1/swagger.json -g java -o ./rehub-client
 ```
 
-The repo's own TypeScript client, used by the API tests, is in `test/api/generated`. The full
-list of endpoints is in [API.md](../API.md).
+The full list of endpoints is in [API.md](../API.md).
 
 ## Limits
 
