@@ -89,7 +89,7 @@ provider has run in production.
 ## Running
 
 `rehub-agent` replaces `stf provider` (Android) and `stf ios-provider --ios-backend go-ios`
-(iPhones). Everything else (processor, triproxy, websocket, app, api, auth, storage, MongoDB) is
+(iPhones). Everything else (processor, proxy, websocket, app, api, auth, storage, MongoDB) is
 the same Node stack as before, so start that first and point the agent at the processor.
 
 ### Requirements

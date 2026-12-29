@@ -7,7 +7,7 @@ WebDriverAgent that is currently used for screen capturing lets us do simple tou
 ### Abstract
 
 iOS starting from version 13 has support for a pointer device - a mouse and a keyboard for assistive touch.
-DeviceHub uses this functionality to emulate a real mouse cursor on an iPhone using an ESP32 chip with bluetooth capabilities, enabling advanced real time gestures from the browser.
+rehub uses this functionality to emulate a real mouse cursor on an iPhone using an ESP32 chip with bluetooth capabilities, enabling advanced real time gestures from the browser.
 
 Because the mouse is a relative pointing device, and the browser receives an absolute position of a cursor on the screen - we must convert the absolute target coordinates for the cursor into mouse events with relative deltas.  
 We achieve this by setting the highest possible sensitivity in the iOS settings and keep track of the current (guessed) position of the iOS cursor.
@@ -41,8 +41,8 @@ First see [the documentation on ios-provider](./ios-device.md)
 After you flashed the board it should get picked up by the provider instance by itself. Make sure that you see the board recognized in the provider logs.  
 You should see a message similar to `Added ESP32 to the pool. path=/dev/tty.usbmodem21101, productId=1001, manufacturer=Espressif`  
 Connect the iPhone and wait for the WDA to start.  
-If this is the first time this device is being added to DeviceHub - don't put it off just yet - you still need to change some of the settings on the device.  
-After the device is added to DeviceHub - go into bluetooth settings and you should see a device named just like the device name of an iPhone in the devices table. Yes, it’s meant to show up like your iPhone's name — don't worry, that's normal. This way if you have a lot of devices and a lot of esp32 boards you can connect each board to the right device (even through the web interface).  
+If this is the first time this device is being added to rehub - don't put it off just yet - you still need to change some of the settings on the device.  
+After the device is added to rehub - go into bluetooth settings and you should see a device named just like the device name of an iPhone in the devices table. Yes, it’s meant to show up like your iPhone's name — don't worry, that's normal. This way if you have a lot of devices and a lot of esp32 boards you can connect each board to the right device (even through the web interface).  
 Connect and pair.
 
 #### 3. Configuring the iPhone

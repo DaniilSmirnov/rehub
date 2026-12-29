@@ -1,120 +1,125 @@
+# Using the rehub API to run automated tests
 
-# Using the DeviceHub API to Run Automated Tests
-
-DeviceHub provides a dedicated API for automated testing, allowing you to capture devices for test runs and release them once the tests are complete.
-
-## Key API Endpoints for Automation
-
-### 1. Capture Devices for Testing
-
-Use `GET /api/v1/autotests` to allocate a group of devices for an automated test run.
-
-**Request parameters:**
-- `amount` – number of devices to capture (required)
-- `timeout` – timeout in seconds (required, max 3 hours)
-- `run` – test run identifier (required)
-- `need_amount` – strictly enforce the requested device count
-- `wait` – if there are not enough free devices, wait up to this many seconds (max 3600) instead of
-  failing at once with `409`. Waiting runs are served in arrival order; a run whose filters match no
-  free device does not hold up the ones behind it. `GET /api/v1/autotests/queue` shows who is waiting.
-  The connection stays open while the run waits, so give the HTTP client a timeout longer than `wait`.
-
-**Device filters:**
-- `abi` – CPU architecture
-- `model` – device model
-- `type` – device type
-- `sdk` – Android SDK level
-- `version` – Android version
-
-### 2. Release Devices
-
-Use `DELETE /api/v1/autotests?group=<group id>` to release the devices after the test run is complete. The group ID is returned by the capture request.
-
-## Python Client Usage Example
-
-### Capturing a Device Group
-
-```python
-from devicehub_client.api.autotests import capture_devices
-
-response = capture_devices.sync_detailed(
-    client=api_client,
-    timeout=600,
-    amount=2,
-    need_amount=True,
-    abi='armeabi-v7a',
-    run='Test-run-example',
-    sdk=UNSET,
-    model=UNSET,
-    type=UNSET,
-    version=UNSET
-)
-```
-
-### Parsing the Response
-
-On success, you'll receive an `AutoTestResponse` object with the following fields:
-
-- `success` – operation status
-- `description` – operation details
-- `group` – the device group object
-- `group.id` – ID of the allocated group
-- `group.devices` – list of captured devices
-
-For Android, the key field is `remoteConnectUrl`, which contains the ADB connect URL for remote debugging.
-Also for iOS this field contains Appium WDA connect Url
-
-### Releasing Devices
-
-```python
-from devicehub_client.api.autotests import free_devices
-
-response = free_devices.sync_detailed(
-    client=api_client,
-    group=autotests_group_id
-)
-```
-
-## Client Generation from Swagger Schema
-
-DeviceHub uses OpenAPI/Swagger for its API documentation. The Swagger spec is available at `/api/v1/swagger.json`.
-
-### Auto-Generating a Client
-
-You can generate a client in any supported language using Swagger Codegen:
-
-```bash
-# Python
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l python -o ./devicehub-client
-
-# Java
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l java -o ./devicehub-client
-
-# JavaScript
-swagger-codegen generate -i https://your-devicehub.com/api/v1/swagger.json -l javascript -o ./devicehub-client
-```
-
-### Using the Prebuilt Python Client
-
-The repo already includes a Python client:
-
-```python
-from devicehub_client import AuthenticatedClient
-
-client = AuthenticatedClient(
-    base_url="https://your-devicehub.com/api/v1",
-    token="your-access-token"
-)
-```
+rehub has an API for automated tests: a test run captures devices, uses them and releases them
+when it is done. For Appium tests there is also [the Appium hub](../APPIUM_HUB.md), which does
+the capture and release for you.
 
 ## Authentication
 
-An access token is required to use the API. You can generate one from the DeviceHub UI under Settings → Keys. Pass the token in the `Authorization` header:
+Every call needs an access token. Create one in the UI under **Settings → Keys**. The
+**Devices only** scope is enough for test runs; **Read only** cannot capture devices. Pass the
+token in the `Authorization` header:
 
 ```bash
-curl -H "Authorization: Bearer YOUR-TOKEN-HERE" "https://devicehub.example.com/api/v1/autotests?amount=2&timeout=600&run=my-run&need_amount=true"
+curl -H "Authorization: Bearer $REHUB_TOKEN" "https://rehub.example.com/api/v1/user"
 ```
 
-## Limitations
+## 1. Capture devices
 
-The autotest system in DeviceHub is built on top of the standard device group infrastructure but provides a simplified API tailored for CI/CD pipelines. Regular users are limited to 2 devices per test run.
+`GET /api/v1/autotests` creates a group for the run and puts free devices into it.
+
+**Parameters:**
+- `amount`: how many devices to capture (required)
+- `timeout`: how long the group lives, in seconds (required, at most 3 hours)
+- `run`: name of the test run (required); it shows up in the UI and the audit log
+- `need_amount`: `true` to fail unless exactly `amount` devices are free
+- `runUrl`: link to the CI job, shown next to the run
+- `wait`: if there are not enough free devices, wait up to this many seconds (at most 3600)
+  instead of failing at once with `409`. Waiting runs are served in arrival order; a run whose
+  filters match no free device does not hold up the ones behind it. `GET /api/v1/autotests/queue`
+  shows who is waiting. The connection stays open while the run waits, so give the HTTP client a
+  timeout longer than `wait`.
+
+**Device filters:**
+- `abi`: CPU architecture
+- `model`: device model
+- `type`: `android` or `ios`
+- `sdk`: Android SDK level
+- `version`: OS version
+
+```bash
+curl -H "Authorization: Bearer $REHUB_TOKEN" \
+  "https://rehub.example.com/api/v1/autotests?amount=2&timeout=600&run=nightly-123&need_amount=true&type=android&wait=300"
+```
+
+The answer holds the group:
+
+- `success`, `description`: result of the call
+- `group.id`: the group of the run; you need it to release the devices
+- `group.devices`: the captured devices
+
+For Android, `remoteConnectUrl` of each device is the address for `adb connect`. For iOS it is
+the WebDriverAgent URL for Appium.
+
+## 2. Release devices
+
+`DELETE /api/v1/autotests?group=<group id>` releases the devices when the run is over. If the
+run crashes, the group still ends after `timeout`.
+
+```bash
+curl -X DELETE -H "Authorization: Bearer $REHUB_TOKEN" \
+  "https://rehub.example.com/api/v1/autotests?group=$GROUP_ID"
+```
+
+## Python example
+
+```python
+import requests
+
+BASE = "https://rehub.example.com/api/v1"
+session = requests.Session()
+session.headers["Authorization"] = f"Bearer {token}"
+
+run = session.get(f"{BASE}/autotests", params={
+    "amount": 2, "timeout": 600, "run": "nightly-123",
+    "need_amount": "true", "abi": "arm64-v8a", "wait": 300,
+}, timeout=330).json()
+group_id = run["group"]["id"]
+try:
+    for device in run["group"]["devices"]:
+        print(device["serial"], device["remoteConnectUrl"])
+        # adb connect <remoteConnectUrl>, run the tests ...
+finally:
+    session.delete(f"{BASE}/autotests", params={"group": group_id})
+```
+
+## Ready-made clients
+
+rehub publishes a Python and a TypeScript client generated from the spec with every release
+([how to install them](../../clients/README.md)):
+
+```python
+from rehub_client import AuthenticatedClient
+from rehub_client.api.autotests import capture_devices, free_devices
+
+client = AuthenticatedClient(base_url="https://rehub.example.com/api/v1", token=token)
+with client:
+    run = capture_devices.sync(client=client, amount=2, timeout=600, run="nightly-123", wait=300)
+    try:
+        for device in run.group.devices:
+            print(device.serial, device.remote_connect_url)
+    finally:
+        free_devices.sync(client=client, group=run.group.id)
+```
+
+```ts
+import {createRehubClient} from '@daniilsmirnov/rehub-client'
+
+const rehub = createRehubClient({url: 'https://rehub.example.com', token})
+const {data: run} = await rehub.GET('/autotests', {params: {query: {amount: 2, timeout: 600, run: 'nightly-123'}}})
+```
+
+For another language, any OpenAPI generator makes a client from the spec, served at
+`/api/v1/swagger.json` and kept in the repo at `lib/units/api/swagger/api_v1.yaml`:
+
+```bash
+npx @openapitools/openapi-generator-cli generate \
+  -i https://rehub.example.com/api/v1/swagger.json -g java -o ./rehub-client
+```
+
+The full list of endpoints is in [API.md](../API.md).
+
+## Limits
+
+The autotest API sits on top of ordinary device groups. A regular user can capture at most 2
+devices per run; administrators have no such limit.

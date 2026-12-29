@@ -1,6 +1,19 @@
 # Tests
 
-DeviceHub project has two types of automated tests
+rehub has unit tests, API tests and end-to-end tests.
+
+## Unit tests
+
+| What | Command |
+| --- | --- |
+| Backend (`lib`, `test/unit`) | `npm run test:unit` from the root (vitest) |
+| Type check and lint of the backend | `npm run typecheck`, `npm run lint` |
+| UI (`ui/src`) | `npm run test:unit` and `npm run lint:check` in `ui/` |
+| Go agent (`go/`) | `go test ./...` in `go/` |
+| API clients (`clients/`) | see [clients/README.md](../clients/README.md#building-locally) |
+
+`ui/src/locales.test.ts` fails when a translation key used in the code is missing from any of
+the locales in `ui/public/locales`, so add new keys to all of them.
 
 ## API Tests
 
@@ -16,7 +29,7 @@ and two `stf fake-device` units (`fake-live`, `fake-silent`): devices that answe
 install, screen recording and diagnostics without any hardware.
 
 ### Local run
-- You need a running DeviceHub started with `--allow-fake-devices`, the five fake devices
+- You need a running rehub started with `--allow-fake-devices`, the five fake devices
   (`stf generate-fake-device fake-device-type --number 5`) and, for the live device suites,
   `stf fake-device --connect-processor tcp://127.0.0.1:7160 --serial fake-live --provider-control` and
   `stf fake-device --connect-processor tcp://127.0.0.1:7160 --serial fake-silent --silent --silent-allowed-email <admin email> --connect-port 7398`
@@ -39,7 +52,7 @@ Just run
 `docker compose -f docker-compose-e2e-tests.yaml up --build --remove-orphans --exit-code-from devicehub-e2e-tests --abort-on-container-exit devicehub-e2e-tests` and check devicehub-e2e-tests output
 
 ### Local run
-- First of all you need running instance of DeviceHub
+- You need a running rehub instance
 - Also you need running emulator/simulator or connected physical device
 - Open test/e2e directory and run `npm ci`
 - Then you can run tests by command `npx playwright test`

@@ -1,0 +1,46 @@
+{
+  "name": "@daniilsmirnov/rehub-client",
+  "version": "0.0.0",
+  "description": "TypeScript client for the rehub REST API, generated from its OpenAPI spec",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DaniilSmirnov/rehub.git",
+    "directory": "clients/typescript"
+  },
+  "homepage": "https://github.com/DaniilSmirnov/rehub/tree/develop/clients/typescript",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "generate": "openapi-typescript ../../lib/units/api/swagger/api_v1.yaml -o src/schema.ts",
+    "build": "npm run generate && tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test test/*.test.ts",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.18",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
