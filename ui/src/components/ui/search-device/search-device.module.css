@@ -1,9 +1,31 @@
 .searchDevice {
   .search {
-    min-width: 325px;
+    width: 100%;
+    min-width: 0;
   }
 
   input::-webkit-calendar-picker-indicator {
     opacity: 0;
+  }
+}
+
+/* The keyboard shortcut hint, only where there is a keyboard */
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 22px;
+  height: 22px;
+  margin-right: var(--ds-space-xs);
+
+  font: var(--ds-font-footnote);
+  color: var(--ds-label-secondary);
+
+  background: var(--ds-fill-tertiary);
+  border-radius: 6px;
+
+  @media (hover: none) {
+    display: none;
   }
 }

@@ -101,18 +101,23 @@ abstract class BaseSocket<T extends Router | Dealer> extends EventEmitter {
             return
         }
         this.looping = true
-        ;(async () => {
-            try {
-                for await (const frames of this.socket) {
-                    if (!this.active) {
-                        break
+        void (async () => {
+            // A receive error used to end the loop for good, leaving a socket that sends but
+            // never hears again. Receive again while the socket is open.
+            while (this.active) {
+                try {
+                    for await (const frames of this.socket) {
+                        if (!this.active) {
+                            break
+                        }
+                        this.emit('frames', frames)
                     }
-                    this.emit('frames', frames)
+                    return
                 }
-            }
-            catch (err: unknown) {
-                if (this.active) {
-                    log.error('Receive loop error: %s', formatCaughtError(err) || err)
+                catch (err: unknown) {
+                    if (!this.active || this.socket.closed) {return}
+                    log.error('Receive loop error, receiving again: %s', formatCaughtError(err) || err)
+                    await new Promise(resolve => setTimeout(resolve, 100))
                 }
             }
         })()
@@ -264,7 +269,7 @@ export class DealerSocket extends BaseSocket<Dealer> {
         if (this.watching) {return this}
         this.watching = true
         let seenFirst = includeInitial
-        ;(async () => {
+        void (async () => {
             try {
                 for await (const event of this.socket.events) {
                     if (!this.active) {

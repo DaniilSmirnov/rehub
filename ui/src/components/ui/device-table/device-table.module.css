@@ -1,6 +1,10 @@
 .tableWrapper {
   overflow: auto hidden;
-  padding: 12px;
+  padding: var(--ds-space-s);
+}
+
+.cardsWrapper {
+  min-width: 0;
 }
 
 .table {
@@ -16,16 +20,14 @@
   }
 
   thead tr {
-    height: 80px;
-    background-color: var(--vkui--color_background_tertiary);
-  }
-
-  tr:not(:last-of-type) {
-    box-shadow: 0 1px 0 var(--vkui--color_field_border_alpha);
+    height: 56px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vkui--color_text_secondary);
   }
 
   td {
-    height: 80px;
+    height: 72px;
     font-size: 14px;
   }
 
@@ -35,8 +37,10 @@
     text-align: left;
   }
 
+  /* The header row is an inset band of the glass with rounded ends */
   thead th {
     padding-right: 25px;
+    background-color: var(--ds-fill-quaternary);
 
     &::before {
       content: '';
@@ -73,10 +77,21 @@
       border-bottom: none;
       border-left: 5px solid transparent;
     }
+
+    &:first-child {
+      border-radius: calc(var(--ds-radius-section) - var(--ds-space-s)) 0 0
+        calc(var(--ds-radius-section) - var(--ds-space-s));
+    }
+
+    &:last-child {
+      border-radius: 0 calc(var(--ds-radius-section) - var(--ds-space-s))
+        calc(var(--ds-radius-section) - var(--ds-space-s)) 0;
+    }
   }
 
-  .activeSort {
-    background-color: var(--vkui--color_background_info_tint);
+  thead th.activeSort {
+    color: var(--ds-color-accent);
+    background-color: var(--ds-color-accent-tint);
   }
 
   .asc {
@@ -95,7 +110,42 @@
     color: var(--vkui--color_text_primary);
   }
 
+  tbody tr {
+    transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+
+    &:not(:last-of-type) {
+      box-shadow: 0 1px 0 var(--ds-separator);
+    }
+
+    &:hover {
+      background-color: var(--ds-fill-quaternary);
+    }
+  }
+
   .inactive {
     color: var(--vkui--color_text_tertiary);
+  }
+}
+
+.statusCell {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+
+  min-width: 0;
+  max-width: 100%;
+
+  /* Icons keep their size; only the action button gives way, its label ending in an ellipsis */
+  & > * {
+    flex-shrink: 0;
+  }
+
+  & > .statusAction {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  & > a.statusAction > * {
+    max-width: 100%;
   }
 }

@@ -1,42 +1,65 @@
-# Добро пожаловать в репозиторий VK DeviceHub!
+# Добро пожаловать в rehub!
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/rehub-logo-dark.svg">
   <img src="doc/rehub-logo.svg" width="300" alt="reHub">
 </picture>
 
+[English version](README.md)
+
 ## О проекте
 
-VK DeviceHub - это форк проекта DeviceFarmer/stf, разработанный в компании VK.
+rehub это ферма устройств: команда работает с Android-телефонами, iPhone, планшетами, Tizen и
+VNC-устройствами из браузера и из автотестов. rehub это форк
+[VK DeviceHub](https://github.com/VKCOM/devicehub), который в свою очередь форк проекта
+DeviceFarmer/stf, разработанный в компании VK.
 
-Если у вас есть идеи, предложения или вы хотите принять участие в разработке, мы приглашаем вас присоединиться к нашему чату разработчиков ([ссылка](https://vk.me/join/QCCJfaPu544UDzXgQrXe1jNVMyVEdh9bFZg=)).
+rehub поддерживает Даниил, один из авторов DeviceHub.
 
-Презентацию о нашем продукте на конференции Heisenbug 2024 вы можете посмотреть по этой ссылке:
+Доклад об исходном проекте на Heisenbug 2024:
 [Презентация на конференции Heisenbug 2024](https://heisenbug.ru/talks/cee3ec59796e43f6a3d4ae508db157d3/?referer=/schedule/days/)
 
-Переведено с помощью DeepL.com (бесплатная версия)
-<img src="doc/showcase.png" alt="VK Devicehub">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/control-dark.webp">
+  <img src="doc/screenshots/control-light.webp" alt="rehub: управление устройством из браузера">
+</picture>
+
+## Скриншоты
+
+Картинки подстраиваются под тему GitHub (светлую или тёмную). Экраны устройств нарисованы
+моком, на котором делались снимки.
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/devices-dark.webp"><img src="doc/screenshots/devices-light.webp" alt="Список устройств"></picture> **Список устройств.** Плитки работают как фильтры, `/` ставит курсор в поиск. | <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/devices-cards-dark.webp"><img src="doc/screenshots/devices-cards-light.webp" alt="Карточки устройств"></picture> **Вид карточками** того же списка. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/control-advanced-dark.webp"><img src="doc/screenshots/control-advanced-light.webp" alt="Вкладка Advanced"></picture> **Эмуляция окружения:** часовой пояс, тема, геолокация, язык приложения. | <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/statistics-dark.webp"><img src="doc/screenshots/statistics-light.webp" alt="Статистика использования"></picture> **Статистика использования:** время в работе, сессии, часы пик, выгрузка в CSV. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/activity-dark.webp"><img src="doc/screenshots/activity-light.webp" alt="Журнал аудита"></picture> **Журнал аудита:** кто взял устройство, выполнил команду в shell или поставил приложение. | <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/devices-admin-quarantine-dark.webp"><img src="doc/screenshots/devices-admin-quarantine-light.webp" alt="Карантин устройств"></picture> **Карантин** устройств с перегретой, разряженной или сбоящей батареей. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/keys-token-scopes-dark.webp"><img src="doc/screenshots/keys-token-scopes-light.webp" alt="Права токенов"></picture> **Токены доступа** с правами: полный доступ, только устройства, только чтение. | <picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/sign-in-dark.webp"><img src="doc/screenshots/sign-in-light.webp" alt="Страница входа"></picture> **Вход** через mock, LDAP, OAuth 2.0, OpenID Connect или SAML. |
+
+<p>
+<picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/devices-dark-phone.webp"><img src="doc/screenshots/devices-light-phone.webp" width="260" alt="Список устройств на телефоне"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="doc/screenshots/control-dark-phone.webp"><img src="doc/screenshots/control-light-phone.webp" width="260" alt="Управление устройством с телефона"></picture>
+</p>
+
+Интерфейс работает и на телефоне, он переведён на 14 языков.
 
 ## Как запустить?
 
-1) Установите Docker
-2) Запустите `docker compose -f docker-compose-prod.yaml --env-file scripts/variables.env up` и будет поднята локальная инсталляция. Nginx слушает порты 80 и 443, поэтому интерфейс доступен по адресу `https://localhost` (сертификат самоподписанный). См [docker-compose-prod.yaml](./docker-compose-prod.yaml).
+Самый быстрый способ попробовать rehub на Linux-хосте с подключёнными по USB устройствами:
 
-Осталось только добавить в ферму девайсы
-Для этого нужно запустить провайдер и иметь работающее adb соединение с устройством.
-Самый простой способ это:
-1) Добавьте эту строчку: `127.0.0.1 devicehub-mongo` в ваш файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` если вы на Windows)
-2) Убедиться что установлен питон и в нём установлен setuptools (нужен для одной из наших npm зависимостей)
-3) Установить Node.js 22.18 или новее (в CI и Dockerfile используется Node.js 22; рекомендуем nvm)
-4) `npm ci` - скачать и установить зависимости
-5) `npm link --force` - Добавить исполняемый файл в текущий PATH
-6) Задайте локально тот же `ZMQ_SECRET`, что указан в `scripts/variables.env` (см. [защиту шины](doc/ZEROMQ_SECURITY.ru.md)), затем запустите:
+```bash
+git clone https://github.com/DaniilSmirnov/rehub.git && cd rehub
+sed -i "s/^STF_SECRET=.*/STF_SECRET=$(openssl rand -hex 32)/" scripts/variables.env
+docker compose -f docker-compose-allinone.yaml --env-file scripts/variables.env up -d
+```
 
-`MONGODB_PORT_27017_TCP=mongodb://localhost:27017 stf provider --connect-processor "tcp://localhost:7160" --storage-url "http://localhost/"`
+Затем откройте `http://localhost:7100` и войдите с любым именем и e-mail.
 
-Замечание:
-Некоторый функционал требует наличия прямого доступа до провайдера из браузера. Поэтому в случае сложных инсталляций не забудьте передать внешнедоступный url в параметр --public-ip
+Для HTTPS, настоящих логинов, устройств на нескольких хостах или Kubernetes начните с
+[doc/deployment/DEPLOYMENT.ru.md](doc/deployment/DEPLOYMENT.ru.md): она поможет выбрать способ, и в ней есть ссылки на
+пошаговые инструкции для [Docker Compose](doc/deployment/docker.ru.md) и [Kubernetes](doc/deployment/kubernetes.ru.md).
 
-Если вы хотите добавить iOS устройство, смотрите [этот документ (на английском)](doc/ios-docs/ios-device.md)
+Как добавить iOS-устройство, описано в [ios-device.md](doc/ios-docs/ios-device.md), а iPhone на
+Linux-хосте в [ios-linux.md](doc/ios-docs/ios-linux.md) (оба на английском).
 
 ### Go-агент устройств
 
@@ -51,187 +74,184 @@ VK DeviceHub - это форк проекта DeviceFarmer/stf, разработ
 
 Сборка, все флаги, запуск рядом с `stf local` и что ещё не перенесено: [doc/go-agent.md](doc/go-agent.md) (на английском).
 
-## Функционал
+## Возможности
 
-### База данных
-- **Использование MongoDB**: Использует MongoDB вместо RethinkDB для повышения производительности и гибкости.
+### Устройства и платформы
+- **Android** от 2.3.3 (SDK 10) до 14 (SDK 34), Wear, Fire OS и другие системы на базе Android. **Root не нужен.**
+- **iOS**: все устройства, которые поддерживает WebDriverAgent от Appium, на macOS с Xcode или на Linux через [go-ios](doc/ios-docs/ios-linux.md). Нажатия, жесты, физические кнопки и установка приложений; настоящий курсор мыши через [плату ESP32](doc/ios-docs/esp32.ru.md).
+- **Tizen** через SDB и **любой VNC/RFB-сервер** как устройство ([VNC_DEVICE.ru.md](doc/VNC_DEVICE.ru.md)).
+- **Пул эмуляторов**: провайдер сам запускает Android-эмуляторы и после каждой сессии сбрасывает их в чистое состояние ([EMULATORS.md](doc/EMULATORS.md)).
+- **API провайдера**, чтобы подключать ADB-, VNC- и Tizen-устройства на лету, без перезапусков ([PROVIDER_API.md](doc/PROVIDER_API.md)).
 
-### Поддержка операционных систем
-- **Android**:
-  - Поддерживает широкий спектр версий от 2.3.3 (SDK уровня 10) до 14 (SDK уровня 34).
-  - Совместимость с Wear 5.1 и Fire OS, CyanogenMod и другими дистрибутивами на базе Android.
-  - **Не требуются Root права**: Все функции работают без необходимости получения root-доступа.
-- **iOS**:
-  - Все устройства и версии iOS которые поддерживаются в WebDriverAgent от Appium поддерживаются и в DeviceHub
-  - Поддерживаются простые нажатия, жесты и физические кнопки на устройстве
-  - Установка приложений на iOS
-  - Поддержка расширенного дебага и взаимодействия планируется
-
-### Удаленное управление и просмотр экрана
-- **Дистанционное управление**: Беспрепятственное управление любым устройством из браузера.
-- **Просмотр экрана в реальном времени**: Скорость обновления 30-40 кадров в секунду, в зависимости от технических характеристик устройства и версии Android.
-- **Поддержка вращения**: Поддержка автоматической и ручной регулировки поворота для оптимального просмотра.
-- **Ввод с клавиатуры**: Ввод текста непосредственно с клавиатуры с поддержкой мета-клавиш.
-- **Копирование и вставка**: Включает поддержку операций копирования и вставки, хотя на старых устройствах может потребоваться ручная вставка.
-- **Поддержка мультитач**: Обеспечивает взаимодействие с мультитач на сенсорных экранах и поддержку жестов на обычных экранах.
-- **Установка с перетаскиванием**: Легкая установка и запуск файлов `.apk` с помощью функции drag-and-drop.
-- **Обратная переадресация портов**: Доступ к локальному серверу непосредственно с устройства, даже через разные сети.
-- **Веб-браузинг**: Открывайте веб-сайты в любом браузере с помощью функции определения установленных браузеров в режиме реального времени.
+### Удалённое управление
+- Управление любым устройством из браузера, 30-40 кадров в секунду в зависимости от устройства и версии Android.
+- **Стрим scrcpy H.264** вместо JPEG-кадров minicap ([ниже](#scrcpy)) и **звук устройства** в браузере ([ниже](#звук-android-устройства)).
+- Поворот экрана, ввод с клавиатуры с мета-клавишами, копирование и вставка, мультитач и жесты.
+- **Скриншоты и запись экрана** прямо с панели устройства ([SCREEN_RECORDING.md](doc/SCREEN_RECORDING.md)).
+- **Shell** с историей команд; текущая папка сохраняется между командами, работают Ctrl+C и Ctrl+L.
+- **Переключатели Wi‑Fi и Bluetooth**, которые показывают реальное состояние, а также тёмная тема, размер шрифта, «Не сохранять действия» и смена языка.
+- **Эмуляция окружения** на Android: часовой пояс, тема, геолокация и язык отдельного приложения ([DEVICE_ENVIRONMENT.md](doc/DEVICE_ENVIRONMENT.md)).
+- Установка `.apk` (и `.aab`) перетаскиванием, файловый менеджер, логи, открытие ссылок и диплинков в любом установленном браузере.
+- Удалённая отладка по ADB и обратный проброс портов, даже между разными сетями.
+- **Картинка в картинке** для экрана устройства ([device-picture-in-picture.md](doc/device-picture-in-picture.md)) и **просмотр без управления** устройства, на котором идут автотесты ([automation-viewer.md](doc/automation-viewer.md)).
 
 ### Управление устройствами
-- **Мониторинг инвентаря устройств**: Следите за подключенными устройствами, уровнем заряда батареи и характеристиками оборудования.
-- **Поиск устройств**: Быстрый поиск устройств по различным признакам с помощью мощных поисковых запросов.
-- **Идентификация пользователей**: Идентификация пользователей, подключенных к устройствам, и мониторинг использования устройств.
-- **Поиск устройства**: Отображение идентификационной информации на экране для облегчения определения местоположения устройства.
-- **Отслеживание заряда батареи**: Отслеживайте уровень заряда батареи и состояние каждого устройства.
+- Инвентарь с уровнем заряда, температурой и характеристиками, поиск по любым атрибутам.
+- **Карантин**: устройство с перегретой, разряженной или сбоящей батареей автоматически выводится из работы, админ может отправить устройство в карантин вручную ([DEVICE_HEALTH.md](doc/DEVICE_HEALTH.md)).
+- **Очистка после каждой сессии**: удаление поставленных пакетов, сброс настроек, перезагрузка по расписанию ([DEVICE_CLEANUP.md](doc/DEVICE_CLEANUP.md)) и восстановление зависших устройств ([device-recovery.md](doc/operations/device-recovery.md)).
+- Вывод идентификационной информации на экран, чтобы найти устройство на полке.
 
-### Системы бронирования и разделения
-- **Система разделения**: Выделяйте устройства для различных проектов или организаций на неограниченный срок.
-- **Система бронирования**: Резервирование устройств для пользователей на определенный период времени.
-- **Управление группами**: Организуйте устройства, пользователей и расписания в группы для эффективного управления.
-- **Подробная документация**: Инструкции по использованию функций резервирования и разделения см. в подробной документации.
+### Бронирование, группы и команды
+- **Разделение**: выделяйте устройства проектам или командам на неограниченный срок.
+- **Бронирование**: резервируйте устройства для пользователей на заданные окна времени, разово или по расписанию.
+- **Команды** пользователей с общими группами. Изменения групп идут в транзакциях MongoDB, поэтому сбой не оставит группу изменённой наполовину ([group-roles.md](doc/groups/group-roles.md)).
 
-### Управление групповыми запасами
-- **Мониторинг состояния групп**: Отслеживайте состояние групп, включая активность, готовность и статус ожидания.
-- **Поиск групп**: Поиск и фильтрация групп по различным атрибутам для удобства управления.
-- **Связь с группами**: Связь с владельцами групп по электронной почте прямо из интерфейса.
+### Автоматизация
+- **API автотестов**: CI-прогон захватывает устройства и освобождает их в конце; с `wait` он встаёт в очередь за свободными устройствами вместо ошибки ([HowToUseForAutotests.ru.md](doc/howto/HowToUseForAutotests.ru.md)).
+- **Appium hub**: WebDriver-эндпоинт, который подбирает устройство по capabilities и освобождает его в конце сессии ([APPIUM_HUB.md](doc/APPIUM_HUB.md)).
+- **REST API** со спецификацией OpenAPI ([API.md](doc/API.md)), токены доступа с правами и готовые [клиенты для Python и TypeScript](clients/README.md).
 
-### Управление устройствами и пользователями
-- **Управление устройствами**: Поиск устройств, удаление устройств на основе фильтров, управление аннотациями и элементами управления устройствами.
-- **Управление пользователями**: Создание, поиск и удаление пользователей, управление правами пользователей и установка групповых квот.
-- **Общение с пользователями**: Связь с пользователями по электронной почте и создание пользователей служб через интерфейс командной строки (CLI).
+### Администрирование
+- **Журнал аудита**: кто что сделал: захват и освобождение устройства, shell, установка, файлы, сеть, админские действия ([AUDIT.md](doc/AUDIT.md)).
+- **Статистика использования**: время в работе, сессии, загрузка парка, по дням и часам пик, по устройствам, моделям и пользователям, с выгрузкой в CSV.
+- **Уведомления** в Slack, Telegram и webhooks ([NOTIFICATIONS.md](doc/NOTIFICATIONS.md)).
+- **Метрики** для Prometheus и трейсы OpenTelemetry по желанию ([METRICS.md](doc/METRICS.md)).
+- Пользователи, права, квоты групп и сервисные пользователи из интерфейса или CLI.
+- **Вход** через LDAP, OAuth 2.0, OpenID Connect, SAML 2.0 или mock, несколько способов сразу ([Auth.md](doc/Auth.md)).
 
-### REST API
-- **Простой REST API**: Программный доступ к функциям системы с помощью простого REST API. Подробности см. в документации по API.
+### База данных
+- **MongoDB** вместо RethinkDB ([mongo.md](mongo.md)).
 
+## Коротко о безопасности
 
-## Краткое замечание о безопасности
-
-Изначально STF был внутренним проектом без надежных мер безопасности и шифрования.
-Однако мы устранили различные проблемы и общие уязвимости и уязвимости (CVE). Кроме того, мы обновили зависимости, в которых были обнаружены CVE.
-
-Мы приветствуем вклад в дальнейшее повышение безопасности проекта.
+STF начинался как внутренний проект без серьёзной защиты. В rehub исправлено много проблем и
+CVE, зависимости регулярно обновляются; последний аудит добавил проверки прав токенов, защиту от
+SSRF, Content Security Policy и усилил авторизацию. Мы рады любому вкладу в безопасность проекта.
 
 ### Внутренняя шина сообщений
 Юниты общаются через ZeroMQ (ROUTER прокси на 7110, ROUTER процессора на 7160). Задайте одинаковую переменную окружения `ZMQ_SECRET` всем юнитам, включая провайдеры на других хостах, чтобы включить CURVE: трафик шифруется, и подключиться могут только юниты, знающие секрет. Без секрета разрешены только loopback/IPC-соединения; для сетевых адресов запуск блокируется. Настройка и ограничения описаны в [защите шины ZeroMQ](doc/ZEROMQ_SECURITY.ru.md).
 
-## Building
+Как юниты связаны между собой, описано в [doc/units.md](doc/units.md), что делает каждый в
+[doc/units-describe.md](doc/units-describe.md), а все флаги всех юнитов в [units.md](units.md)
+(на английском).
 
-Once you have installed all the requirements, you can proceed to fetch the remaining dependencies.
+## Разработка
 
-Start by fetching all NPM and Bower modules:
-
-```bash
-npm install
-```
-
-Additionally, you may want to link the module so that you can access the `stf` command directly from the command line:
+Нужны Node.js 22.22.2 или новее (в CI и Dockerfile используется Node.js 22) с npm 10, Python с
+setuptools (нужен одной из npm-зависимостей) и Go для Go-агента.
 
 ```bash
-npm link
+npm ci        # заодно собирает бэкенд в .build и UI
+npm link      # добавляет команду `stf` в PATH
 ```
 
-With these steps completed, you should have a functional installation ready for local development.
-
-
-## Running
-
-STF consists of several independent processes that typically need to be launched separately. In our setup, each of these processes is its own unit. Refer to [DEPLOYMENT.md](doc/deployment/DEPLOYMENT.md) and [Setup Examples](https://github.com/devicefarmer/setup-examples) for more details.
-
-However, for development purposes, there's a handy command to quickly launch all the required processes along with a mock login implementation. Please note that you **must** have MongoDB running beforehand.
+Для `stf local` нужна MongoDB в режиме replica set:
 
 ```bash
-docker run --rm -d -p 27017:27017 -h 127.0.0.1 --name mongo mongo:6.0.10 --replSet=test && sleep 4 && docker exec mongo mongosh --eval "rs.initiate();"
+docker run --rm -d -p 27017:27017 -h 127.0.0.1 --name mongo mongo:7.0 --replSet=test && sleep 4 && docker exec mongo mongosh --eval "rs.initiate();"
 ```
 
-This command will start MongoDB locally.
-
-In addition to native user accounts, STF provides an administrator level with increased rights on certain features (e.g., booking & partitioning systems, management of users & devices, etc.). The built-in administrator user has the following default credentials:
-- Name: `administrator`
-- Email: `administrator@fakedomain.com`
-
-Another built-in object is the root standard group to which users and devices belong the first time they register with the STF database. Its default name is `Common`.
-
-These built-in objects are created in the STF database if they do not already exist.
-
-You can override the default values of these built-in objects by setting the following environment variables before initializing the STF database through the `stf local` or `stf migrate` commands:
-- Root standard group name: `STF_ROOT_GROUP_NAME`
-- Administrator user name: `STF_ADMIN_NAME`
-- Administrator user email: `STF_ADMIN_EMAIL`
-
-Once configured, you're ready to start up STF itself:
+Затем запустите все юниты с mock-входом:
 
 ```bash
 stf local
 ```
 
-After the [webpack](http://webpack.github.io/) build process has finished (which may take a moment), your private STF instance should be accessible at [http://localhost:7100](http://localhost:7100). If you had devices connected before running the command, those devices should now be available for use. Otherwise, check your console for any errors. You can plug in or unplug devices at any time.
+rehub будет доступен на [http://localhost:7100](http://localhost:7100). Устройства, подключённые
+до запуска, сразу доступны, подключать и отключать их можно в любой момент. Чтобы открыть rehub с
+других машин, передайте `--public-ip <ваш внутренний IP>`.
 
-If you need to access STF from other machines, you can use the `--public-ip` option for quick testing:
+### Провайдер на своей машине рядом с установкой в Docker
 
-```bash
-stf local --public-ip <your_internal_network_ip_here>
-```
+Нужно работающее adb-соединение с устройством.
+1) Добавьте строчку `127.0.0.1 devicehub-mongo` в файл `/etc/hosts` (или `%systemroot%\system32\drivers\etc\hosts` на Windows)
+2) Выполните `npm ci` и `npm link --force`, как описано выше
+3) Задайте локально тот же `ZMQ_SECRET`, что указан в `scripts/variables.env` (см. [защиту шины](doc/ZEROMQ_SECURITY.ru.md)), и запустите:
 
+`MONGODB_PORT_27017_TCP=mongodb://localhost:27017 stf provider --connect-processor "tcp://localhost:7160" --storage-url "http://localhost/"`
 
-## Updating
+Части функций нужен прямой доступ браузера к провайдеру, поэтому в сложных установках передайте
+доступный снаружи адрес в `--public-ip`.
 
-To update your development version, simply pull the repository and run `npm install` again.
+### Встроенные объекты
+
+Кроме обычных пользователей в rehub есть уровень администратора с дополнительными правами
+(бронирование и разделение, управление пользователями и устройствами). Встроенный администратор:
+- Имя: `administrator`
+- Email: `administrator@fakedomain.com`
+
+Корневая группа, в которую попадают пользователи и устройства при первой регистрации,
+называется `Common`.
+
+Эти объекты создаются в базе, если их там ещё нет. Чтобы изменить их, задайте переменные до
+того, как `stf local` или `stf migrate` создаст базу:
+- Имя корневой группы: `STF_ROOT_GROUP_NAME`
+- Имя администратора: `STF_ADMIN_NAME`
+- Email администратора: `STF_ADMIN_EMAIL`
+
+### Обновление
+
+Скачайте свежую версию репозитория и снова выполните `npm ci`.
 
 ## FAQ
 
-### I already use STF with RethinkDB. How can I migrate to MongoDB?
+### Я уже использую STF с RethinkDB. Как перейти на MongoDB?
 
-You need to set up MongoDB and then run:
+Поднимите MongoDB и выполните:
 
 ```bash
 stf migrate-to-mongo
 ```
 
-### Can I deploy STF to actual servers?
+### Можно ли развернуть rehub на настоящих серверах?
 
-Yes, please refer to [DEPLOYMENT.md](doc/deployment/DEPLOYMENT.md) and [Setup Examples](https://github.com/devicefarmer/setup-examples) for deployment instructions.
+Да, см. [DEPLOYMENT.ru.md](doc/deployment/DEPLOYMENT.ru.md).
 
-### Will I have to change battery packs all the time?
+### Придётся ли постоянно менять аккумуляторы?
 
-Battery packs in devices that are in constant use typically last from 4 to 8 months. After this period, they begin to swell.
-Expanded batteries should be replaced as soon as possible. Note that this issue isn't specific to STF; it's a common occurrence over time.
-If you have come up with an interesting solution for running devices without batteries, please [let us know](https://vk.me/join/QCCJfaPu544UDzXgQrXe1jNVMyVEdh9bFZg=).
+Аккумуляторы в устройствах, которые постоянно в работе, обычно живут от 4 до 8 месяцев, потом
+начинают вздуваться. Вздувшийся аккумулятор нужно заменить как можно скорее. Это не особенность
+rehub, так со временем происходит с любым аккумулятором. Карантин rehub сам выводит из работы
+устройство с перегретой или сбоящей батареей.
 
-Ensure that your devices are set up to allow the display to turn off entirely after a short timeout, around 30 seconds or so. STF will wake it up when necessary. Otherwise, you risk reducing the lifetime of your device.
+Настройте устройства так, чтобы экран гас после короткого таймаута, около 30 секунд. rehub
+разбудит его, когда нужно. Иначе срок службы устройства сократится.
 
-Note that you may encounter a problem if your USB hubs cannot both provide enough power for charging and support a data connection at the same time (data connections require power too). This can cause a device to stop charging when being used, resulting in many charging cycles. If this happens, you will need to use a better USB hub.
+Проблемы бывают, если USB-хаб не может одновременно и заряжать, и держать соединение для данных
+(передаче данных тоже нужно питание). Тогда устройство перестаёт заряжаться во время работы, и
+циклов зарядки становится много. В таком случае нужен хаб получше.
 
-### Once I have the system running, can I pretty much leave it as is, or is manual intervention required?
+### Можно ли оставить запущенную систему как есть, или нужно вмешиваться вручную?
 
-In our experience, the system runs smoothly most of the time, with occasional issues mostly related to USB connections. Typically, you'll need to intervene about once a week.
+По нашему опыту система почти всегда работает спокойно, изредка бывают проблемы, в основном с
+USB-соединениями. Обычно вмешиваться приходится примерно раз в неделю.
 
-The most common issue is when a device loses all its active USB connections momentarily. While errors may appear in the logs, the worker process will usually recover or get respawned automatically, requiring no action from your side.
+Чаще всего устройство на мгновение теряет все USB-соединения. В логах могут появиться ошибки, но
+процесс устройства обычно восстанавливается или перезапускается сам, делать ничего не нужно.
 
-However, there are some common errors that do require manual intervention:
+Однако некоторые частые ошибки требуют вмешательства:
 
-* **One device worker keeps getting respawned all the time**
-  - Rebooting the device usually resolves this issue. If the device stays online long enough, you might be able to reboot it from the UI. Otherwise, SSH into the server and manually run `adb reboot`.
-  - This could indicate USB problems, and the device may need to be relocated. Simplifying your setup can reduce such issues. Check the provider logs for the device's errors.
-  - We're working on implementing periodic automatic restarts and better graceful recovery to mitigate this issue.
+* **Процесс одного устройства постоянно перезапускается**
+  - Обычно помогает перезагрузить устройство. Если оно держится онлайн достаточно долго, перезагрузите его из интерфейса, иначе выполните `adb reboot` на хосте провайдера.
+  - Это может говорить о проблемах с USB, и устройство стоит переподключить в другое место. Чем проще схема подключения, тем реже такие проблемы. Ошибки устройства смотрите в логах провайдера.
+  - Автоматическое восстановление и диагностика для админов описаны в [device-recovery.md](doc/operations/device-recovery.md).
 
-* **A whole group of devices keeps dying at once**
-  - These devices are likely connected to the same USB hub, which could be faulty, or there may be compatibility issues. This often occurs with USB 3.0 hubs or USB extension cards. Avoid USB 3.0 hubs and USB extension cards where possible.
+* **Сразу отваливается целая группа устройств**
+  - Скорее всего, они подключены к одному USB-хабу, который неисправен или несовместим. Часто так бывает с хабами USB 3.0 и платами расширения USB. По возможности не используйте их.
 
-* **A device that should be online is not showing up in the list or is showing up as disconnected**
-  - Check the provider logs for the device's errors.
+* **Устройство, которое должно быть онлайн, не видно в списке или показано отключённым**
+  - Смотрите ошибки устройства в логах провайдера.
 
-### How do I uninstall STF from my device?
+### Как удалить rehub с устройства?
 
-When you unplug your device, all STF utilities except STFService stop running automatically. There's no harm in force stopping or uninstalling it.
-
-To uninstall the STFService, run the following command:
+Когда устройство отключено, все утилиты rehub, кроме STFService, останавливаются сами. Его можно
+спокойно остановить или удалить:
 
 ```bash
 adb uninstall jp.co.cyberagent.stf
 ```
 
-You may also want to remove our support binaries, although they won't run unless the device is connected to STF. You can do this as follows:
+Можно удалить и вспомогательные бинарники, хотя без подключения к rehub они не запускаются:
 
 ```bash
 adb shell rm /data/local/tmp/minicap \
@@ -241,31 +261,55 @@ adb shell rm /data/local/tmp/minicap \
   '/data/local/tmp/devicehub-scrcpy-server-*.jar'
 ```
 
-Your device is now clean.
-
+Теперь устройство чистое.
 
 ### Scrcpy
 
-With `--need-scrcpy` (on `stf provider`, `stf device` or `stf local`) Android screens are streamed as H.264 by [scrcpy](https://github.com/Genymobile/scrcpy) instead of JPEG frames by minicap: the same picture takes less bandwidth, and the device encodes it in hardware. Input still goes through minitouch and STFService.
+С `--need-scrcpy` (у `stf provider`, `stf device` или `stf local`) экран Android передаётся
+потоком H.264 через [scrcpy](https://github.com/Genymobile/scrcpy), а не JPEG-кадрами minicap: та
+же картинка занимает меньше трафика, а кодирует её железо устройства. Ввод по-прежнему идёт через
+minitouch и STFService.
 
 ```bash
 stf local --need-scrcpy
 ```
 
-- The browser decodes the stream with WebCodecs: a recent Chrome, Edge, Safari or Firefox, over HTTPS (or `localhost`).
-- `--scrcpy-bit-rate` sets the video bit rate at quality 80, the top of the quality slider (default 4 Mbit/s); lower qualities scale it down, and changing the quality restarts the stream. `--screen-frame-rate` caps the frame rate.
-- The Docker image ships the scrcpy server. Elsewhere, download it once with `node --import tsx scripts/fetch-scrcpy-server.mts`, which checks its SHA-256. Without it, or when scrcpy cannot start on a device, the device falls back to minicap.
+- Браузер декодирует поток через WebCodecs: нужен свежий Chrome, Edge, Safari или Firefox, по HTTPS (или на `localhost`).
+- `--scrcpy-bit-rate` задаёт битрейт при качестве 80, верхней точке ползунка качества (по умолчанию 4 Мбит/с); на меньшем качестве битрейт ниже, а смена качества перезапускает поток. `--screen-frame-rate` ограничивает частоту кадров.
+- В Docker-образе scrcpy-сервер уже есть. В остальных случаях скачайте его один раз командой `node --import tsx scripts/fetch-scrcpy-server.mts`, она проверяет SHA-256. Если сервера нет или scrcpy не стартует на устройстве, устройство переключается на minicap.
 
-## Testing
+### Звук Android-устройства
 
-Refer to [TESTING.md](doc/TESTING.md) for testing instructions.
+На панели Android-устройства есть кнопка **Слушать устройство**. Она по запросу запускает
+отдельную общую scrcpy-сессию только для звука; видео при этом не перезапускается, и звук
+работает, даже если экран идёт через minicap. Слушать может только тот, кто держит устройство.
+Выключение звука, уход со страницы, скрытая вкладка браузера, конец или смена аренды
+останавливают воспроизведение, а захват звука освобождается, когда уходит последний слушатель.
 
-## Contributing
+Провайдеру нужен scrcpy-сервер (см. выше). Нужен Android 11 или новее; на Android 11 перед
+включением звука разблокируйте устройство. Ограничения системы и приложений на захват звука
+остаются в силе, звук звонков не гарантируется. Источник `output` уводит звук с динамика
+телефона, пока идёт захват. Звук iOS и передача микрофона на устройство не реализованы.
 
-To contribute, please read the guidelines outlined in [CONTRIBUTING.md](CONTRIBUTING.md).
+Звук идёт через авторизованный WebSocket по адресу экрана с `audio=1` и тем же
+subprotocol-токеном, что и видео. После `auth_success` сообщение `audio_start` объявляет
+`pcm-s16le`, 48000 Гц, два чередующихся канала. Каждое бинарное сообщение содержит целые
+PCM-кадры. Web Audio воспроизводит звук после клика пользователя, расширения для кодеков не
+нужны. PCM занимает примерно 1,54 Мбит/с на слушателя без учёта транспорта. Очереди
+воспроизведения ограничены, медленные слушатели отключаются, а не копят задержку. У звука свои
+часы, он не синхронизирован с видео точно.
 
-## License
+## Тестирование
 
-For licensing information, please see [LICENSE](LICENSE).
+См. [TESTING.md](doc/TESTING.md) (на английском).
 
-Copyright © 2024 V Kontakte LLC. Licensed under the Apache License 2.0 (see the [LICENSE](LICENSE) file for the full list of copyright holders).
+## Участие в разработке
+
+См. [CONTRIBUTING.md](CONTRIBUTING.md). Вопросы, идеи и сообщения об ошибках оставляйте в
+[GitHub issues](https://github.com/DaniilSmirnov/rehub/issues).
+
+## Лицензия
+
+Сведения о лицензии в файле [LICENSE](LICENSE).
+
+Copyright © 2024 V Kontakte LLC. Распространяется по лицензии Apache License 2.0 (полный список правообладателей в файле [LICENSE](LICENSE)).

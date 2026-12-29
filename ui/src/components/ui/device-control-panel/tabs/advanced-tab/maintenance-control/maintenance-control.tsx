@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
-import { Button, Flex } from '@vkontakte/vkui'
+import { Button } from '@vkontakte/vkui'
 import { Icon20WrenchOutline } from '@vkontakte/icons'
 
 import { WarningModal } from '@/components/ui/modals'
@@ -19,14 +19,10 @@ export const MaintenanceControl = ({ className }: { className?: string }) => {
 
   return (
     <ContentCard before={<Icon20WrenchOutline />} className={className} title={t('Maintenance')}>
-      <Flex align='center' justify='center'>
-        <Button
-          appearance='negative'
-          className={styles.restartButton}
-          size='m'
-          stretched
-          onClick={() => setIsConfirmationOpen(true)}
-        >
+      {/* A destructive action is a quiet row with its consequence spelled out, not a big red bar */}
+      <div className={styles.row}>
+        <span className={styles.description}>{t('The device will be unavailable for a moment')}</span>
+        <Button appearance='negative' mode='secondary' size='m' onClick={() => setIsConfirmationOpen(true)}>
           {t('Restart Device')}
         </Button>
         <WarningModal
@@ -41,7 +37,7 @@ export const MaintenanceControl = ({ className }: { className?: string }) => {
             console.info(data)
           }}
         />
-      </Flex>
+      </div>
     </ContentCard>
   )
 }

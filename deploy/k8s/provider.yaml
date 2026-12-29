@@ -1,0 +1,103 @@
+# Android provider: one pod per node with USB devices, next to an ADB server that sees the
+# node's USB bus. Label those nodes first:
+#   kubectl label node <node> rehub.io/devices=true
+# and set replicas to the number of labelled nodes.
+#
+# The pod uses the node's network: each device takes two ports from 12010-12100 on the node
+# (the screen and `adb connect` for remote debugging), as in docker-compose-prod.yaml.
+# Screens are also served through the gateway at /d/<pod name>/<port>/.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-provider
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: rehub-provider
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rehub-provider
+spec:
+  serviceName: rehub-provider
+  replicas: 1
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-provider
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-provider
+    spec:
+      nodeSelector:
+        rehub.io/devices: "true"
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: rehub-provider
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: adbd
+          image: devicefarmer/adb:latest
+          securityContext:
+            privileged: true
+          ports:
+            - containerPort: 5037
+          readinessProbe:
+            tcpSocket:
+              port: 5037
+          volumeMounts:
+            - name: usb
+              mountPath: /dev/bus/usb
+        - name: provider
+          image: rehub
+          args:
+            - stf
+            - provider
+            - --name
+            - $(POD_NAME)
+            - --adb-host
+            - 127.0.0.1
+            - --no-cleanup
+            - --connect-processor
+            - tcp://rehub-processor:7160
+            - --storage-url
+            - http://rehub-storage-plugin-apk:3000/
+            - --public-ip
+            - $(NODE_IP)
+            - --min-port=12010
+            - --max-port=12100
+            - --heartbeat-interval
+            - "10000"
+            - --screen-ws-url-pattern
+            - $(REHUB_SCREEN_WS_URL)/d/$(POD_NAME)/<%= publicPort %>/
+            - --secret
+            - $(STF_SECRET)
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+          envFrom:
+            - configMapRef:
+                name: rehub-config
+            - secretRef:
+                name: rehub-secrets
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+      volumes:
+        - name: usb
+          hostPath:
+            path: /dev/bus/usb

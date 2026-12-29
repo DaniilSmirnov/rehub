@@ -85,7 +85,7 @@ describe('websocket broadcast fan-out <-> proxy', () => {
             hub.add('probe', {DeviceChangeMessage: () => setImmediate(check)})
         })
 
-        // groups-engine/processor publishes a DeviceChange broadcast to the proxy.
+        // The api outbox relay publishes a DeviceChange broadcast to the proxy.
         const env = Buffer.from(wireutil.pack(DeviceChangeMessage, {
             device: {serial: 'serial-42'},
             action: 'updated',

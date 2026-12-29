@@ -1,0 +1,49 @@
+/*
+ * The content layer: solid grouped sections, as Apple's guidelines ask, never glass.
+ *
+ *   dsSection             a grouped section: cards, lists, the device table, settings groups
+ *   dsSectionInteractive  a section that is itself a control: it lifts on hover
+ *   dsLargeTitle          the page title at the top of the content
+ *   dsSectionHeader       a header above a section, in title case
+ */
+
+.dsSection {
+  background: var(--ds-section-bg);
+  border-radius: var(--ds-radius-section);
+  box-shadow: var(--ds-section-shadow);
+}
+
+.dsSectionInteractive {
+  cursor: pointer;
+  transition:
+    box-shadow var(--ds-duration-base) var(--ds-ease-out),
+    transform var(--ds-duration-base) var(--ds-ease-spring);
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--ds-section-shadow-hover);
+  }
+}
+
+.dsLargeTitle {
+  margin: 0;
+  font: var(--ds-font-large-title);
+  color: var(--ds-label);
+  letter-spacing: 0.01em;
+}
+
+.dsSectionHeader {
+  margin: 0;
+  font: var(--ds-font-headline);
+  color: var(--ds-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsSectionInteractive {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}

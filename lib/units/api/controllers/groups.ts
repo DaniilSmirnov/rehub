@@ -18,6 +18,7 @@ import * as apiutil from '../../../util/apiutil.js'
 import { isOriginGroup } from '../../../util/apiutil.js'
 import lockutil from '../../../util/lockutil.js'
 import logger from '../../../util/logger.js'
+import {background} from '../../../util/background.js'
 import usersapi from './users.js'
 const log = logger.createLogger('groups-controller:')
 
@@ -169,7 +170,6 @@ function addGroupDevices(req: ApiRequest, res: Response) {
         filters = {abi: abi, model: model, version: version, sdk: sdk, type: type}
     }
     const id = req.params.id
-    let email: string | null = null
 
     function _addGroupDevices(group: WithId<GroupDocument>, serials: string[]) {
         return GroupModel.addGroupDevices(group, serials)
@@ -200,7 +200,7 @@ function addGroupDevices(req: ApiRequest, res: Response) {
                 log.error(err)
                 if (err === 'quota is reached') {
                     apiutil.respond(res, 403, 'Forbidden (groups duration quota is reached)')
-                    deleteGroups(deriveRequest(req, {
+                    background(log, 'deleteGroups', deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -209,14 +209,14 @@ function addGroupDevices(req: ApiRequest, res: Response) {
                             redirected: true
                         },
                         options: req.options
-                    }), res)
+                    }), res))
                 }
                 else if (err === 'dates overlap') {
                     apiutil.respond(res, 403, 'Forbidden (device(s) are busy in the required schedule period)')
                 }
                 else if (Array.isArray(err)) {
                     apiutil.respond(res, 409, 'Conflicts Information', {conflicts: err})
-                    deleteGroups(deriveRequest(req, {
+                    background(log, 'deleteGroups', deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -225,7 +225,7 @@ function addGroupDevices(req: ApiRequest, res: Response) {
                             redirected: true
                         },
                         options: req.options
-                    }), res)
+                    }), res))
                 }
                 else {
                     apiutil.internalError(res, 'Failed to add device: ', err.stack)
@@ -239,9 +239,10 @@ function addGroupDevices(req: ApiRequest, res: Response) {
             return
         }
 
+        // A plain member must not add devices: re-running the request as the group owner
+        // used to let any member act with the owner's rights and quotas
         if (!apiutil.hasGroupEditPermission(group, req.user)) {
-            // apiutil.respond(res, 403, 'Forbidden (unauthorized)')
-            email = group.owner.email
+            apiutil.respond(res, 403, 'Forbidden (unauthorized)')
             return
         }
 
@@ -291,7 +292,7 @@ function addGroupDevices(req: ApiRequest, res: Response) {
                 }
                 else {
                     apiutil.respond(res, 409, 'Cant create group. Not enough free devices')
-                    deleteGroups(deriveRequest(req, {
+                    background(log, 'deleteGroups', deleteGroups(deriveRequest(req, {
                         body: {
                             ids: group.id
                         },
@@ -300,18 +301,13 @@ function addGroupDevices(req: ApiRequest, res: Response) {
                             redirected: true
                         },
                         options: req.options
-                    }), res)
+                    }), res))
                 }
             }, amount)
         }
     })
         .catch(function(err) {
             apiutil.internalError(res, `Failed to add group ${target}: `, err.stack)
-        })
-        .finally(() => {
-            if (email) {
-                groupApiWrapper(email, addGroupDevices, req, res)
-            }
         })
 }
 function addGroupDevice(req: ApiRequest, res: Response) {
@@ -354,7 +350,7 @@ function removeGroupDevices(req: ApiRequest, res: Response) {
 
         return GroupModel.removeGroupDevices(group, serialsToRemove).then(function(group) {
             if (group?.class === apiutil.ONCE) {
-                AllModel.updateDevicesCurrentGroupFromOrigin(serialsToRemove).then(() => {
+                return AllModel.updateDevicesCurrentGroupFromOrigin(serialsToRemove).then(() => {
                     if (isInternal) {
                         return true
                     }
@@ -423,7 +419,7 @@ function getGroupUsers(req: ApiRequest, res: Response) {
             apiutil.respond(res, 404, 'Not Found (group)')
         }
         else {
-            Promise.all(group.users.map(function(email: string) {
+            return Promise.all(group.users.map(function(email: string) {
                 return usersapi.getUserInfo(req, email).then(function(user) {
                     return user || Promise.reject(`Group user not found: ${email}`)
                 })
@@ -461,7 +457,7 @@ function removeGroupUsers(req: ApiRequest, res: Response) {
                 })
         })
             .finally(function() {
-                lockutil.unlockUser(lock)
+                void lockutil.unlockUser(lock)
             })
     }
 
@@ -511,7 +507,12 @@ function addGroupUsers(req: ApiRequest, res: Response) {
     const id = req.params.id
     const emails = apiutil.getBodyParameter(req.body, 'emails')
     const target = apiutil.getQueryParameter(req.query.redirected) ? 'user' : 'users'
-    function addGroupUser(email: string) {
+    async function addGroupUser(email: string) {
+        // Locking an unknown user would retry for seconds and fail: report it instead
+        if (!await UserModel.loadUser(email)) {
+            log.error('User with email ' + email + " doesn't exist")
+            return 'User with email ' + email + " doesn't exist"
+        }
         const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
         return AllModel.lockUser(email)
             .then(function(stats) {
@@ -521,17 +522,8 @@ function addGroupUsers(req: ApiRequest, res: Response) {
                 lock.user = stats.changes[0].new_val
                 return GroupModel.addGroupUser(id, email)
             })
-            .catch((e) => {
-                if (e instanceof TypeError) {
-                    log.error('User with email ' + email + " doesn't exist")
-                    return 'User with email ' + email + " doesn't exist"
-                }
-                else {
-                    throw Error
-                }
-            })
             .finally(function() {
-                lockutil.unlockUser(lock)
+                void lockutil.unlockUser(lock)
             })
     }
 
@@ -838,7 +830,7 @@ function updateGroup(req: ApiRequest, res: Response) {
             .then(function(group) {
                 if (group && typeof group !== 'boolean') {
                     if (isInternal) {
-                        DeviceModel.loadDevicesBySerials(group.devices)
+                        return DeviceModel.loadDevicesBySerials(group.devices)
                             .then(devices => apiutil.respond(res, 200, 'Updated (group)', {group: {id: group.id, devices: devices}}))
                     }
                     else {
@@ -984,8 +976,8 @@ function getGroupDevices(req: ApiRequest, res: Response) {
                 groupApiWrapper(group.owner.email, getGroupDevices, req, res)
                 return
             }
-            AllModel.loadBookableDevices(req.user.groups.subscribed).then(function(devices) {
-                Promise.all(devices.map(function(device) {
+            return AllModel.loadBookableDevices(req.user.groups.subscribed).then(function(devices) {
+                return Promise.all(devices.map(function(device) {
                     return device.serial
                 }))
                     .then(function(serials: string[]) {

@@ -5,6 +5,7 @@
 import yargs,{ type CommandModule } from 'yargs'
 import { hideBin } from 'yargs/helpers'
 import globalLogger from '../util/logger.js'
+import {checkSecret} from './secret-guard.js'
 import * as api from './api/index.js'
 import * as app from './app/index.js'
 import * as auth from './auth/index.js'
@@ -16,11 +17,11 @@ import * as authOpenid from './auth-openid/index.js'
 import * as authSaml2 from './auth-saml2/index.js'
 import * as device from './device/index.js'
 import * as doctor from './doctor/index.js'
+import * as fakeDevice from './fake-device/index.js'
 import * as generateFakeDevice from './generate-fake-device/index.js'
 import * as generateFakeGroup from './generate-fake-group/index.js'
 import * as generateFakeUser from './generate-fake-user/index.js'
 import * as generateServiceUser from './generate-service-user/index.js'
-import * as groupsEngine from './groups-engine/index.js'
 import * as iosDevice from './ios-device/index.js'
 import * as iosProvider from './ios-provider/index.js'
 import * as local from './local/index.js'
@@ -79,11 +80,11 @@ registerCommand(authMock)
 registerCommand(authOauth2)
 registerCommand(authOpenid)
 registerCommand(authSaml2)
-registerCommand(groupsEngine)
 registerCommand(device)
 registerCommand(iosDevice)
 registerCommand(tizenDevice)
 registerCommand(vncDevice)
+registerCommand(fakeDevice)
 registerCommand(doctor)
 registerCommand(generateFakeDevice)
 registerCommand(generateFakeUser)
@@ -103,12 +104,26 @@ registerCommand(storageTemp)
 registerCommand(proxy)
 registerCommand(websocket)
 
-cli    .demandCommand(1, 'Must provide a valid command.')
+void cli
+    .demandCommand(1, 'Must provide a valid command.')
     .help('h', 'Show help.')
     .alias('h', 'help')
     .version()
     .alias('V', 'version')
     .middleware([(argv) => {
         globalLogger.unit = argv._[0] + ''
+        // Each unit takes --secret, stf local --auth-secret
+        const check = checkSecret(argv.secret ?? argv.authSecret, process.env.NODE_ENV)
+        if (check.error) {
+            throw new Error(check.error)
+        }
+        if (check.warning) {
+            globalLogger.createLogger('cli').warn(check.warning)
+        }
     }])
-    .parse()
+    .parseAsync()
+    // A unit that fails to start says so and exits, instead of dying of an unhandled rejection
+    .catch((err: unknown) => {
+        globalLogger.createLogger('cli').fatal('%s', err instanceof Error ? err.stack ?? err.message : String(err))
+        process.exit(1)
+    })

@@ -40,6 +40,8 @@ export const TeamTopFilters = <T,>({ table, children }: TeamTopFiltersProps<T>) 
       <Flex align='center'>
         <Search
           className={styles.search}
+          clearLabel={t('Clear')}
+          placeholder={t('Search')}
           value={globalFilter}
           noPadding
           onChange={(event) => {

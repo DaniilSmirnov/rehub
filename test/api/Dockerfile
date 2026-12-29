@@ -1,23 +1,15 @@
-FROM python:3.10-alpine
-
-RUN adduser --system devicehub-api-tests
-
-ENV POETRY_VIRTUALENVS_CREATE off
-ENV PYTHONUNBUFFERED 1
-ENV PIP_DISABLE_PIP_VERSION_CHECK 1
-ENV TZ=Europe/Moscow
+FROM node:22-bookworm-slim
 
 WORKDIR /opt/tests
 
+# The suites call the API only: no browsers
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
 COPY . .
-COPY poetry.lock pyproject.toml ./
-RUN apk add --no-cache tzdata build-base curl jq && \
-    cp /usr/share/zoneinfo/${TZ} /etc/localtime && \
-    python -m pip install poetry==1.8.3 --no-cache-dir && \
-    poetry config virtualenvs.create false && \
-    POETRY_MAX_WORKERS=10 poetry install --no-interaction --no-ansi --only main && \
-    poetry cache clear --all . && \
-    apk del build-base
 
+RUN chown -R node:node /opt/tests
+USER node
 
-USER devicehub-api-tests
+CMD ["npx", "playwright", "test"]

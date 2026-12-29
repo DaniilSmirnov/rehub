@@ -10,8 +10,9 @@ import {
   getFilteredRowModel,
   getPaginationRowModel,
 } from '@tanstack/react-table'
-import { Flex, Pagination, Placeholder, Skeleton, Spacing } from '@vkontakte/vkui'
+import { Flex, Placeholder, Skeleton, Spacing } from '@vkontakte/vkui'
 
+import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { BaseSelect } from '@/components/lib/base-select'
 import { fuzzyFilter } from '@/components/ui/device-table/helpers'
 import { ConditionalRender } from '@/components/lib/conditional-render'
@@ -120,7 +121,7 @@ export const GroupTable = <T,>({
       <ConditionalRender conditions={[table.getRowModel().rows.length !== 0]}>
         <Spacing size='4xl' />
         <Flex align='center' justify='center'>
-          <Pagination
+          <LocalizedPagination
             boundaryCount={1}
             currentPage={table.getState().pagination.pageIndex + 1}
             navigationButtonsStyle='icon'

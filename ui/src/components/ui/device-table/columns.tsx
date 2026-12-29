@@ -110,7 +110,9 @@ export const DEVICE_COLUMNS = [
   columnHelper.accessor((row) => getDeviceState(row), {
     header: () => <TextWithTranslation name='Status' />,
     id: DeviceTableColumnIds.STATE,
-    size: 150,
+    // Fits the longest Russian action, "Освободить устройство", with the quarantine, diagnostics and admin icons.
+    // A longer label in another locale is cut with an ellipsis instead of running into the next column.
+    size: 300,
     meta: {
       columnName: 'Status',
       columnGroup: ColumnGroup.DEVICE_INFO,
@@ -435,7 +437,7 @@ export const DEVICE_COLUMNS = [
     (row) => row.createdAt && dateToFormattedString({ value: row.createdAt }),
     textColumnDef({
       columnId: DeviceTableColumnIds.RELEASED,
-      columnName: 'Released',
+      columnName: 'Release date',
       columnGroup: ColumnGroup.GROUP_USER_DETAILS,
       size: 120,
     })

@@ -15,6 +15,7 @@ import { useRemoveDevice } from '@/lib/hooks/use-remove-device.hook'
 import { useUpdateDevice } from '@/lib/hooks/use-update-device.hook'
 import { useRenewAdbPort } from '@/lib/hooks/use-renew-adb-port.hook'
 import { useSetDeviceQuarantine } from '@/lib/hooks/use-set-device-quarantine.hook'
+import { joinLabeledValues } from '@/lib/utils/join-labeled-values.util'
 
 import { EditableInfo } from './editable-info'
 import { validateAdbPort } from './helpers'
@@ -81,7 +82,6 @@ export const DeviceItem = observer(({ device, removeFilters }: DeviceItemProps) 
   return (
     <>
       <ListItem
-        extraSubtitle={`${t('Serial')}: ${device.serial} - ${t('OS')}: ${device.version} - SDK: ${device.sdk} - ${t('Location')}: ${device.provider?.name} - ${t('Group Origin')}: ${device.group?.originName}`}
         isNeedConfirmRemove={deviceSettingsService.needConfirm}
         isOpenable={false}
         isSelected={deviceSettingsService.isItemSelected(device.serial)}
@@ -111,19 +111,27 @@ export const DeviceItem = observer(({ device, removeFilters }: DeviceItemProps) 
             </Button>
           </>
         }
+        extraSubtitle={joinLabeledValues([
+          [t('Serial'), device.serial],
+          [t('OS'), device.version],
+          ['SDK', device.sdk],
+          [t('Location'), device.provider?.name],
+          [t('Group Origin'), device.group?.originName],
+        ])}
         indicator={
-          <Button
-            activated={isUpdatedChanged}
-            appearance={!isUpdatedChanged ? 'accent' : 'accent-invariable'}
-            before={<Icon24DoneOutline height={20} width={20} />}
-            className={styles.saveButton}
-            disabled={!isUpdatedChanged}
-            mode='tertiary'
-            size='s'
-            onClick={onSaveClick}
-          >
-            {t('Save')}
-          </Button>
+          // Save appears once there is something to save, instead of sitting greyed out on every row
+          isUpdatedChanged && (
+            <Button
+              appearance='accent'
+              before={<Icon24DoneOutline height={20} width={20} />}
+              className={styles.saveButton}
+              mode='secondary'
+              size='s'
+              onClick={onSaveClick}
+            >
+              {t('Save')}
+            </Button>
+          )
         }
         subtitle={
           <>

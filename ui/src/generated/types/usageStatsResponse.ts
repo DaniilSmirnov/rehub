@@ -5,14 +5,23 @@
  * Control and manages real Smartphone devices from browser and restful apis
  * OpenAPI spec version: 1.4.7
  */
+import type { DayUsage } from './dayUsage'
 import type { DeviceUsage } from './deviceUsage'
+import type { ModelUsage } from './modelUsage'
+import type { UsageSummary } from './usageSummary'
 import type { UserUsage } from './userUsage'
 
 export interface UsageStatsResponse {
+  /** Day by day; empty for a period longer than 400 days */
+  daily: DayUsage[]
   devices: DeviceUsage[]
   /** Unix time in milliseconds */
   from: number
+  /** Busy time in milliseconds by weekday (0 is Monday) and hour of the day */
+  hourly: number[][]
+  models: ModelUsage[]
   success: boolean
+  summary: UsageSummary
   /** Unix time in milliseconds */
   to: number
   users: UserUsage[]

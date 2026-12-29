@@ -35,6 +35,23 @@ describe('token scopes', () => {
         expect(isOperationAllowed('devices', op('POST', '/user/accessTokens', 'user'))).toBe(false)
     })
 
+    // Express answered /user/FullAccessTokens too, which the scope check did not see as a token path
+    it('treats token paths in any letter case as token paths', () => {
+        expect(isOperationAllowed('read', op('GET', '/user/FULLACCESSTOKENS', 'user'))).toBe(false)
+        expect(isOperationAllowed('read', op('GET', '/User/FullAccessTokens', 'user'))).toBe(false)
+        expect(isOperationAllowed('read', op('GET', '/user/accesstokens/1', 'user'))).toBe(false)
+        expect(isOperationAllowed('devices', op('POST', '/user/AccessTokens', 'user'))).toBe(false)
+    })
+
+    it('lets devices tokens reach the storage units, which the device uses to install and upload', () => {
+        expect(isOperationAllowed('devices', op('GET', '/s/apk/id/app.apk', 'not-swagger'))).toBe(true)
+        expect(isOperationAllowed('devices', op('POST', '/s/upload/image', 'not-swagger'))).toBe(true)
+        expect(isOperationAllowed('devices', op('GET', '/s/blob/id/file', 'not-swagger'))).toBe(true)
+        // Only outside the API: an API operation of that path would carry its own tags
+        expect(isOperationAllowed('devices', op('GET', '/s/blob/id/file', 'user'))).toBe(false)
+        expect(isOperationAllowed('read', op('POST', '/s/upload/image', 'not-swagger'))).toBe(false)
+    })
+
     it('keeps read tokens off the WebSocket', () => {
         expect(allowsWebSocket('read')).toBe(false)
         expect(allowsWebSocket('devices')).toBe(true)

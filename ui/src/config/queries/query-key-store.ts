@@ -57,7 +57,8 @@ export const queries = createQueryKeyStore({
     },
     shell: {
       queryKey: null,
-      queryFn: () => getShellDevices({ target: 'user' }),
+      // Shell commands run only on the devices the user holds, see runTx in the websocket unit
+      queryFn: () => getShellDevices({ target: 'user', owner: 'me' }),
     },
     bySerial: (serial: string) => ({
       queryKey: [serial],

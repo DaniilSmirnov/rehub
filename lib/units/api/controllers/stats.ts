@@ -29,9 +29,13 @@ export async function getUsageStats(req: ApiRequest, res: Response) {
     if (typeof period === 'string') {
         return apiutil.respond(res, 400, `Bad Request: ${period}`)
     }
+    const tzOffsetMinutes = req.query.tzOffset === undefined ? 0 : Number(req.query.tzOffset)
+    if (!Number.isInteger(tzOffsetMinutes) || Math.abs(tzOffsetMinutes) > 14 * 60) {
+        return apiutil.respond(res, 400, 'Bad Request: tzOffset must be whole minutes from -840 to 840')
+    }
     try {
         const {from, to} = period as Period
-        const report = await getUsageReport(from, to)
+        const report = await getUsageReport(from, to, {tzOffsetMinutes})
         return apiutil.respond(res, 200, 'Usage statistics', {...report})
     }
     catch (err: unknown) {

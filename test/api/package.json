@@ -1,0 +1,32 @@
+{
+  "name": "rehub-api-tests",
+  "version": "0.0.1",
+  "description": "API tests for ReHub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "generate": "openapi-typescript ../../lib/units/api/swagger/api_v1.yaml -o generated/schema.d.ts && node scripts/generate-operations.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config . --max-warnings 0"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.56.1",
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.15.18",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "js-yaml": "^4.3.3",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "engines": {
+    "node": ">=22.18.0",
+    "npm": ">=8.5.2"
+  }
+}

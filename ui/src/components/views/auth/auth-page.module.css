@@ -1,28 +1,104 @@
+/* The sign-in sheet floats in the middle of the grouped background, as a single section */
 .authPage {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  display: grid;
+  place-items: center;
 
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
-  padding: 15px;
-
-  background: var(--vkui--color_background_content);
+  min-height: 100dvh;
+  padding: var(--ds-space-l) var(--ds-space-m);
 }
 
 .form {
-  min-width: 250px;
-  max-width: 450px;
-  height: 100%;
-  margin: 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  padding: var(--ds-space-l) var(--ds-space-s);
+  border-radius: var(--ds-radius-sheet);
 }
 
 .logo {
   display: block;
-  margin: 40px auto;
+  margin: var(--ds-space-m) auto var(--ds-space-l);
 }
 
 .contactButton {
   display: block;
-  margin: 10px auto;
+  margin: var(--ds-space-xs) auto 0;
+}
+
+/*
+ * Only the sign-in page: a soft colour field that drifts slowly behind the sheet. Two oversized layers of
+ * radial colour move on the compositor (transform only), out of step, so the mix never loops visibly.
+ * They sit above the static app backdrop (body::before) and below the sheet. Motion stops under
+ * prefers-reduced-motion; prefers-contrast: more drops the colour.
+ */
+.authPage::before,
+.authPage::after {
+  pointer-events: none;
+  will-change: transform;
+  content: '';
+
+  position: fixed;
+  z-index: -1;
+
+  /* Larger than the viewport, so the drift never shows an edge */
+  inset: -30vmax;
+}
+
+.authPage::before {
+  background:
+    radial-gradient(38vmax 32vmax at 30% 30%, var(--ds-aurora-a), transparent 70%),
+    radial-gradient(34vmax 30vmax at 72% 68%, var(--ds-aurora-b), transparent 70%),
+    radial-gradient(30vmax 26vmax at 70% 28%, var(--ds-aurora-c), transparent 70%);
+  animation: aurora-drift-a 48s ease-in-out infinite alternate;
+}
+
+.authPage::after {
+  background:
+    radial-gradient(32vmax 28vmax at 34% 70%, var(--ds-aurora-d), transparent 70%),
+    radial-gradient(26vmax 24vmax at 52% 46%, var(--ds-aurora-e), transparent 70%);
+  animation: aurora-drift-b 64s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift-a {
+  0% {
+    transform: translate3d(-6vmax, -4vmax, 0) rotate(0deg) scale(1);
+  }
+
+  50% {
+    transform: translate3d(5vmax, 3vmax, 0) rotate(18deg) scale(1.1);
+  }
+
+  100% {
+    transform: translate3d(-2vmax, 6vmax, 0) rotate(-10deg) scale(0.95);
+  }
+}
+
+@keyframes aurora-drift-b {
+  0% {
+    transform: translate3d(6vmax, 4vmax, 0) rotate(0deg) scale(1.05);
+  }
+
+  50% {
+    transform: translate3d(-5vmax, -2vmax, 0) rotate(-22deg) scale(0.95);
+  }
+
+  100% {
+    transform: translate3d(3vmax, -6vmax, 0) rotate(12deg) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authPage::before,
+  .authPage::after {
+    will-change: auto;
+    animation: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .authPage::before,
+  .authPage::after {
+    display: none;
+  }
 }

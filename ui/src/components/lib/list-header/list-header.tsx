@@ -2,17 +2,7 @@ import { useEffect, useState } from 'react'
 import { observer } from 'mobx-react-lite'
 import { useInjection } from 'inversify-react'
 import { useTranslation } from 'react-i18next'
-import {
-  Button,
-  ButtonGroup,
-  Checkbox,
-  Flex,
-  Pagination,
-  Placeholder,
-  Search,
-  Skeleton,
-  Tooltip,
-} from '@vkontakte/vkui'
+import { Button, ButtonGroup, Checkbox, Flex, Placeholder, Search, Skeleton, Tooltip } from '@vkontakte/vkui'
 import {
   Icon16DeleteOutline,
   Icon16Lock,
@@ -21,6 +11,7 @@ import {
   Icon28InboxOutline,
 } from '@vkontakte/icons'
 
+import { LocalizedPagination } from '@/components/lib/localized-pagination'
 import { WarningModal } from '@/components/ui/modals'
 import { BaseSelect } from '@/components/lib/base-select'
 import { TitledValue } from '@/components/lib/titled-value'
@@ -100,18 +91,21 @@ export const ListHeader = observer(
         title={title}
         onAfterButtonClick={onAddItem}
       >
-        <Flex align='center' justify='space-between' noWrap>
+        {/* Find and act: the search, then the actions on the selected items */}
+        <div className={styles.toolbar}>
           <Search
             className={styles.search}
+            clearLabel={t('Clear')}
             placeholder={t('Search')}
             value={listService.globalFilter}
             onChange={(event) => listService.setGlobalFilter(event.target.value)}
           />
-          <ButtonGroup align='center' gap='s'>
+          <ButtonGroup align='center' className={styles.actions} gap='s'>
             {actions}
             <Tooltip appearance='accent' description={t('Enable Disable confirmation for items removing')}>
               <Button
                 activated={listService.needConfirm}
+                appearance='neutral'
                 before={listService.needConfirm ? <Icon16Lock /> : <Icon16UnlockOutline />}
                 mode='tertiary'
                 size='s'
@@ -123,6 +117,7 @@ export const ListHeader = observer(
             <div>
               <Tooltip appearance='accent' description={t('Remove selected items')}>
                 <Button
+                  appearance='negative'
                   before={<Icon16DeleteOutline />}
                   disabled={isRemoveButtonDisabled}
                   mode='tertiary'
@@ -134,9 +129,10 @@ export const ListHeader = observer(
               </Tooltip>
             </div>
           </ButtonGroup>
-        </Flex>
+        </div>
         {beforePagination}
-        <Flex align='center' justify='space-between'>
+        {/* The selection, as a quiet bar over the list */}
+        <div className={styles.selectionBar}>
           <Checkbox
             checked={listService.isAllItemsOnPageSelected}
             className={styles.selectAllCheckbox}
@@ -144,24 +140,7 @@ export const ListHeader = observer(
           >
             {t('Select all')}
           </Checkbox>
-          <Flex align='center' className={styles.pagination}>
-            <Pagination
-              boundaryCount={1}
-              currentPage={listService.currentPage}
-              navigationButtonsStyle='both'
-              siblingCount={2}
-              totalPages={listService.totalPages}
-              onChange={(page) => listService.setCurrentPage(page)}
-            />
-            <BaseSelect
-              options={PAGE_SIZE_OPTIONS}
-              selectType='plain'
-              stretched={false}
-              value={listService.pageSize}
-              onChange={(value) => listService.setPageSize(Number(value))}
-            />
-          </Flex>
-          <Flex align='center' className={styles.afterPagination}>
+          <span className={styles.counts}>
             <TitledValue
               className={styles.titledValue}
               isValueLoading={isItemsLoading}
@@ -174,8 +153,8 @@ export const ListHeader = observer(
               title={t('Selected')}
               value={listService.selectedItems.length}
             />
-          </Flex>
-        </Flex>
+          </span>
+        </div>
         {children}
         <ConditionalRender conditions={[listService.isPaginatedItemsEmpty && !isItemsLoading]}>
           <Placeholder icon={<Icon28InboxOutline />}>{t('Empty')}</Placeholder>
@@ -195,6 +174,29 @@ export const ListHeader = observer(
               ))}
           </Flex>
         </ConditionalRender>
+        {/* Pages under the list, where the eye ends up after reading it */}
+        <div className={styles.footer}>
+          <ConditionalRender conditions={[listService.totalPages > 1]}>
+            <LocalizedPagination
+              boundaryCount={1}
+              currentPage={listService.currentPage}
+              navigationButtonsStyle='both'
+              siblingCount={2}
+              totalPages={listService.totalPages}
+              onChange={(page) => listService.setCurrentPage(page)}
+            />
+          </ConditionalRender>
+          <label className={styles.pageSize}>
+            <span>{t('Per page')}</span>
+            <BaseSelect
+              options={PAGE_SIZE_OPTIONS}
+              selectType='plain'
+              stretched={false}
+              value={listService.pageSize}
+              onChange={(value) => listService.setPageSize(Number(value))}
+            />
+          </label>
+        </div>
         <WarningModal
           description={t('Really delete selected items')}
           isOpen={isConfirmationOpen}

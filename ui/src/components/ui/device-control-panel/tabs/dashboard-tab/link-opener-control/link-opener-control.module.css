@@ -1,3 +1,21 @@
 .browserList {
-  margin-top: 10px;
+  margin-top: var(--ds-space-s);
+}
+
+.browser {
+  display: inline-flex;
+  gap: var(--ds-space-xs);
+  align-items: center;
+  min-width: 0;
+}
+
+.browserName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.noBrowsers {
+  margin-top: var(--ds-space-s);
+  color: var(--ds-label-secondary);
 }

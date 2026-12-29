@@ -19,6 +19,15 @@ export type MessageHandler = (channel: string, message: unknown) => void
 // The per-connection handler map: message type name -> handler.
 export type HandlerMap = Record<string, MessageHandler>
 
+const deepFreeze = <T>(value: T): T => {
+    // Typed arrays (protobuf bytes) cannot be frozen and are left as they are
+    if (value !== null && typeof value === 'object' && !ArrayBuffer.isView(value) && !Object.isFrozen(value)) {
+        Object.freeze(value)
+        for (const nested of Object.values(value)) {deepFreeze(nested)}
+    }
+    return value
+}
+
 export class ClientDispatcher {
     private connections = new Map<string, HandlerMap>()
 
@@ -38,14 +47,24 @@ export class ClientDispatcher {
 
     // Fan a decoded broadcast out to every connection that handles `typeName`.
     // A throwing handler is isolated so it cannot starve the other connections.
+    //
+    // The message is copied once and frozen, then shared: a copy per connection made every
+    // broadcast cost O(connections) deep clones, the first thing to saturate the unit with
+    // many open tabs. A handler that tries to mutate it throws and is isolated like any other.
     dispatch(typeName: string, channel: string, message: unknown): void {
+        let shared: unknown
+        let prepared = false
         for (const handlers of this.connections.values()) {
             const handler = handlers[typeName]
             if (!handler) {
                 continue
             }
+            if (!prepared) {
+                shared = deepFreeze(structuredClone(message))
+                prepared = true
+            }
             try {
-                handler(channel, structuredClone(message))
+                handler(channel, shared)
             }
             catch (err: unknown) {
                 log.error('Broadcast handler for %s failed: %s', typeName, err instanceof Error ? formatCaughtError(err) : String(err))

@@ -67,3 +67,72 @@ describe('computeUsage', () => {
         expect(report.devices).toEqual([])
     })
 })
+
+describe('computeUsage breakdowns', () => {
+    const DAY = 24 * H
+
+    it('sums up the fleet', () => {
+        const report = computeUsage([
+            take('a', 'u1', 0), leave('a', 'u1', 2 * H),
+            take('b', 'u2', H), leave('b', 'u2', 2 * H),
+        ], 0, 10 * H, [{serial: 'a'}, {serial: 'b'}, {serial: 'idle'}])
+
+        expect(report.summary).toEqual({
+            sessions: 2,
+            busyMs: 3 * H,
+            devices: 3,
+            activeDevices: 2,
+            activeUsers: 2,
+            utilization: 3 * H / (10 * H * 3),
+        })
+    })
+
+    it('splits busy time by day and counts a session on the day it started', () => {
+        const report = computeUsage([take('a', 'u1', 22 * H), leave('a', 'u1', 26 * H)], 0, 3 * DAY)
+
+        expect(report.daily).toEqual([
+            {start: 0, sessions: 1, busyMs: 2 * H, activeDevices: 1},
+            {start: DAY, sessions: 0, busyMs: 2 * H, activeDevices: 1},
+            {start: 2 * DAY, sessions: 0, busyMs: 0, activeDevices: 0},
+        ])
+    })
+
+    it('counts days and hours in the requested time zone', () => {
+        // 1970-01-01 was a Thursday; 22:30 UTC is 01:30 on Friday at UTC+3
+        const report = computeUsage([take('a', 'u1', 22.5 * H), leave('a', 'u1', 23 * H)], 0, 2 * DAY, [], {
+            tzOffsetMinutes: 180,
+        })
+
+        expect(report.hourly[4][1]).toBe(0.5 * H)
+        expect(report.hourly.flat().reduce((sum, value) => sum + value, 0)).toBe(0.5 * H)
+        expect(report.daily.map((day) => [day.start, day.busyMs])).toEqual([
+            [-3 * H, 0],
+            [DAY - 3 * H, 0.5 * H],
+            [2 * DAY - 3 * H, 0],
+        ])
+    })
+
+    it('splits a session across weekday hours', () => {
+        const report = computeUsage([take('a', 'u1', 10.5 * H), leave('a', 'u1', 12 * H)], 0, DAY)
+
+        expect(report.hourly[3][10]).toBe(0.5 * H)
+        expect(report.hourly[3][11]).toBe(H)
+    })
+
+    it('groups devices by model', () => {
+        const report = computeUsage([take('a', 'u1', 0), leave('a', 'u1', 4 * H)], 0, 10 * H, [
+            {serial: 'a', marketName: 'Pixel 8'},
+            {serial: 'b', marketName: 'Pixel 8'},
+            {serial: 'c', model: 'SM-G973F'},
+        ])
+
+        expect(report.models).toEqual([
+            {model: 'Pixel 8', devices: 2, sessions: 1, busyMs: 4 * H, utilization: 0.2},
+            {model: 'SM-G973F', devices: 1, sessions: 0, busyMs: 0, utilization: 0},
+        ])
+    })
+
+    it('leaves out the day-by-day series for a very long period', () => {
+        expect(computeUsage([], 0, 500 * DAY).daily).toEqual([])
+    })
+})

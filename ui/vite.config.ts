@@ -5,9 +5,28 @@ import { resolve } from 'node:path'
 
 import react from '@vitejs/plugin-react-swc'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import type { Plugin } from 'vite'
+
+/*
+ * console-feed finds the global object with eval('this') when its module loads. The Content
+ * Security Policy of the app unit forbids string eval, which would stop the whole app, so the
+ * lookup becomes globalThis. TODO: drop with console-feed (see the alias below)
+ */
+const consoleFeedWithoutEval = (): Plugin => ({
+  name: 'console-feed-without-eval',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/console-feed[\\/]lib[\\/]Transform[\\/]replicator[\\/]index\.js$/.test(id)) return null
+    const patched = code.replace(/var savedEval = eval;\s*return savedEval\('this'\);/, 'return globalThis;')
+
+    if (patched === code) throw new Error('console-feed changed: update consoleFeedWithoutEval in vite.config.ts')
+
+    return { code: patched, map: null }
+  },
+})
 
 export default defineConfig({
-  plugins: [react({ tsDecorators: true }), tsconfigPaths(), svgr()],
+  plugins: [consoleFeedWithoutEval(), react({ tsDecorators: true }), tsconfigPaths(), svgr()],
   resolve: {
     alias: [
       { find: /^@vkontakte\/vkui$/, replacement: '@vkontakte/vkui/dist/cssm' },
@@ -57,7 +76,7 @@ export default defineConfig({
     globalSetup: './test-global-setup.ts',
     coverage: {
       reporter: ['html'],
-      include: ['src/**/*'],
+      include: ['src/**/*.{ts,tsx}'],
       exclude: ['**/*.stories.*'],
     },
   },

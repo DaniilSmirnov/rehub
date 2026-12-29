@@ -8,6 +8,8 @@ import { ContentCard } from '@/components/lib/content-card'
 
 import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
+import styles from './reset-settings.module.css'
+
 export const ResetSettings = observer(() => {
   const { t } = useTranslation()
 
@@ -15,9 +17,12 @@ export const ResetSettings = observer(() => {
 
   return (
     <ContentCard before={<Icon28SyncOutline height={20} width={20} />} title={t('Reset Settings')}>
-      <Button size='m' stretched onClick={() => settingsService.resetToDefaults()}>
-        {t('Reset general settings')}
-      </Button>
+      {/* Secondary: resetting is a rare step, not the main action of the page */}
+      <div className={styles.row}>
+        <Button mode='secondary' size='m' onClick={() => settingsService.resetToDefaults()}>
+          {t('Reset general settings')}
+        </Button>
+      </div>
     </ContentCard>
   )
 })

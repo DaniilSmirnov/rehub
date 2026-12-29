@@ -1,0 +1,49 @@
+# A provider host: the Android devices plugged into this machine, served to a rehub installation
+# that runs elsewhere (docker-compose-prod.yaml or Kubernetes). See "Devices on other hosts" in
+# doc/deployment/docker.md.
+#
+#   docker compose -f docker-compose-provider.yaml --env-file provider.env up -d
+#
+# provider.env needs (example values):
+#   STF_SECRET=<the same as on the central host>
+#   ZMQ_SECRET=<the same as on the central host>
+#   STF_DOMAIN=rehub.example.com             # what users type in the browser
+#   STF_PORT=443
+#   REHUB_PROCESSOR=tcp://rehub.example.com:7160
+#   PROVIDER_NAME=lab-2.example.com          # this host's name, as the central nginx resolves it
+#   PROVIDER_PUBLIC_IP=lab-2.example.com     # address users use for `adb connect`
+services:
+    adbd:
+        image: "devicefarmer/adb:latest"
+        restart: unless-stopped
+        volumes:
+            - /dev/bus/usb:/dev/bus/usb
+        privileged: true
+        healthcheck:
+            test: nc -vz 127.0.0.1 5037
+            interval: 1m30s
+            timeout: 30s
+            retries: 5
+            start_period: 30s
+    provider:
+        image: ghcr.io/daniilsmirnov/rehub:${REHUB_TAG:-develop}
+        restart: unless-stopped
+        environment:
+            ZMQ_SECRET: ${ZMQ_SECRET:?Set ZMQ_SECRET, the same as on the central host}
+        ports:
+            - "12010-12100:12010-12100"
+        depends_on:
+            adbd:
+                condition: service_healthy
+        command: >-
+            stf provider
+            --name ${PROVIDER_NAME:?Set PROVIDER_NAME}
+            --adb-host adbd
+            --no-cleanup
+            --connect-processor ${REHUB_PROCESSOR:?Set REHUB_PROCESSOR, e.g. tcp://rehub.example.com:7160}
+            --storage-url https://${STF_DOMAIN}:${STF_PORT}/
+            --public-ip ${PROVIDER_PUBLIC_IP:-${PROVIDER_NAME}}
+            --min-port=12010 --max-port=12100
+            --heartbeat-interval 10000
+            --screen-ws-url-pattern "wss://${STF_DOMAIN}:${STF_PORT}/d/${PROVIDER_NAME}/<%= publicPort %>/"
+            --secret=${STF_SECRET:?Set STF_SECRET, the same as on the central host}

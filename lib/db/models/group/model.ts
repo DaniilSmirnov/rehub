@@ -81,8 +81,8 @@ export const addGroupUser = async(id: string|undefined, email: string) => {
         ])
 
         if (group?.id) {
-            GroupChangeHandler.sendGroupChange(group, group.users.concat([email]), false, false, true, [email], false, [], 'updated')
-            GroupChangeHandler.treatGroupUsersChange(group, [email], group.isActive, true)
+            await GroupChangeHandler.sendGroupChange(group, group.users.concat([email]), false, false, true, [email], false, [], 'updated')
+            await GroupChangeHandler.treatGroupUsersChange(group, [email], group.isActive, true)
         }
 
         let userModifided = false
@@ -113,19 +113,16 @@ export const addAdminsToGroup = async(id: string) => {
 
     const newUsers = (group?.users || []).concat(adminsEmails)
 
-    adminsEmails.map(async email => {
+    // $addToSet, not read-modify-write: concurrent group changes must not drop a subscription
+    await Promise.all(adminsEmails.map(async email => {
         const oldUser = await UserModel.loadUser(email)
         const newUser = await db.users.findOneAndUpdate(
             {email},
-            {
-                $set: {
-                    'groups.subscribed': (oldUser?.groups?.subscribed || []).concat([id])
-                }
-            },
+            {$addToSet: {'groups.subscribed': id}},
             {returnDocument: 'after'}
         )
         UserChangeHandler.updateUserHandler(oldUser, newUser)
-    })
+    }))
 
 
     const stats = await db.groups.updateOne(
@@ -139,8 +136,8 @@ export const addAdminsToGroup = async(id: string) => {
         }
     )
 
-    GroupChangeHandler.sendGroupChange(group, newUsers, false, false, true, adminsEmails, false, [], 'updated')
-    GroupChangeHandler.treatGroupUsersChange(group, newUsers, group?.isActive, true)
+    await GroupChangeHandler.sendGroupChange(group, newUsers, false, false, true, adminsEmails, false, [], 'updated')
+    await GroupChangeHandler.treatGroupUsersChange(group, newUsers, group?.isActive, true)
 
     return stats
 }
@@ -178,8 +175,8 @@ export const removeGroupUser = async(id: string, email: string) => {
         )
     ])
 
-    GroupChangeHandler.sendGroupChange(group, group?.users, false, false, false, [email], false, [], 'updated')
-    GroupChangeHandler.treatGroupUsersChange(group, [email], group?.isActive, false)
+    await GroupChangeHandler.sendGroupChange(group, group?.users, false, false, false, [email], false, [], 'updated')
+    await GroupChangeHandler.treatGroupUsersChange(group, [email], group?.isActive, false)
 
     if (user) {
         const newUser = await UserModel.loadUser(email)
@@ -198,8 +195,8 @@ export const addOriginGroupDevice = async(group: GroupDocument, serial: string) 
     )
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], true, [serial], 'updated')
-    GroupChangeHandler.treatGroupDevicesChange(group, newGroup, [serial], true)
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], true, [serial], 'updated')
+    await GroupChangeHandler.treatGroupDevicesChange(group, newGroup, [serial], true)
 
     return newGroup
 }
@@ -217,8 +214,8 @@ export const removeOriginGroupDevice = async(group: GroupDocument, serial: strin
     )
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [serial], 'updated')
-    GroupChangeHandler.treatGroupDevicesChange(group, newGroup, [serial], false)
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [serial], 'updated')
+    await GroupChangeHandler.treatGroupDevicesChange(group, newGroup, [serial], false)
 
     return newGroup
 }
@@ -286,8 +283,8 @@ export const addGroupDevices = async(group: GroupDocument, serials: string[]) =>
     )
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], true, _.xor(newDevices, group.devices), 'updated')
-    GroupChangeHandler.treatGroupDevicesChange(group, newGroup, serials, true)
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], true, _.xor(newDevices, group.devices), 'updated')
+    await GroupChangeHandler.treatGroupDevicesChange(group, newGroup, serials, true)
 
     return newGroup
 }
@@ -309,8 +306,8 @@ export const removeGroupDevices = async(group: GroupDocument, serials: string[])
     )
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, serials, 'updated')
-    GroupChangeHandler.treatGroupDevicesChange(group, newGroup, serials, false)
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, serials, 'updated')
+    await GroupChangeHandler.treatGroupDevicesChange(group, newGroup, serials, false)
 
     return newGroup
 }
@@ -448,7 +445,7 @@ export const getOwnerGroups = async(email: string) => {
     if (email === group?.owner?.email) {
         return getGroups()
     }
-    return getGroupsByIndex(email, 'owner')
+    return getGroupsByIndex(email, 'owner.email')
 }
 
 /** @returns {Promise<_mongo.WithId<_mongo.Document> | null>} */
@@ -472,8 +469,8 @@ export const createGroup = async(data: CreateGroupInput) => {
     if (!newGroup) {throw new Error(`Created group ${id} is missing`)}
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [], 'created')
-    GroupChangeHandler.sendGroupUsersChange(newGroup, newGroup?.users, [], true, 'GroupCreated')
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [], 'created')
+    await GroupChangeHandler.sendGroupUsersChange(newGroup, newGroup?.users, [], true, 'GroupCreated')
 
     return newGroup
 }
@@ -510,8 +507,8 @@ export const updateGroupName = async(id: string, name: string) => {
     )
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [], 'updated')
-    GroupChangeHandler.doUpdateDevicesGroupName(newGroup)
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, false, false, false, [], false, [], 'updated')
+    await GroupChangeHandler.doUpdateDevicesGroupName(newGroup)
 
     return newGroup
 }
@@ -546,22 +543,22 @@ export const updateUserGroup = async(group: GroupDocument, data: { duration: num
     const isChangedClass = group?.class !== newGroup?.class
 
     if (!newGroup) {throw new Error('Group disappeared during update')}
-    GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, isChangedDates, isChangedClass, false, [], false, [], 'updated')
+    await GroupChangeHandler.sendGroupChange(newGroup, newGroup?.users, isChangedDates, isChangedClass, false, [], false, [], 'updated')
 
     if (isBecomeActive && newGroup?.devices?.length) {
-        GroupChangeHandler.doUpdateDevicesCurrentGroup(newGroup, newGroup?.devices)
+        await GroupChangeHandler.doUpdateDevicesCurrentGroup(newGroup, newGroup?.devices)
     }
 
     if (isBecomeUnactive && newGroup?.devices?.length) {
-        GroupChangeHandler.doUpdateDevicesCurrentGroupFromOrigin(newGroup?.devices)
+        await GroupChangeHandler.doUpdateDevicesCurrentGroupFromOrigin(newGroup?.devices)
     }
 
     if (isChangedDates && isActive) {
-        GroupChangeHandler.doUpdateDevicesCurrentGroupDates(newGroup)
+        await GroupChangeHandler.doUpdateDevicesCurrentGroupDates(newGroup)
     }
 
     if (isChangedName) {
-        GroupChangeHandler.doUpdateDevicesGroupName(newGroup)
+        await GroupChangeHandler.doUpdateDevicesGroupName(newGroup)
     }
 
     return newGroup
@@ -597,8 +594,8 @@ export const deleteUserGroup = async(id: string) => {
         await AllModel.updateDevicesCurrentGroupFromOrigin(group?.devices)
     }
 
-    GroupChangeHandler.sendGroupChange(group, group?.users, false, false, false, [], false, [], 'deleted')
-    GroupChangeHandler.treatGroupDeletion(group)
+    await GroupChangeHandler.sendGroupChange(group, group?.users, false, false, false, [], false, [], 'deleted')
+    await GroupChangeHandler.treatGroupDeletion(group)
 
     return 'deleted'
 }

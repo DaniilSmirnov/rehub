@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
 import { ButtonGroup, EllipsisText, Flex, Button } from '@vkontakte/vkui'
 import {
-  Icon24CancelOutline,
+  Icon20CancelCircleOutline,
   Icon24VerticalRectangle9x16Outline,
   Icon28DevicesOutline,
   Icon24PictureInPicture16x9Outline,
@@ -14,7 +14,9 @@ import {
 } from '@vkontakte/icons'
 
 import { WarningModal } from '@/components/ui/modals'
+import { DeviceAdminLink } from '@/components/ui/device-admin-link'
 import { ConditionalRender } from '@/components/lib/conditional-render'
+import { glassClassName } from '@/components/lib/glass-surface'
 import { DeviceAudioControl } from '@/components/ui/device-audio-control/device-audio-control'
 import { ScreenQualitySelector } from '@/components/ui/screen-quality-selector'
 
@@ -47,6 +49,12 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
 
   const deviceTitle =
     device?.platform === 'Android' ? `${device?.manufacturer || ''} ${device?.marketName || ''}` : device?.model || ''
+  const deviceSubtitle = [
+    device?.platform && device.version ? `${device.platform} ${device.version}` : '',
+    device?.serial,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const currentRotation = `${t('Current rotation:')} ${deviceScreenStore.getScreenRotation}°`
 
   usePageTitle(deviceTitle)
@@ -67,12 +75,41 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
   }, [])
 
   return (
-    <Flex align='center' className={styles.deviceHeader} id='deviceTopBar' justify='space-between'>
-      <Flex align='center' className={styles.deviceName} id='deviceName' noWrap>
-        <Icon28DevicesOutline className={styles.icon} height={25} width={25} />
-        <EllipsisText>{deviceTitle}</EllipsisText>
-      </Flex>
-      <ButtonGroup align='center' gap='none' mode='horizontal'>
+    <div className={styles.deviceHeader} id='deviceTopBar'>
+      <div className={styles.titleRow}>
+        <Flex align='center' className={styles.deviceName} id='deviceName' noWrap>
+          <Icon28DevicesOutline className={styles.icon} height={25} width={25} />
+          <span className={styles.titleText}>
+            <span className={styles.title}>{deviceTitle}</span>
+            <EllipsisText className={styles.subtitle}>{deviceSubtitle}</EllipsisText>
+          </span>
+        </Flex>
+        {/* Ending the session is the one action that changes the device for others, so it is spelled out */}
+        <Button
+          appearance={onReturnToTab ? 'neutral' : 'negative'}
+          aria-label={onReturnToTab ? t('Return to tab') : t('Stop Using')}
+          className={styles.endButton}
+          mode='secondary'
+          size='s'
+          title={onReturnToTab ? t('Return to tab') : t('Stop Using')}
+          before={
+            onReturnToTab ? (
+              <Icon24PictureInPictureOut16x9Outline height={20} width={20} />
+            ) : (
+              <Icon20CancelCircleOutline />
+            )
+          }
+          onClick={onReturnToTab || (() => setIsConfirmationOpen(true))}
+        >
+          <span className={styles.endLabel}>{onReturnToTab ? t('Return to tab') : t('Stop Using')}</span>
+        </Button>
+      </div>
+      <ButtonGroup
+        align='center'
+        className={cn(styles.tools, glassClassName({ pill: true }))}
+        gap='none'
+        mode='horizontal'
+      >
         {!onReturnToTab && (
           <Button
             appearance='neutral'
@@ -112,24 +149,15 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         />
         <ConditionalRender conditions={[device?.platform === 'Android']}>
           <ScreenQualitySelector useNativeSlider={Boolean(onReturnToTab)} />
-          <DeviceAudioControl enabled={deviceBySerialStore.session.ready} url={device?.display?.url} />
+          <DeviceAudioControl
+            className={styles.topButton}
+            enabled={deviceBySerialStore.session.ready}
+            url={device?.display?.url}
+          />
         </ConditionalRender>
-        <Button
-          appearance='neutral'
-          aria-label={onReturnToTab ? t('Return to tab') : t('Stop Using')}
-          borderRadiusMode='inherit'
-          className={styles.topButton}
-          mode='tertiary'
-          title={onReturnToTab ? t('Return to tab') : t('Stop Using')}
-          before={
-            onReturnToTab ? (
-              <Icon24PictureInPictureOut16x9Outline />
-            ) : (
-              <Icon24CancelOutline fill='var(--vkui--color_icon_negative)' />
-            )
-          }
-          onClick={onReturnToTab || (() => setIsConfirmationOpen(true))}
-        />
+        <ConditionalRender conditions={[!onReturnToTab]}>
+          <DeviceAdminLink className={styles.topButton} serial={device?.serial || ''} inTopBar />
+        </ConditionalRender>
       </ButtonGroup>
       <WarningModal
         description={t('Are you sure? Device will be cleaned')}
@@ -139,11 +167,15 @@ export const DeviceTopBar = observer((props: DeviceTopBarProps) => {
         onOk={async () => {
           if (!device?.serial) return
 
-          await deviceDisconnection.stopUsingDevice(device.serial)
+          if (!(await deviceDisconnection.stopUsingDevice(device.serial))) {
+            setIsConfirmationOpen(false)
+
+            return
+          }
 
           navigate(getMainRoute(), { replace: true })
         }}
       />
-    </Flex>
+    </div>
   )
 })

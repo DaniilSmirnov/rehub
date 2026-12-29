@@ -1,0 +1,110 @@
+# The ZeroMQ bus: proxy (app side, 7110) and processor (device side, 7160).
+# One replica of each: see "Scaling" in doc/deployment/kubernetes.md.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-proxy
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-proxy
+  ports:
+  - name: zmq
+    port: 7110
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-proxy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-proxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-proxy
+    spec:
+      containers:
+      - name: proxy
+        image: rehub
+        args:
+        - stf
+        - proxy
+        - proxy001
+        - --bind-router
+        - tcp://*:7110
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 7110
+        readinessProbe:
+          tcpSocket:
+            port: 7110
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rehub-processor
+spec:
+  selector:
+    app.kubernetes.io/name: rehub-processor
+  ports:
+  - name: zmq
+    port: 7160
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rehub-processor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rehub-processor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rehub-processor
+    spec:
+      containers:
+      - name: processor
+        image: rehub
+        args:
+        - stf
+        - processor
+        - --name
+        - processor
+        - --connect-proxy
+        - tcp://rehub-proxy:7110
+        - --bind-router
+        - tcp://*:7160
+        - --heartbeat-timeout
+        - '30000'
+        envFrom:
+        - configMapRef:
+            name: rehub-config
+        - secretRef:
+            name: rehub-secrets
+        ports:
+        - containerPort: 7160
+        readinessProbe:
+          tcpSocket:
+            port: 7160
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi

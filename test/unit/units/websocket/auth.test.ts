@@ -31,10 +31,17 @@ describe('Socket.IO authentication', () => {
     it('authenticates a user and accepts packets while the credential is valid', async () => {
         const {socket, next, packet} = await connect({email: user.email})
         expect(next).toHaveBeenCalledWith()
-        expect(socket.request.user).toBe(user)
+        expect(socket.request.user).toEqual({...user, adbKeys: []})
         const proceed = vi.fn()
         await packet[0](['input.type'], proceed)
         expect(proceed).toHaveBeenCalledWith()
+    })
+    it('reads a user without an adbKeys field as one with no keys', async () => {
+        const withKeys = partial<WithId<UserDocument>>({email: user.email, adbKeys: [{title: 'k', fingerprint: 'f'}]})
+        vi.mocked(db.loadUser).mockResolvedValue(withKeys)
+        expect((await connect({email: user.email})).socket.request.user).toBe(withKeys)
+        vi.mocked(db.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: user.email}))
+        expect((await connect({email: user.email})).socket.request.user.adbKeys).toEqual([])
     })
     it('disconnects an established connection after token expiry', async () => {
         vi.useFakeTimers()

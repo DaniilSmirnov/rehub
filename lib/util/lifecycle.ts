@@ -66,7 +66,7 @@ export default new (class Lifecycle {
         log.fatal(`Shutting down due to fatal error ${err || ''}`)
         this.ending = true
         // process.exit(1)
-        this.settle(this.cleanupsFatal).then(() =>
+        void this.settle(this.cleanupsFatal).then(() =>
             process.exit(1)
         )
     }

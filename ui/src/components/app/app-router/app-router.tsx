@@ -47,6 +47,7 @@ export const appRouter = createHashRouter(
               <Route element={<SettingsPage />} path='devices' />
               <Route element={<SettingsPage />} path='users' />
               <Route element={<SettingsPage />} path='shell' />
+              <Route element={<SettingsPage />} path='statistics' />
               <Route element={<SettingsPage />} path='activity' />
             </Route>
             <Route element={<GroupsPage />} path={getGroupsRoute()} />

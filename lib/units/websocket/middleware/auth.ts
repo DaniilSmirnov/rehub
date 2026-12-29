@@ -36,8 +36,11 @@ export default (options: AuthOptions) => {
                     return next(new Error('Invalid user'))
                 }
 
-                const user = await dbapi.loadUser(token.email)
-                if (user) {
+                const loaded = await dbapi.loadUser(token.email)
+                if (loaded) {
+                    // Users created before adbKeys was always written (older versions added it
+                    // with the first key) have no such field: read it as no keys
+                    const user = Array.isArray(loaded.adbKeys) ? loaded : {...loaded, adbKeys: []}
                     Object.assign(req, {user: userForScope(user, scopeOf(token)), tokenScope: scopeOf(token)})
                     // An established connection must not outlive expiry or token revocation.
                     socket.use(async (_packet, proceed) => {

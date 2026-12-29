@@ -24,6 +24,8 @@ describe('REST auth middleware', () => {
         auth({secret: 'secret'})(req, response(), next)
         await vi.waitFor(() => expect(next).toHaveBeenCalledWith())
         expect(req.options?.secret).toBe('secret')
+        // Before routing the operation is unknown: the scope is checked per operation
+        expect(accessTokenAuth).toHaveBeenCalledWith(req, {checkScope: false})
     })
     it('returns 500 for an unexpected authentication backend failure', async () => {
         vi.mocked(accessTokenAuth).mockRejectedValue(new Error('Database unavailable'))

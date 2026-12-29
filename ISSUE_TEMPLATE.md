@@ -1,4 +1,4 @@
-<!-- *Before creating an issue please make sure you are using the latest version of STF.* -->
+<!-- *Before creating an issue please make sure you are using the latest version of rehub.* -->
 
 **What is the issue or idea you have?**
 

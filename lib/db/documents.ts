@@ -54,6 +54,46 @@ export interface Collections {
     groups: GroupDocument
     teams: TeamDocument
     devices: DeviceDocument
+    outbox: OutboxDocument
+    groupTasks: GroupTaskDocument
+    leases: LeaseDocument
+}
+
+/** A side effect of a committed write, queued in the same transaction (db/outbox.ts). */
+export interface OutboxDocument {
+    _id?: import('mongodb').ObjectId
+    kind: 'broadcast' | 'ungroup'
+    // broadcast: the wire envelope to publish to the apps
+    payload?: Uint8Array | import('mongodb').Binary
+    // ungroup: the device whose control is released
+    serial?: string
+    createdAt: Date
+    attempts: number
+    nextAttemptAt: Date
+}
+
+export type GroupTaskType = 'ACTIVATE' | 'TRIM_WINDOWS' | 'EXPIRE_WINDOW' | 'EXPIRE_GROUP'
+
+/** A scheduled group transition (db/group-tasks.ts), claimed by one replica at a time. */
+export interface GroupTaskDocument {
+    _id: string
+    groupId: string
+    type: GroupTaskType
+    dueAt: Date
+    // The time the plan was made: the plan is replayed for it when the task runs
+    plannedAt: Date
+    // Changes on every replan, so a run of an outdated plan does nothing
+    token: string
+    leaseUntil: Date
+    owner: string | null
+    attempts: number
+}
+
+/** A named leadership lease (db/lease.ts). */
+export interface LeaseDocument {
+    _id: string
+    owner: string
+    until: Date
 }
 
 export type CreateGroupInput = Omit<GroupDocument, 'id' | 'devices' | 'lock' | 'users' | 'moderators' | 'runUrl'> & {

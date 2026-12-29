@@ -1,15 +1,12 @@
 import { Outlet, useMatch } from 'react-router'
 import cn from 'classnames'
 import { observer } from 'mobx-react-lite'
-import { useInjection } from 'inversify-react'
-import { useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery } from '@tanstack/react-query'
 
-import { Header } from '@/components/ui/header'
+import { AppSidebar } from '@/components/ui/app-sidebar'
 import { AlertMarquee } from '@/components/ui/alert-marquee'
 
 import { silentDeviceQueryKey } from '@/services/device-session'
-
-import { CONTAINER_IDS } from '@/config/inversify/container-ids'
 
 import type { SilentDevice } from '@/generated/types'
 
@@ -20,8 +17,12 @@ import type { SilentDevice } from '@/generated/types'
 const useHideHeader = (): boolean => {
   const match = useMatch('/silent-control/:provider/:serial/*')
   const { provider = '', serial = '' } = match?.params ?? {}
-  // Observes the query of the page's DeviceSession without fetching it
-  const { data, isError } = useQuery<SilentDevice>({ queryKey: silentDeviceQueryKey(provider, serial), enabled: false })
+  // Observes the query of the page's DeviceSession without fetching it. skipToken, unlike enabled: false,
+  // tells TanStack Query there is deliberately no queryFn here, so it does not log an error on every page
+  const { data, isError } = useQuery<SilentDevice>({
+    queryKey: silentDeviceQueryKey(provider, serial),
+    queryFn: skipToken,
+  })
 
   if (!match || isError) return false
 
@@ -29,20 +30,14 @@ const useHideHeader = (): boolean => {
 }
 
 export const MainLayout = observer(() => {
-  const settingsService = useInjection(CONTAINER_IDS.settingsService)
   const hideHeader = useHideHeader()
 
   // Keep the tree shape stable: remounting the outlet would restart the device session
   return (
     <>
-      {!hideHeader && <Header />}
-      {!hideHeader && <AlertMarquee />}
-      <main
-        className={cn('pageWrapper', {
-          headless: hideHeader,
-          marqueeOffset: !hideHeader && settingsService.isAlertMessageActive,
-        })}
-      >
+      {!hideHeader && <AppSidebar />}
+      <main className={cn('pageWrapper', { headless: hideHeader })}>
+        {!hideHeader && <AlertMarquee />}
         <Outlet />
       </main>
     </>

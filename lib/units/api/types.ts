@@ -54,10 +54,11 @@ export function requireString(value: unknown, name = 'parameter'): string {
     return value
 }
 
-export function optionalNonnegativeNumber(value: string | undefined, name: string): number | undefined {
+// express-openapi has already coerced a query parameter the spec types as a number
+export function optionalNonnegativeNumber(value: string | number | undefined, name: string): number | undefined {
     if (value === undefined) {return undefined}
     const parsed = Number(value)
-    if (!value.trim() || !Number.isFinite(parsed) || parsed < 0) {
+    if ((typeof value === 'string' && !value.trim()) || !Number.isFinite(parsed) || parsed < 0) {
         throw Object.assign(new Error(`Invalid ${name}`), {status: 400})
     }
     return parsed

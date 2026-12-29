@@ -1,0 +1,10 @@
+{
+  "name": "appium-support",
+  "version": "2.55.0-rehub.1",
+  "description": "Minimal stand-in for the deprecated appium-support package: only the logger and system helpers that appium-sdb uses. Drops jimp, file-type and the old uuid.",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "index.cjs",
+  "types": "index.d.cts",
+  "files": ["index.cjs", "index.d.cts"]
+}

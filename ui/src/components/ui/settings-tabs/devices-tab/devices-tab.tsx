@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { useInjection } from 'inversify-react'
@@ -31,12 +32,22 @@ export const DevicesTab = observer(() => {
 
   const deviceSettingsService = useInjection(CONTAINER_IDS.deviceSettingsService)
   const { isLoading: isDevicesLoading } = deviceSettingsService.devicesQueryResult
+  const [searchParams] = useSearchParams()
+  const serialFromLink = searchParams.get('serial')
 
   const onRemove = () => {
     removeDevices({ ids: deviceSettingsService.joinedDevicesIds, ...removeFilters })
 
     deviceSettingsService.clearSelectedItems()
   }
+
+  // NOTE: A link from the device table or the device page (?serial=…) opens the tab filtered to that device
+  useEffect(() => {
+    if (!serialFromLink) return
+
+    deviceSettingsService.setGlobalFilter(serialFromLink)
+    deviceSettingsService.setCurrentPage(1)
+  }, [serialFromLink])
 
   useEffect(() => {
     deviceSettingsService.addDeviceSettingsListeners()

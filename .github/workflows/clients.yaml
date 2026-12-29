@@ -1,0 +1,204 @@
+name: API clients (Python, TypeScript)
+
+# Generates the Python and TypeScript clients from lib/units/api/swagger/api_v1.yaml, builds and
+# tests them on every PR that touches the spec, and publishes them when a release is published
+# (or by hand). See clients/README.md.
+#
+# Publishing:
+# - TypeScript to GitHub Packages (npm.pkg.github.com) always: GITHUB_TOKEN is enough.
+# - TypeScript to npmjs.org when the repository variable NPM_PUBLISH is 'true' (trusted publishing).
+# - Python to PyPI when the repository variable PYPI_PUBLISH is 'true' (trusted publishing,
+#   environment `pypi`).
+# - The wheel, sdist and npm tarball are attached to the GitHub release.
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/clients.yaml'
+      - 'clients/**'
+      - 'lib/units/api/swagger/**'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, e.g. 1.6.1 or 1.6.1rc1 (PEP 440; npm gets 1.6.1-rc1)'
+        required: true
+      publish:
+        description: 'Publish the packages (otherwise only build them)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      python: ${{ steps.version.outputs.python }}
+      npm: ${{ steps.version.outputs.npm }}
+      npm_tag: ${{ steps.version.outputs.npm_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          case "$EVENT" in
+            release) version="$(echo "$TAG" | sed -E 's/^[^0-9]*//')" ;;
+            workflow_dispatch) version="$INPUT" ;;
+            *) version="$(node -p "require('./package.json').version").dev${GITHUB_RUN_NUMBER}" ;;
+          esac
+          if ! [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)((a|b|rc|\.dev)([0-9]+))?$ ]]; then
+            echo "::error::Version '$version' is not X.Y.Z or X.Y.Z{a,b,rc,.dev}N"
+            exit 1
+          fi
+          npm_version="${BASH_REMATCH[1]}"
+          npm_tag=latest
+          if [ -n "${BASH_REMATCH[2]}" ]; then
+            pre="${BASH_REMATCH[3]#.}"
+            npm_version="${npm_version}-${pre}.${BASH_REMATCH[4]}"
+            npm_tag=next
+          fi
+          echo "python=$version" >> "$GITHUB_OUTPUT"
+          echo "npm=$npm_version" >> "$GITHUB_OUTPUT"
+          echo "npm_tag=$npm_tag" >> "$GITHUB_OUTPUT"
+          echo "Python $version, npm $npm_version ($npm_tag)"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: clients/python/requirements-build.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+
+      - name: Generate and build the Python client
+        env:
+          REHUB_CLIENT_VERSION: ${{ steps.version.outputs.python }}
+        run: |
+          pip install -r clients/python/requirements-build.txt
+          clients/python/generate.sh
+          python -m build clients/python
+          python -m twine check --strict clients/python/dist/*
+
+      - name: Smoke test the Python wheel
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install clients/python/dist/*.whl
+          /tmp/venv/bin/python -I -c "from rehub_client import AuthenticatedClient; from rehub_client.api.autotests import capture_devices; print('ok')"
+
+      - name: Generate, build and test the TypeScript client
+        working-directory: clients/typescript
+        env:
+          NPM_VERSION: ${{ steps.version.outputs.npm }}
+        run: |
+          npm ci
+          npm version "$NPM_VERSION" --no-git-tag-version --allow-same-version
+          npm run build
+          npm test
+          npm pack
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-clients
+          path: |
+            clients/python/dist/*
+            clients/typescript/*.tgz
+          if-no-files-found: error
+
+  publish-github-npm:
+    needs: build
+    if: github.event_name == 'release' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@daniilsmirnov'
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TAG: ${{ needs.build.outputs.npm_tag }}
+        run: npm publish clients/typescript/*.tgz --tag "$NPM_TAG"
+
+  publish-npmjs:
+    needs: build
+    if: (github.event_name == 'release' || inputs.publish) && vars.NPM_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing (OIDC) needs npm 11.5.1 or newer; no NPM_TOKEN secret
+      - name: Publish to npmjs.org
+        env:
+          NPM_TAG: ${{ needs.build.outputs.npm_tag }}
+        run: |
+          npm install -g npm@latest
+          npm publish clients/typescript/*.tgz --tag "$NPM_TAG" --access public --provenance
+
+  publish-pypi:
+    needs: build
+    if: (github.event_name == 'release' || inputs.publish) && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: clients/python/dist/
+
+  release-assets:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-clients
+      - name: Attach the packages to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" clients/python/dist/* clients/typescript/*.tgz --clobber --repo "$GITHUB_REPOSITORY"

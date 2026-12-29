@@ -35,7 +35,7 @@ side by side and switch one provider at a time:
   dash); VNC devices come through the provider API, as with `stf provider --enable-api`.
 
 Units that are not device agents stay in Node: app, api, auth-*, websocket, processor, proxy,
-groups-engine, storage-*, migrate. Tizen devices stay in Node.
+storage-*, migrate. Tizen devices stay in Node.
 
 ## Layout
 
@@ -89,7 +89,7 @@ provider has run in production.
 ## Running
 
 `rehub-agent` replaces `stf provider` (Android) and `stf ios-provider --ios-backend go-ios`
-(iPhones). Everything else (processor, triproxy, websocket, app, api, auth, storage, MongoDB) is
+(iPhones). Everything else (processor, proxy, websocket, app, api, auth, storage, MongoDB) is
 the same Node stack as before, so start that first and point the agent at the processor.
 
 ### Requirements

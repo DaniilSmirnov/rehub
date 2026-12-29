@@ -1,3 +1,5 @@
+import crypto from 'node:crypto'
+import {errorStack as caughtErrorStack} from '../../../util/validation.js'
 import {optionalNonnegativeNumber} from '../types.js'
 import {requireString} from '../types.js'
 import Promise from 'bluebird'
@@ -128,7 +130,7 @@ function grantAdmin(req: ApiRequest, res: Response) {
     if (req.user.privilege !== apiutil.ADMIN) {
         return apiutil.respond(res, 403, 'Forbidden (user doesnt have admin privilege)')
     }
-    UserModel.grantAdmin(req.params.email).then((user) => {
+    return UserModel.grantAdmin(req.params.email).then((user) => {
         if (user) {
 
             return apiutil.respond(res, 200, 'Grant admin for user', {user: user})
@@ -137,12 +139,13 @@ function grantAdmin(req: ApiRequest, res: Response) {
             apiutil.respond(res, 404, 'Not Found (user)')
         }
     })
+        .catch((err: unknown) => apiutil.internalError(res, 'Failed to grant admin: ', caughtErrorStack(err)))
 }
 function revokeAdmin(req: ApiRequest, res: Response) {
     if (req.user.privilege !== apiutil.ADMIN) {
         return apiutil.respond(res, 403, 'Forbidden (user doesnt have admin privilege)')
     }
-    UserModel.revokeAdmin(req.params.email).then((user) => {
+    return UserModel.revokeAdmin(req.params.email).then((user) => {
         if (user) {
 
             return apiutil.respond(res, 200, 'Revoke admin for user', {user: user})
@@ -151,6 +154,7 @@ function revokeAdmin(req: ApiRequest, res: Response) {
             apiutil.respond(res, 404, 'Not Found (user)')
         }
     })
+        .catch((err: unknown) => apiutil.internalError(res, 'Failed to revoke admin: ', caughtErrorStack(err)))
 }
 function lockStfAdminUser(res: Response) {
     return AllModel.lockUser(apiutil.STF_ADMIN_EMAIL).then(function(stats) {
@@ -251,9 +255,9 @@ function updateUserGroupsQuotas(req: ApiRequest, res: Response) {
     const repetitions = optionalNonnegativeNumber(req.query.repetitions, 'repetitions')
     const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
 
-    UserModel.loadUser(email).then(function(user) {
+    return UserModel.loadUser(email).then(function(user) {
         if (user) {
-            lockutil.lockUser(email, res, lock).then(async function(lockingSuccessed) {
+            return lockutil.lockUser(email, res, lock).then(async function(lockingSuccessed) {
                 if (lockingSuccessed) {
                     return UserModel.updateUserGroupsQuotas(email, duration, number, repetitions)
                         .then(function(stats) {
@@ -262,9 +266,9 @@ function updateUserGroupsQuotas(req: ApiRequest, res: Response) {
                                     user: apiutil.publishUser(stats.newUser)
                                 })
                             }
-                            if (lock.user && (duration === null || duration === lock.user.groups.quotas.allocated.duration) &&
-                                (number === null || number === lock.user.groups.quotas.allocated.number) &&
-                                (repetitions === null || repetitions === lock.user.groups.quotas.repetitions)) {
+                            if (lock.user && (duration === undefined || duration === lock.user.groups.quotas.allocated.duration) &&
+                                (number === undefined || number === lock.user.groups.quotas.allocated.number) &&
+                                (repetitions === undefined || repetitions === lock.user.groups.quotas.repetitions)) {
                                 return apiutil.respond(res, 200, 'Unchanged (user quotas)', {user: {}})
                             }
                             return apiutil.respond(res, 400, 'Bad Request (quotas must be >= actual consumed resources)')
@@ -285,13 +289,14 @@ function updateUserGroupsQuotas(req: ApiRequest, res: Response) {
             apiutil.respond(res, 404, 'Unknown user')
         }
     })
+        .catch((err: unknown) => apiutil.internalError(res, 'Failed to update user groups quotas: ', caughtErrorStack(err)))
 }
 function updateDefaultUserGroupsQuotas(req: ApiRequest, res: Response) {
     const duration = optionalNonnegativeNumber(req.query.duration, 'duration')
     const number = optionalNonnegativeNumber(req.query.number, 'number')
     const repetitions = optionalNonnegativeNumber(req.query.repetitions, 'repetitions')
     const lock: {user?: import('../../../db/documents.js').UserDocument; device?: import('../../../db/documents.js').DeviceDocument} = {}
-    lockutil.lockUser(req.user.email, res, lock).then(async function(lockingSuccessed) {
+    return lockutil.lockUser(req.user.email, res, lock).then(async function(lockingSuccessed) {
         if (lockingSuccessed) {
             return UserModel.updateDefaultUserGroupsQuotas(req.user.email, duration, number, repetitions)
                 .then(function(stats) {
@@ -360,6 +365,11 @@ function createUser(req: ApiRequest, res: Response) {
             }
         })
 }
+const sameSecret = (given: string, expected: string) => {
+    const a = crypto.createHash('sha256').update(given).digest()
+    const b = crypto.createHash('sha256').update(expected).digest()
+    return crypto.timingSafeEqual(a, b)
+}
 function createServiceUser(req: ApiRequest, res: Response) {
     if (req.user.privilege !== apiutil.ADMIN) {
         return apiutil.respond(res, 403, 'Forbidden (user doesnt have admin privilege)')
@@ -367,9 +377,14 @@ function createServiceUser(req: ApiRequest, res: Response) {
     }
     const email = req.params.email
     const name = requireString(req.query.name, 'name')
-    const secret = requireString(req.query.secret, 'secret')
+    // The token is signed with the server's secret; a secret sent in the query string is
+    // deprecated (it ends up in logs) and only checked, so a wrong one still fails loudly
+    const given = req.query.secret
+    if (given !== undefined && !sameSecret(String(given), req.options.secret)) {
+        return apiutil.respond(res, 400, 'Bad Request (secret does not match the server secret)')
+    }
     const admin = req.query.admin === true || req.query.admin === 'true'
-    service.generate(email, name, admin, secret).then(function(serviceUserInfo) {
+    service.generate(email, name, admin, req.options.secret).then(function(serviceUserInfo) {
         return apiutil.respond(res, 201, 'Created (service user)', {
             serviceUserInfo: apiutil.publishUser(serviceUserInfo)
         })
@@ -403,7 +418,7 @@ function deleteUsers(req: ApiRequest, res: Response) {
                 }
                 results = _.without(results, 'forbidden')
                 if (!results.length) {
-                    apiutil.respond(res, 403, `Forbidden (${target})`)
+                    return apiutil.respond(res, 403, `Forbidden (${target})`)
                 }
                 return apiutil.respond(res, 200, `Deleted (${target})`)
             })

@@ -4,7 +4,8 @@ vi.mock('../../../../lib/db/api.js', () => ({
     default: {
         loadDeviceBySerial: vi.fn(),
         loadUser: vi.fn(),
-        loadAccessTokenById: vi.fn()
+        loadAccessTokenById: vi.fn(),
+        saveUserAfterLogin: vi.fn()
     }
 }))
 
@@ -69,6 +70,36 @@ describe('accessTokenAuth', () => {
         expect(req.internalJwt).toBe(jwt)
     })
 
+    // The app-wide pass and the per-operation pass see the same request
+    it('reads the user once for both passes over one request', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        const req: any = {headers: {authorization: `Bearer ${jwt}`}, options: {secret}}
+        await accessTokenAuth(req, {checkScope: false})
+        await accessTokenAuth(req)
+        expect(dbapi.loadUser).toHaveBeenCalledTimes(1)
+        expect(req.user).toBe(user)
+    })
+
+    it('still checks the operation on the second pass', async () => {
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        const req: any = {headers: {authorization: `Bearer ${jwt}`}, options: {secret}}
+        await accessTokenAuth(req, {checkScope: false})
+        req.operationDoc = {tags: ['admin']}
+        await expect(accessTokenAuth(req)).rejects.toMatchObject({status: 403})
+    })
+
+    // One failed first-login upsert used to be awaited by every later request
+    it('lets later logins through after a failed user upsert', async () => {
+        vi.mocked(dbapi.loadUser).mockResolvedValueOnce(null)
+        vi.mocked(dbapi.saveUserAfterLogin).mockRejectedValueOnce(new Error('connection reset'))
+        const first = jwtutil.encode({payload: {email: 'new@example.com'}, secret})
+        await expect(accessTokenAuth({headers: {authorization: `Bearer ${first}`}, options: {secret}}))
+            .rejects.toThrow('connection reset')
+
+        const jwt = jwtutil.encode({payload: {email: user.email}, secret})
+        await expect(accessTokenAuth({headers: {authorization: `Bearer ${jwt}`}, options: {secret}})).resolves.toBe(true)
+    })
+
     it('denies admin operations to ordinary users', async () => {
         const jwt = jwtutil.encode({payload: {email: user.email}, secret})
         await expect(accessTokenAuth({headers: {authorization: `Bearer ${jwt}`}, options: {secret}, operationDoc: {tags: ['admin']}}))
@@ -114,5 +145,42 @@ describe('accessTokenAuth with token scopes', () => {
             .rejects.toMatchObject({status: 403})
         await expect(accessTokenAuth(request('devices', 'GET', '/user/fullAccessTokens', ['user'])))
             .rejects.toMatchObject({status: 403})
+    })
+
+    it('leaves the scope to the per-operation pass when asked to', async() => {
+        // The app-wide middleware runs before routing: no operationDoc, so no tags to judge by
+        const req = {...request('devices', 'GET', '/devices', []), operationDoc: undefined}
+        await expect(accessTokenAuth(req)).rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth(req, {checkScope: false})).resolves.toBe(true)
+    })
+})
+
+// The internal header takes the same user tokens; it used to skip the scope check
+describe('accessTokenAuth with a scoped token in the internal header', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(dbapi.loadAccessTokenById).mockResolvedValue(partial<WithId<Document>>({id: 'tok'}))
+    })
+
+    const internal = (scope: string) =>
+        `Internal ${jwtutil.encode({payload: {email: 'admin@example.com', jti: 'tok', scope}, secret})}`
+
+    it('keeps a read token to GET requests', async() => {
+        vi.mocked(dbapi.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: 'admin@example.com', privilege: 'user'}))
+        await expect(accessTokenAuth({
+            headers: {internal: internal('read')}, options: {secret}, method: 'POST', path: '/api/v1/user/accessTokens',
+            operationDoc: {tags: ['user']}
+        })).rejects.toMatchObject({status: 403})
+        await expect(accessTokenAuth({
+            headers: {internal: internal('read')}, options: {secret}, method: 'GET', path: '/api/v1/user/fullAccessTokens',
+            operationDoc: {tags: ['user']}
+        })).rejects.toMatchObject({status: 403})
+    })
+
+    it('does not let a devices token act as an admin', async() => {
+        vi.mocked(dbapi.loadUser).mockResolvedValue(partial<WithId<UserDocument>>({email: 'admin@example.com', privilege: 'admin'}))
+        const req: any = {headers: {internal: internal('devices')}, options: {secret}, method: 'POST', path: '/s/upload/image'}
+        await expect(accessTokenAuth(req)).resolves.toBe(true)
+        expect(req.user.privilege).toBe('user')
     })
 })

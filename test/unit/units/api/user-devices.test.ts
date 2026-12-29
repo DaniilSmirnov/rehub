@@ -11,7 +11,7 @@ vi.mock('../../../../lib/db/api.js', () => ({
 
 // lockutil talks to the model directly
 vi.mock('../../../../lib/db/models/all/index.js', () => ({
-    default: {unlockDevice: vi.fn(), lockUser: vi.fn(), unlockUser: vi.fn()}
+    default: {unlockDevice: vi.fn(async() => undefined), lockUser: vi.fn(), unlockUser: vi.fn(async() => undefined)}
 }))
 
 import dbapi from '../../../../lib/db/api.js'
@@ -56,6 +56,27 @@ describe('POST /user/devices', () => {
         expect(res.json).toHaveBeenCalledWith({success: true, description: 'Device successfully added'})
         expect(runTransaction).toHaveBeenCalledWith('p1', '099643733J004550', GroupMessage,
             expect.objectContaining({timeout: 900000, keys: []}))
+    })
+
+    // The body parser leaves an empty body on every request: the serial of
+    // POST /user/devices/{serial} and POST /users/{email}/devices/{serial} is in the path
+    it('takes the device named in the path when the body is empty', async() => {
+        const runTransaction = vi.fn().mockResolvedValue({success: true})
+        const req = request({
+            body: {},
+            params: {serial: '099643733J004550'},
+            query: {timeout: 60000},
+            user: {email: 'u@x', name: 'u', group: 'g', groups: {subscribed: []}},
+            options: {txmanager: {runTransaction}}
+        })
+        const res = response()
+
+        await addUserDevice(req, res)
+
+        expect(dbapi.lockDeviceByCurrent).toHaveBeenCalledWith([], '099643733J004550')
+        expect(res.json).toHaveBeenCalledWith({success: true, description: 'Device successfully added'})
+        expect(runTransaction).toHaveBeenCalledWith('p1', '099643733J004550', GroupMessage,
+            expect.objectContaining({timeout: 60000}))
     })
 })
 

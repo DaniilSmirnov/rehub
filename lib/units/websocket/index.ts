@@ -1,5 +1,4 @@
 import {errorDetails} from '../../util/validation.js'
-import {errorStack as caughtErrorStack} from '../../util/validation.js'
 import {clientPayloads} from './support/client-payloads.js'
 import {errorMessage, isRecord} from '../../util/validation.js'
 import {broadcastContext} from './support/broadcast-context.js'
@@ -69,6 +68,7 @@ import generateToken from '../api/helpers/generateToken.js'
 import auth from './middleware/auth.js'
 import cookieSession from './middleware/cookieSession.js'
 import ip from './middleware/remoteIp.js'
+import proxyaddr from 'proxy-addr'
 import { ClientDispatcher } from './support/clientDispatcher.js'
 import { registerDeviceCommands,type DeviceCommands } from './support/device-command-handlers.js'
 import { DeviceOwnership } from './support/deviceOwnership.js'
@@ -133,6 +133,15 @@ export default (async (options: Options) => {
         }
     }
 
+    // The frequent per-device events (battery, network, rotation, status...) carry nothing that
+    // depends on the client: they go to the room of the device, which holds exactly the
+    // connections that can see it. Socket.IO encodes a room broadcast once for all its members;
+    // an emit per connection serialised the same payload for every open tab.
+    const deviceRoom = (serial: string) => `device:${serial}`
+    const toDevice = (serial: string, event: string, payload: unknown) => {
+        if (serial) {io.to(deviceRoom(serial)).emit(event, payload)}
+    }
+
     // One router decodes broadcasts; dispatchers select the relevant client handlers.
     const hub = new ClientDispatcher()
     const silentEvents = new SilentDeviceDispatcher(error => log.warn('Silent event handler failed: %s', error))
@@ -153,24 +162,28 @@ export default (async (options: Options) => {
             }).catch((err) => log.warn('Could not resolve introduced device: %s', errorMessage(err)))
         })
         .on(DeviceReadyMessage, (ch, m) => hub.dispatch('DeviceReadyMessage', ch, m))
-        .on(DevicePresentMessage, (ch, m) => hub.dispatch('DevicePresentMessage', ch, m))
+        .on(DevicePresentMessage, (_ch, m) => toDevice(m.serial, 'device.change', {important: true, data: {serial: m.serial, present: true}}))
         .on(DeviceAbsentMessage, (ch, m) => hub.dispatch('DeviceAbsentMessage', ch, m))
         .on(InstalledApplications, (ch, m) => hub.dispatch('InstalledApplications', ch, m))
         .on(JoinGroupMessage, (ch, m) => hub.dispatch('JoinGroupMessage', ch, m))
         .on(JoinGroupByAdbFingerprintMessage, (ch, m) => hub.dispatch('JoinGroupByAdbFingerprintMessage', ch, m))
         .on(LeaveGroupMessage, (ch, m) => hub.dispatch('LeaveGroupMessage', ch, m))
-        .on(DeviceStatusMessage, (ch, m) => hub.dispatch('DeviceStatusMessage', ch, m))
-        .on(DeviceIdentityMessage, (ch, m) => hub.dispatch('DeviceIdentityMessage', ch, m))
+        .on(DeviceStatusMessage, (_ch, m) => toDevice(m.serial, 'device.change', {important: true, data: {...m, likelyLeaveReason: 'status_change'}}))
+        // Enriched once here, not by every connection: the hub shares one frozen copy
+        .on(DeviceIdentityMessage, (_ch, m) => toDevice(m.serial, 'device.change', {important: true, data: datautil.applyData(m)}))
         .on(SizeIosDevice, (ch, m) => hub.dispatch('SizeIosDevice', ch, m))
         .on(DeviceLogcatEntryMessage, (ch, m) => hub.dispatch('DeviceLogcatEntryMessage', ch, m))
-        .on(AirplaneModeEvent, (ch, m) => hub.dispatch('AirplaneModeEvent', ch, m))
-        .on(BatteryEvent, (ch, m) => hub.dispatch('BatteryEvent', ch, m))
-        .on(GetServicesAvailabilityMessage, (ch, m) => hub.dispatch('GetServicesAvailabilityMessage', ch, m))
-        .on(DeviceBrowserMessage, (ch, m) => hub.dispatch('DeviceBrowserMessage', ch, m))
-        .on(ConnectivityEvent, (ch, m) => hub.dispatch('ConnectivityEvent', ch, m))
-        .on(PhoneStateEvent, (ch, m) => hub.dispatch('PhoneStateEvent', ch, m))
-        .on(RotationEvent, (ch, m) => hub.dispatch('RotationEvent', ch, m))
-        .on(CapabilitiesMessage, (ch, m) => hub.dispatch('CapabilitiesMessage', ch, m))
+        .on(AirplaneModeEvent, (_ch, m) => toDevice(m.serial, 'device.change', {important: true, data: {serial: m.serial, airplaneMode: m.enabled}}))
+        .on(BatteryEvent, (_ch, {serial, ...battery}) => toDevice(serial, 'device.change', {important: false, data: {serial, battery}}))
+        .on(GetServicesAvailabilityMessage, (_ch, {serial, ...service}) => toDevice(serial, 'device.change', {important: true, data: {serial, service}}))
+        .on(DeviceBrowserMessage, (_ch, {serial, ...browser}) =>
+            toDevice(serial, 'device.change', {important: true, data: datautil.applyBrowsers({serial, browser})}))
+        .on(ConnectivityEvent, (_ch, {serial, ...network}) => toDevice(serial, 'device.change', {important: false, data: {serial, network}}))
+        .on(PhoneStateEvent, (_ch, {serial, ...network}) => toDevice(serial, 'device.change', {important: false, data: {serial, network}}))
+        .on(RotationEvent, (_ch, m) => toDevice(m.serial, 'device.change', {important: false, data: {serial: m.serial, display: {rotation: m.rotation}}}))
+        .on(CapabilitiesMessage, (_ch, m) => toDevice(m.serial, 'device.change', {
+            important: false, data: {serial: m.serial, capabilities: {hasTouch: m.hasTouch, hasCursor: m.hasCursor}}
+        }))
         .on(TemporarilyUnavailableMessage, (ch, m) => hub.dispatch('TemporarilyUnavailableMessage', ch, m))
         .on(UpdateRemoteConnectUrl, (ch, m) => hub.dispatch('UpdateRemoteConnectUrl', ch, m))
         .handler()
@@ -182,15 +195,53 @@ export default (async (options: Options) => {
         name: options.ssid,
         keys: [options.secret]
     }))
+    // X-Forwarded-For counts only when it comes from a proxy on this host or the private
+    // network (nginx, poorxy): a client could otherwise write any address into the audit log
     io.use(ip({
-        trust: () => true
+        trust: proxyaddr.compile(['loopback', 'linklocal', 'uniquelocal'])
     }))
     io.use(auth({secret: options.secret}))
     registerSilentNamespace(io, transport, txmanager, silentEvents, options)
 
+    // Every connection receives the same shared message object for a broadcast, so what does not
+    // depend on the connection is worked out once per broadcast rather than once per socket.
+    const inspected = new WeakMap<object, ReturnType<typeof broadcastContext> | null>()
+    const inspectBroadcast = (type: string, message: unknown) => {
+        if (!isRecord(message)) {return null}
+        const known = inspected.get(message)
+        if (known !== undefined) {return known}
+        let valid: boolean
+        if (type === 'DeviceNoteChanged') {
+            valid = typeof message.serial === 'string' && typeof message.notes === 'string'
+        }
+        else {
+            const schema: unknown = Reflect.get(wireMessages, type)
+            valid = schema instanceof RuntimeMessageType && schema.isAssignable(message)
+        }
+        const context = valid ? broadcastContext(message) : null
+        inspected.set(message, context)
+        return context
+    }
+    // A booking change triggered two Mongo reads per connected client; now one pair per broadcast
+    const bookingLookups = new WeakMap<object, Promise<[Awaited<ReturnType<typeof AllModel.getInstalledApplications>> | undefined, Awaited<ReturnType<typeof dbapi.loadDeviceBySerial>>]>>()
+    const bookingDetails = (message: import('../../wire/wire.js').JoinGroupMessage) => {
+        let lookup = bookingLookups.get(message)
+        if (!lookup) {
+            lookup = Promise.all([
+                AllModel.getInstalledApplications({serial: message.serial}).catch(() => undefined),
+                dbapi.loadDeviceBySerial(message.serial)
+            ])
+            bookingLookups.set(message, lookup)
+        }
+        return lookup
+    }
+
     io.on('connection', async (socket) => {
         const req = socket.request
         if (!isAuthenticatedRequest(req)) {
+            // Say why: a user document of an unexpected shape otherwise loses its socket silently
+            const email = 'user' in req && isRecord(req.user) && typeof req.user.email === 'string' ? req.user.email : 'unknown'
+            log.warn('Disconnecting %s: the user document or the request does not have the expected shape', email)
             socket.disconnect(true)
             return
         }
@@ -198,12 +249,27 @@ export default (async (options: Options) => {
         const tokenScope = req.tokenScope ?? 'full'
         const ownership = new DeviceOwnership()
         const pendingBookingUpdates = new Map<string, symbol>()
-        const visibleDevices = new Set<string>()
+        // Membership of a device's room follows visibility, so room broadcasts reach the same
+        // connections that the per-connection filter below lets through
+        const visible = new Set<string>()
+        const visibleDevices = {
+            has: (serial: string) => visible.has(serial),
+            add: (serial: string) => {
+                if (!visible.has(serial)) {
+                    visible.add(serial)
+                    void socket.join(deviceRoom(serial))
+                }
+            },
+            delete: (serial: string) => {
+                if (visible.delete(serial)) {void socket.leave(deviceRoom(serial))}
+            },
+        }
         const visibleReady = dbapi.loadDevices(user.groups.subscribed).then((devices) => {
             for (const device of devices) {visibleDevices.add(device.serial)}
         })
 
-        user.ip = typeof socket.handshake.query.uip === 'string' ? socket.handshake.query.uip : req.ip
+        // Not from the query string (?uip=), which the client chooses
+        user.ip = req.ip
         socket.emit('socket.ip', user.ip)
 
         // Seed ownership from DB so that touch/commands work immediately after
@@ -241,7 +307,7 @@ export default (async (options: Options) => {
             if (!providerName) {
                 return
             }
-            transport.sendCommand(providerName, serial, wireutil.pack(type, message))
+            void transport.sendCommand(providerName, serial, wireutil.pack(type, message))
         }
 
         // Runs a device transaction and relays progress/result to the client's
@@ -421,15 +487,6 @@ export default (async (options: Options) => {
                     }
                 })
             },
-            DevicePresentMessage: (_ch: string, message: import('../../wire/wire.js').DevicePresentMessage) => {
-                socket.emit('device.change', {
-                    important: true,
-                    data: {
-                        serial: message.serial,
-                        present: true
-                    }
-                })
-            },
             DeviceAbsentMessage: (_ch: string, message: import('../../wire/wire.js').DeviceAbsentMessage) => {
                 ownership.release(message.serial)
                 socket.emit('device.remove', {
@@ -465,10 +522,7 @@ export default (async (options: Options) => {
                     ownership.release(message.serial)
                 }
 
-                Promise.all([
-                    AllModel.getInstalledApplications({serial: message.serial}).catch(() => undefined),
-                    dbapi.loadDeviceBySerial(message.serial)
-                ])
+                bookingDetails(message)
                     .then(([applications, device]) => {
                         // A later renewal or release supersedes this asynchronous lookup.
                         if (pendingBookingUpdates.get(message.serial) !== update) {return}
@@ -521,13 +575,6 @@ export default (async (options: Options) => {
                     }, user)
                 })
             },
-            DeviceStatusMessage: (_ch: string, message: import('../../wire/wire.js').DeviceStatusMessage) => {
-                socket.emit('device.change', {important: true, data: {...message, likelyLeaveReason: 'status_change'}})
-            },
-            DeviceIdentityMessage: (_ch: string, message: import('../../wire/wire.js').DeviceIdentityMessage) => {
-                datautil.applyData(message)
-                socket.emit('device.change', {important: true, data: message})
-            },
             SizeIosDevice: (_ch: string, message: import('../../wire/wire.js').SizeIosDevice) => {
                 socket.emit('device.change', {
                     important: true,
@@ -539,50 +586,6 @@ export default (async (options: Options) => {
                             scale: message.scale,
                             url: message.url
                         }
-                    }
-                })
-            },
-            AirplaneModeEvent: (_ch: string, message: import('../../wire/wire.js').AirplaneModeEvent) => {
-                socket.emit('device.change', {
-                    important: true,
-                    data: {serial: message.serial, airplaneMode: message.enabled}
-                })
-            },
-            BatteryEvent: (_ch: string, message: import('../../wire/wire.js').BatteryEvent) => {
-                const {serial, ...data} = message
-                socket.emit('device.change', {important: false, data: {serial, battery: data}})
-            },
-            GetServicesAvailabilityMessage: (_ch: string, message: import('../../wire/wire.js').GetServicesAvailabilityMessage) => {
-                const {serial, ...data} = message
-                socket.emit('device.change', {important: true, data: {serial, service: data}})
-            },
-            DeviceBrowserMessage: (_ch: string, message: import('../../wire/wire.js').DeviceBrowserMessage) => {
-                const {serial, ...data} = message
-                socket.emit('device.change', {
-                    important: true,
-                    data: datautil.applyBrowsers({serial, browser: data})
-                })
-            },
-            ConnectivityEvent: (_ch: string, message: import('../../wire/wire.js').ConnectivityEvent) => {
-                const {serial, ...data} = message
-                socket.emit('device.change', {important: false, data: {serial, network: data}})
-            },
-            PhoneStateEvent: (_ch: string, message: import('../../wire/wire.js').PhoneStateEvent) => {
-                const {serial, ...data} = message
-                socket.emit('device.change', {important: false, data: {serial, network: data}})
-            },
-            RotationEvent: (_ch: string, message: import('../../wire/wire.js').RotationEvent) => {
-                socket.emit('device.change', {
-                    important: false,
-                    data: {serial: message.serial, display: {rotation: message.rotation}}
-                })
-            },
-            CapabilitiesMessage: (_ch: string, message: import('../../wire/wire.js').CapabilitiesMessage) => {
-                socket.emit('device.change', {
-                    important: false,
-                    data: {
-                        serial: message.serial,
-                        capabilities: {hasTouch: message.hasTouch, hasCursor: message.hasCursor}
                     }
                 })
             },
@@ -599,12 +602,8 @@ export default (async (options: Options) => {
         // Filter before invoking per-client handlers; never fan a private event out globally.
         const scopedHandlers = Object.fromEntries(Object.entries(handlers).map(([type, handler]) => [type,
             (channel: string, message: unknown) => {
-                const schema: unknown = Reflect.get(wireMessages, type)
-                if (type === 'DeviceNoteChanged') {
-                    if (!isRecord(message) || typeof message.serial !== 'string' || typeof message.notes !== 'string') {return}
-                }
-                else if (!(schema instanceof RuntimeMessageType) || !schema.isAssignable(message)) {return}
-                const context = broadcastContext(message)
+                const context = inspectBroadcast(type, message)
+                if (!context) {return}
                 const serial = context.serial ?? (type === 'SizeIosDevice' ? context.id : undefined)
                 if (type === 'DeviceIntroductionMessage' && context.groupId !== undefined && user.groups.subscribed.includes(context.groupId)) {
                     if (serial) {visibleDevices.add(serial)}
@@ -682,9 +681,8 @@ export default (async (options: Options) => {
                 }
             })
 
-            socket.on('user.settings.reset', () => {
-                return UserModel.resetUserSettings(user.email)
-            })
+            // Through on(): a narrow token must not reset settings either
+            on('user.settings.reset', () => ({}), () => UserModel.resetUserSettings(user.email))
 
             on('user.keys.accessToken.generate', clientPayloads.generateToken, async (data) => {
                 try {
@@ -752,7 +750,7 @@ export default (async (options: Options) => {
                 const devices = await AllModel.loadDevices()
                 devices.forEach((device) => {
                     if (device.provider?.name) {
-                        transport.sendCommand(device.provider.name, device.serial,
+                        void transport.sendCommand(device.provider.name, device.serial,
                             wireutil.pack(ShellCommandMessage, {command, timeout: 10000}))
                     }
                 })
@@ -804,34 +802,16 @@ export default (async (options: Options) => {
                     }
                 },
                 release: async (serial, rc, data) => {
+                    // Only the holder may release a device, except an admin, who can free a
+                    // device that another user is holding. The device must still be visible
+                    // to the admin: runTx checks visibleDevices and the subscribed groups
                     await runTx(serial, rc, UngroupMessage, {
                         requirements: wireutil.toDeviceRequirements(data.requirements)
-                    })
+                    }, {requireOwned: user.privilege !== apiutil.ADMIN})
                 }
             }, req.internalJwt)
 
-            // Legacy operations that are not part of the shared device controls.
-            socket.on('storage.upload', async (serial, rc, data) => {
-                if (!ownership.isOwned(serial)) {
-                    return
-                }
-                try {
-                    await fetch(`${options.storageUrl}api/v1/resources?channel=${rc}`, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({url: data.url})
-                    })
-                }
-                catch (err: unknown) {
-                    log.error('Storage upload had an error: %s', err instanceof Error ? caughtErrorStack(err) : String(err))
-                    socket.emit('tx.cancel', rc, {success: false, data: 'fail_upload'})
-                }
-            })
-
-
-            socket.on('policy.accept', () => {
-                UserModel.acceptPolicy(user.email)
-            })
+            on('policy.accept', () => ({}), () => UserModel.acceptPolicy(user.email))
         })
             .finally(() => {
                 hub.remove(socket.id)
@@ -845,7 +825,7 @@ export default (async (options: Options) => {
     lifecycle.observe(() => {
         silentEvents.close()
         try {
-            transport.close()
+            void transport.close()
         }
         catch {
             // No-op

@@ -22,4 +22,28 @@ export type GetDevicesParams = {
    * Fields query parameter takes a comma seperated list of fields. Only listed field will be return in response
    */
   fields?: string
+  /**
+   * A comma separated list of serials; only these devices are returned
+   */
+  serial?: string
+  /**
+   * Only devices that are connected (true) or disconnected (false)
+   */
+  present?: boolean
+  /**
+   * Only devices that are ready (true) or not ready (false)
+   */
+  ready?: boolean
+  /**
+ * Only devices used by this user:
+ * an email - devices used by that user
+ * me - devices used by you
+ * none - devices nobody uses
+
+ */
+  owner?: string
+  /**
+   * Only devices of this group, by its current group or by its origin group
+   */
+  group?: string
 }

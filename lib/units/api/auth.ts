@@ -8,7 +8,8 @@ export function auth(options: { secret: string; authUrl?: string }) {
             req.options = {
                 secret: options.secret
             }
-            accessTokenAuth(req)
+            // The operation is not known yet: its scope is checked per operation (index.ts)
+            accessTokenAuth(req, {checkScope: false})
                 .then(() => {
                     next()
                 })

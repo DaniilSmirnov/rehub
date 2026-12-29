@@ -1,85 +1,100 @@
-# stf-units:
+# rehub units
+
+rehub is a set of independent processes (units). Each one is a subcommand of `stf`; all their
+flags are in [units.md](../units.md). How they connect over the message bus is in
+[units.md](units.md), and the whole system is drawn in [units-scheme.md](units-scheme.md).
+
 * [api](#api)
 * [app](#app)
+* [appium-hub](#appium-hub)
 * [auth](#auth)
 * [device](#device)
-* [groups-engine](#groups-engine)
-* [log](#log)
+* [ios-device, ios-provider](#ios-device-ios-provider)
+* [tizen-device, vnc-device, fake-device](#tizen-device-vnc-device-fake-device)
 * [poorxy](#poorxy)
 * [processor](#processor)
 * [provider](#provider)
-* [reaper](#reaper)
+* [proxy](#proxy)
 * [storage](#storage)
-* 
-=====
+* [websocket](#websocket)
 * [scheme](#scheme)
+
 ## api
-The **api** is a RESTful API service that provides access to the DeviceHub functionality.
-This module is structured around a Swagger/OpenAPI specification that defines all available endpoints.
-It allows users to interact with devices, groups, and user management through HTTP endpoints.
+The **api** unit is the REST API (`/api/v1`) of rehub. It is built around an OpenAPI
+specification (`lib/units/api/swagger/api_v1.yaml`) that defines every endpoint; the full
+reference is [API.md](API.md).
 
-The API is organized into several main resource categories:
-- User Operations - Endpoints for user profile management and authentication
-- Devices Operations - Endpoints for device management and control
-- Groups Operations - Endpoints for managing device groups
-- Admin Operations - Privileged operations for administrators
+The API is organized into several resource categories:
+- User operations: profile, access tokens (with scopes), device booking
+- Device operations: listing with filters, taking and releasing, remote debug, autotests
+- Group and team operations: booking and partitioning
+- Admin operations: users, devices, quarantine, statistics, audit log
 
-==============================
+Group, user and device-group writes run in MongoDB transactions. The broadcasts they cause
+(GroupChange, DeviceChange, UserChange, ...) and the Ungroup of a device whose user lost access
+are queued in the `outbox` collection in the same transaction; one api replica at a time (the
+holder of the `outbox-relay` lease) sends them in order. The schedule of groups (activation,
+end of a window, end of a booking) lives in the `groupTasks` collection: every api replica runs
+due tasks, each one once. This replaced the groups-engine unit.
+
 ## app
-The **app** is a component that serves as the main application UI service.
-It's responsible for handling HTTP requests and serving static resources to users.
+The **app** unit serves the React UI (`ui/`) and its static assets, and redirects users who are
+not signed in to the auth unit.
 
-Key Functionality:
-- Serves the React frontend application
-- Provides authentication redirection
-- Exposes API endpoints for frontend communication
-- Serves static assets and documentation
+## appium-hub
+The **appium-hub** unit is a WebDriver endpoint for Appium tests. A test asks for a device by
+capabilities; the hub takes a matching device through the API, connects it over ADB and runs
+the session on an Appium server. Ending the session releases the device. See
+[APPIUM_HUB.md](APPIUM_HUB.md).
 
-==============================
 ## auth
-DeviceHub supports multiple authentication mechanisms:
-- LDAP Authentication - Enterprise directory integration
-- Mock Authentication - Simple name/email based authentication for testing
-- SAML2 Authentication - Single sign-on integration
-- OAuth2 Authentication - Third-party authentication providers
-- OpenID Authentication - OpenID Connect authentication
+rehub supports several login methods:
+- LDAP: enterprise directory
+- Mock: any name and e-mail, for testing
+- SAML 2.0: single sign-on
+- OAuth 2.0: third-party providers
+- OpenID Connect
 
-Each authentication module is implemented as a separate unit that can be started independently.
-These units handle user authentication and generate JWT tokens that are used for next API requests
-and WebSocket connections.
+`stf auth` serves several of them at once from one unit; `auth-ldap`, `auth-mock`,
+`auth-oauth2`, `auth-openid` and `auth-saml2` still run a single method each. The auth unit
+issues the JWT that the UI then uses for API requests and the WebSocket connection. See
+[Auth.md](Auth.md).
 
-==============================
 ## device
-The **device** is a component that handles device connections, screen streaming, and device control functionality.
+The **device** unit is the worker of one Android device. The provider forks one per device. It:
+- streams the screen (minicap JPEG, or scrcpy H.264 with `--need-scrcpy`) and the device audio
+- handles input (touches, keys, text, clipboard), shell, file explorer, app install and logs
+- applies the environment emulation (time zone, theme, location, per-app language), Wi-Fi and
+  Bluetooth toggles, screenshots and screen recording
+- cleans the device up after a session (see [DEVICE_CLEANUP.md](DEVICE_CLEANUP.md))
+- reports the battery and health that the processor uses for quarantine
 
-It's responsible for:
-- Managing device connections
-- Streaming device screens to the UI
-- Handling user interactions with devices
-- Providing device information and status
+## ios-device, ios-provider
+**ios-provider** finds iPhones and iPads and forks an **ios-device** worker for each. The worker
+drives the device through WebDriverAgent, on macOS with Xcode or on Linux with go-ios
+(`--ios-backend go-ios`). See [ios-device.md](ios-docs/ios-device.md) and
+[ios-linux.md](ios-docs/ios-linux.md).
 
-==============================
-## groups-engine
-The **groups-engine** manages device groups, handling the lifecycle and relationships between users, devices, and groups.
-It's responsible for:
-- Managing the lifecycle of groups (creation, updates, deletion)
-- Handling group membership (users and devices)
-- Maintaining consistency between groups and devices
-- Broadcasting group-related events to other components
+## tizen-device, vnc-device, fake-device
+- **tizen-device** connects a Samsung Tizen device over SDB.
+- **vnc-device** connects any VNC/RFB server as a device (see [VNC_DEVICE.ru.md](VNC_DEVICE.ru.md)).
+- **fake-device** answers device commands without hardware; it is for test stacks only.
 
-  ==============================
-## log
-The **log** unit works by subscribing to log events from connected devices and storing them in a database
+A provider started with `--enable-api` spawns VNC and Tizen workers itself on request
+(see [PROVIDER_API.md](PROVIDER_API.md)).
 
-==============================
 ## poorxy
-The **poorxy** unit is a simple HTTP reverse proxy that sits in front of all the other HTTP-based services in DeviceHub.
-It routes incoming requests to the appropriate backend services based on URL paths.
+The **poorxy** unit is a small HTTP reverse proxy in front of the other HTTP units (app, auth,
+api, websocket, storage). `stf local` uses it; Docker Compose and Kubernetes put nginx or an
+ingress there instead.
 
-==============================
 ## processor
-The **processor** is a service that handles communication between the device side and the application side.
-It routes messages between these two sides using ZeroMQ sockets and processes various types of messages defined in the wire protocol.
+The **processor** sits between the app side and the device side. It connects to the proxy with a
+DEALER and binds the ROUTER that providers and device workers connect to, routes messages
+between the two sides and writes device state to MongoDB. It also tracks device heartbeats
+(presence; this used to be the reaper unit) and puts devices with an overheated, flat or failing
+battery into quarantine (see [DEVICE_HEALTH.md](DEVICE_HEALTH.md)). It sends the notifications
+to Slack, Telegram and webhooks (see [NOTIFICATIONS.md](NOTIFICATIONS.md)).
 
 With `--auto-restore-owner` (`DH_PROCESSOR_AUTO_RESTORE_OWNER=true`, off by default) a device that disappears while
 someone is using it, for example to reboot, is kept for that user for two minutes. When its worker reports ready
@@ -88,129 +103,83 @@ member of the device's group and nobody took the device in the meantime. While i
 as `claimed: true` and refuses to hand it to anyone else; the held-for user is never exposed. Set the flag the same
 way on every processor.
 
-==============================
 ## provider
-The **provider** module is responsible for tracking and managing physical devices connected to the system.
-It's a component that discovers devices, spawns device workers, and provides communication between devices and the rest of the system.
-
-Its main responsibilities include:
-- Tracking devices connected to the ADB server
-- Registering new devices with the system
-- Spawning device worker processes for each device
-- Managing communication between devices and the processor unit.
-
-How Provider Works:
-When the provider unit starts, it connects to the ADB server and begins tracking devices. It sets up ZeroMQ sockets for communication with other components of the system:
-A "push" socket for sending messages to the processor
-A "sub" socket for receiving messages from other components.
+The **provider** tracks the Android devices on its ADB server and forks a [device](#device)
+worker for each one.
 
 When a new device is detected, the provider:
 1. Filters out unwanted devices (like remote devices if not allowed)
-2. Sends a DeviceIntroductionMessage to the processor
-3. Sets the device type in the database
-4. Spawns a device worker process to manage the device.
+2. Introduces the device to the processor
+3. Forks a device worker, with ports from its `--min-port`..`--max-port` pool
 
-For each device, the provider spawns a dedicated worker process that handles all device-specific operations.
-The provider allocates ports for the worker and start monitoring device status.
-If a worker crashes or exits unexpectedly, the provider can restart it to ensure continuous device availability.
+If a worker crashes or exits, the provider restarts it. The provider can also run a pool of
+Android emulators and reset each one after use ([EMULATORS.md](EMULATORS.md)), and with
+`--enable-api` it serves an HTTP API to connect devices on demand
+([PROVIDER_API.md](PROVIDER_API.md)).
 
-==============================
-## reaper
-The **reaper** unit receives heartbeat events from device workers and tracks device status. Its main purpose is to ensure the integrity of the present/absent flag in the database, especially when a provider shuts down unexpectedly or another failure occurs.
+`rehub-agent`, written in Go, can replace `stf provider`: one process per provider instead of a
+Node process per device. See [go-agent.md](go-agent.md).
 
-==============================
+## proxy
+The **proxy** binds the single ROUTER that the app side (api, websocket) and the processors
+connect to. It reads only the routing frames and never decodes the message body.
+
 ## storage
-DeviceHub has multiple **storage** unit types that handle file storage for various purposes like temporary files,
-APKs, images, and S3-based storage.
+The **storage** units keep files: uploaded APKs, screenshots, recordings.
 
-DeviceHub implements several storage units that serve different purposes:
+- `storage-temp`: files in a local folder (`--save-dir`); it also turns uploaded `.aab` bundles into APKs with bundletool
+- `storage-s3`: files in Amazon S3 or a compatible store
+- `storage-plugin-apk`: reads the manifest of an uploaded APK
+- `storage-plugin-image`: resizes and converts images
 
-- Temporary Storage (storage-temp): Stores files temporarily in the local filesystem
-- S3 Storage (storage-s3): Stores files in Amazon S3 cloud storage
-- Storage Plugins:
-  - APK Plugin (storage-plugin-apk): Handles Android application packages
-  - Image Plugin (storage-plugin-image): Processes and resizes images
-
-==============================
 ## websocket
-The **websocket** is a component that provides real-time communication between the client-side JavaScript and the server-side ZeroMQ+Protobuf system.
-It acts as a bridge that enables almost every action in DeviceHub to flow between the user interface and the device management system.
-
-==============================
-
+The **websocket** unit is the Socket.IO bridge between the UI and the message bus: almost every
+action on a device (input, shell, install, files, booking) goes through it. Screen video and
+audio go straight from the device worker to the browser over their own WebSocket.
 
 ## scheme
-
 ```mermaid
 flowchart TB
-%%==========common components==========
-    client([Browser Client])
-    physDev([Physical Device])
-    adb[ADB Client]
+    client([Browser])
+    physDev([Device])
+    adb[ADB server]
     mn[(MongoDB)]
-    static[Static UI]
-    triproxy-app[triproxy-app]
-    triproxy-device[triproxy-device]
-    log[Log]
-    fs[(File System)]
-%%==========units==========
-    api[API module]
-    proc[Processor]
-    devProv[Provider]
-    ws[WebSocket]
-    app[APP module]
-    auth[Auth Module]
-    dev[Device]
-    groupEngin[Groups Engine]
-    poorxy[Proxy module]
-    reaper[Reaper module]
-    storage[[Storage module]]
-%%==========relations==========
-    api <--> triproxy-app
-    ws <--> triproxy-app
-    api --> triproxy-device
-    api <--> mn
-    app -->|redirect/options.authUrl/| auth
-    auth --> mn
-    app --> static
+    fs[(Files / S3)]
 
-    dev <--> physDev
-    dev --> mn
-    dev <-->triproxy-device
+    poorxy[poorxy / nginx]
+    app[app]
+    auth[auth]
+    api[api]
+    ws[websocket]
+    storage[[storage]]
+    proxy{{proxy}}
+    proc[processor]
+    prov[provider]
+    dev[device worker]
 
-    groupEngin <--> triproxy-app
-    groupEngin <--> triproxy-device
-    groupEngin <--> mn
-
-    triproxy-app --> log
-    log --> mn
-
-    client -->|http request| poorxy
+    client -->|HTTP| poorxy
+    poorxy --> app
     poorxy --> auth
     poorxy --> api
-    poorxy --> app
     poorxy --> storage
+    client <-->|Socket.IO| ws
+    client <-->|screen / audio WebSocket| dev
 
-    proc <-->|dealer| triproxy-app
-    proc <-->|dealer| triproxy-device
+    api <--> proxy
+    ws <--> proxy
+    proc <--> proxy
+    prov <--> proc
+    dev <--> proc
+
+    api <--> mn
+    ws --> mn
+    auth --> mn
     proc --> mn
-
-    devProv <--> triproxy-device
-    devProv --> mn
-    adb --> devProv
-    physDev --> adb
-%%    devProv --> dev
-
-    triproxy-app --> reaper
-    reaper --> triproxy-device
-    reaper --> mn
-    
+    dev --> mn
     storage --> fs
-    
-    ws -->|http request| storage
-    ws--> mn
-%%==========callbacks==========    
-    auth -->|JWT token| client
-    ws <--> client
-    static --> client
+    ws -->|HTTP| storage
+
+    physDev --> adb --> prov
+    adb <--> dev
+    auth -->|JWT| client
 ```

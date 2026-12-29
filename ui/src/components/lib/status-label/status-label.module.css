@@ -1,0 +1,36 @@
+.statusLabel {
+  display: inline-flex;
+  gap: var(--ds-space-xs);
+  align-items: center;
+
+  min-height: 30px;
+  padding: 0 var(--ds-space-s);
+
+  font: var(--ds-font-footnote);
+  font-weight: 500;
+  color: var(--ds-label-secondary);
+  white-space: nowrap;
+
+  background: var(--ds-fill-quaternary);
+  border-radius: var(--ds-radius-pill);
+
+  &::before {
+    content: '';
+
+    width: 7px;
+    height: 7px;
+
+    background: currentcolor;
+    border-radius: 50%;
+  }
+}
+
+.positive {
+  color: var(--ds-color-positive);
+  background: color-mix(in srgb, var(--ds-color-positive) 12%, transparent);
+}
+
+.negative {
+  color: var(--ds-color-negative);
+  background: color-mix(in srgb, var(--ds-color-negative) 12%, transparent);
+}

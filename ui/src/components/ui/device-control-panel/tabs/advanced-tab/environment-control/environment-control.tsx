@@ -72,88 +72,96 @@ export const EnvironmentControl = ({ className }: { className?: string }) => {
     >
       <div className={styles.form}>
         <div className={styles.row}>
-          <Text className={styles.label}>{t('Time zone')}</Text>
-          <Input
-            className={styles.input}
-            placeholder='Europe/Moscow'
-            value={timezone}
-            onChange={(event) => setTimezone(event.target.value)}
-          />
-          <Button
-            disabled={isPending || !timezone.trim()}
-            mode='secondary'
-            size='m'
-            onClick={() => apply({ timezone: timezone.trim() })}
-          >
-            {t('Set')}
-          </Button>
-          <Button disabled={isPending} mode='tertiary' size='m' onClick={() => apply({ timezone: 'auto' })}>
-            {t('Automatic')}
-          </Button>
+          <Text>{t('Time zone')}</Text>
+          <div className={styles.controls}>
+            <Input
+              className={styles.input}
+              placeholder='Europe/Moscow'
+              value={timezone}
+              onChange={(event) => setTimezone(event.target.value)}
+            />
+            <Button
+              disabled={isPending || !timezone.trim()}
+              mode='secondary'
+              size='m'
+              onClick={() => apply({ timezone: timezone.trim() })}
+            >
+              {t('Set')}
+            </Button>
+            <Button disabled={isPending} mode='tertiary' size='m' onClick={() => apply({ timezone: 'auto' })}>
+              {t('Automatic')}
+            </Button>
+          </div>
         </div>
         <div className={styles.row}>
-          <Text className={styles.label}>{t('Theme')}</Text>
-          <BaseSelect
-            isDisabled={isPending}
-            options={NIGHT_MODE_OPTIONS.map((option) => ({ ...option, name: t(option.name) }))}
-            stretched={false}
-            value={nightMode}
-            onChange={(value) => {
-              setNightMode(value as NightMode)
-              apply({ nightMode: value as NightMode })
-            }}
-          />
+          <Text>{t('Theme')}</Text>
+          <div className={styles.controls}>
+            <BaseSelect
+              isDisabled={isPending}
+              options={NIGHT_MODE_OPTIONS.map((option) => ({ ...option, name: t(option.name) }))}
+              stretched={false}
+              value={nightMode}
+              onChange={(value) => {
+                setNightMode(value as NightMode)
+                apply({ nightMode: value as NightMode })
+              }}
+            />
+          </div>
         </div>
         <div className={styles.row}>
-          <Text className={styles.label}>{t('Location')}</Text>
-          <Input
-            className={styles.input}
-            inputMode='decimal'
-            placeholder={t('Latitude')}
-            value={latitude}
-            onChange={(event) => setLatitude(event.target.value)}
-          />
-          <Input
-            className={styles.input}
-            inputMode='decimal'
-            placeholder={t('Longitude')}
-            value={longitude}
-            onChange={(event) => setLongitude(event.target.value)}
-          />
-          <Button
-            disabled={isPending || !hasLocation}
-            mode='secondary'
-            size='m'
-            onClick={() => apply({ latitude: Number(latitude), longitude: Number(longitude) })}
-          >
-            {t('Set')}
-          </Button>
-          <Button disabled={isPending} mode='tertiary' size='m' onClick={() => apply({ clearLocation: true })}>
-            {t('Clear')}
-          </Button>
+          <Text>{t('Location')}</Text>
+          <div className={styles.controls}>
+            <Input
+              className={styles.input}
+              inputMode='decimal'
+              placeholder={t('Latitude')}
+              value={latitude}
+              onChange={(event) => setLatitude(event.target.value)}
+            />
+            <Input
+              className={styles.input}
+              inputMode='decimal'
+              placeholder={t('Longitude')}
+              value={longitude}
+              onChange={(event) => setLongitude(event.target.value)}
+            />
+            <Button
+              disabled={isPending || !hasLocation}
+              mode='secondary'
+              size='m'
+              onClick={() => apply({ latitude: Number(latitude), longitude: Number(longitude) })}
+            >
+              {t('Set')}
+            </Button>
+            <Button disabled={isPending} mode='tertiary' size='m' onClick={() => apply({ clearLocation: true })}>
+              {t('Clear')}
+            </Button>
+          </div>
         </div>
         <div className={styles.row}>
-          <Text className={styles.label}>{t('App language')}</Text>
-          <Input
-            className={styles.input}
-            placeholder='com.example.app'
-            value={appPackage}
-            onChange={(event) => setAppPackage(event.target.value)}
-          />
-          <Input
-            className={styles.input}
-            placeholder='ru-RU'
-            value={appLocales}
-            onChange={(event) => setAppLocales(event.target.value)}
-          />
-          <Button
-            disabled={isPending || !appPackage.trim()}
-            mode='secondary'
-            size='m'
-            onClick={() => apply({ appLocalePackage: appPackage.trim(), appLocales: appLocales.trim() })}
-          >
-            {t('Set')}
-          </Button>
+          <Text>{t('App language')}</Text>
+          <div className={styles.controls}>
+            <Input
+              className={styles.input}
+              placeholder='com.example.app'
+              value={appPackage}
+              onChange={(event) => setAppPackage(event.target.value)}
+            />
+            <Input
+              className={styles.input}
+              placeholder='ru-RU'
+              value={appLocales}
+              onChange={(event) => setAppLocales(event.target.value)}
+            />
+            <Button
+              disabled={isPending || !appPackage.trim()}
+              mode='secondary'
+              size='m'
+              onClick={() => apply({ appLocalePackage: appPackage.trim(), appLocales: appLocales.trim() })}
+            >
+              {t('Set')}
+            </Button>
+          </div>
         </div>
         <Footnote className={styles.hint}>
           {t('Location needs Android 12+, app language Android 13+, theme Android 10+')}

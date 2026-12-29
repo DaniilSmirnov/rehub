@@ -25,4 +25,9 @@ describe('isSamePath util', () => {
     expect(isSamePath('/control/100%/x', '/control/100%25/x')).toBe(true)
     expect(isSamePath('/control/%E0%A4%A', '/control/x')).toBe(false)
   })
+  it('ignores a trailing slash', () => {
+    expect(isSamePath('/settings', '/settings/')).toBe(true)
+    expect(isSamePath('/settings/keys/', '/settings/keys')).toBe(true)
+    expect(isSamePath('/', '/')).toBe(true)
+  })
 })

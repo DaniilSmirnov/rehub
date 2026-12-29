@@ -3,6 +3,7 @@
  * */
 import logger from '../../../util/logger.js'
 import db from '../../index.js'
+import { withDeviceChanges } from '../../device-changes.js'
 
 const log = logger.createLogger('dbapi:device')
 
@@ -124,14 +125,16 @@ export const getDeadDevice = function(time = 60_000) {
 
 // dbapi.generateIndexes = function() {
 export const generateIndexes = function() {
-    db.devices.createIndex({serial: -1}).then((result) => {
-        log.info('Created indexes with result - ' + result)
-    })
-    // Backs the presence-by-age queries (getDeadDevice, loadDevicesPresentBefore),
-    // which would otherwise be collection scans.
-    db.devices.createIndex({present: 1, presenceChangedAt: 1}).then((result) => {
-        log.info('Created presence indexes with result - ' + result)
-    })
+    return Promise.all([
+        db.devices.createIndex({serial: -1}).then((result) => {
+            log.info('Created indexes with result - ' + result)
+        }),
+        // Backs the presence-by-age queries (getDeadDevice, loadDevicesPresentBefore),
+        // which would otherwise be collection scans.
+        db.devices.createIndex({present: 1, presenceChangedAt: 1}).then((result) => {
+            log.info('Created presence indexes with result - ' + result)
+        }),
+    ])
 }
 
 /*
@@ -142,8 +145,9 @@ export const generateIndexes = function() {
 
 
 // dbapi.deleteDevice = function(serial) {
+// Publishes the removal and releases the device from its user (device-changes.ts)
 export const deleteDevice = function(serial: string) {
-    return db.devices.deleteOne({serial: serial})
+    return withDeviceChanges(serial, () => db.devices.deleteOne({serial: serial}))
 }
 
 /*
